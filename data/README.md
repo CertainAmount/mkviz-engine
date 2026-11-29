@@ -5,6 +5,8 @@
 | [micron-technology-stock](https://mkviz.com/micron-technology-stock/) | [mu-multiples](micron-technology-stock/mu-multiples.csv) | multiples | stock_mu.csv |
 | [spacex-stock](https://mkviz.com/spacex-stock/) | [ipo-cases](spacex-stock/ipo-cases.csv) |  |  |
 | [electricity-bills-data-centers](https://mkviz.com/electricity-bills-data-centers/) | [power-pjm-timing](electricity-bills-data-centers/power-pjm-timing.csv) | lines |  |
+| [ai-spending-tracker](https://mkviz.com/ai-spending-tracker/) | [ai-cash-dollar](ai-spending-tracker/ai-cash-dollar.csv) | uses | sec_big4_buybacks_ttm_bn.csv, sec_big4_capex_ttm_bn.csv, sec_big4_dividends_ttm_bn.csv, sec_big4_netborrow_ttm_bn.csv, sec_big4_ocf_ttm_bn.csv |
+| [ai-spending-tracker](https://mkviz.com/ai-spending-tracker/) | [ai-dotcom-eras](ai-spending-tracker/ai-dotcom-eras.csv) | eras | bea_infoequip_share_gdp.csv |
 | [bond-fund-calculator](https://mkviz.com/bond-fund-calculator/) | [bond-yield-recent](bond-fund-calculator/bond-yield-recent.csv) | recent | fred_DGS7.csv |
 | [bond-fund-calculator](https://mkviz.com/bond-fund-calculator/) | [bond-fund-underwater](bond-fund-calculator/bond-fund-underwater.csv) | underwater | fred_DGS7.csv |
 | [bond-fund-calculator](https://mkviz.com/bond-fund-calculator/) | [bond-fund-recovery](bond-fund-calculator/bond-fund-recovery.csv) | recover | fred_DGS7.csv |

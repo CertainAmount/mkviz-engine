@@ -1929,24 +1929,31 @@ pub fn lines_with(series: &[(String, Vec<(i64, f64)>)], mark: Option<(i64, &str)
 
 /// band: (시작일, 끝일, 이름) 구간을 옅게 칠하고 위에 이름을 적는다
 pub fn lines_band(series: &[(String, Vec<(i64, f64)>)], mark: Option<(i64, &str)>, ticks: &[(i64, String)], colors: &[&str], band: Option<(i64, i64, &str)>, title: &str) -> String {
+    lines_unit(series, mark, ticks, colors, band, title, false)
+}
+
+/// usd_b: 값이 십억 달러(눈금·끝 이름표 "$615B", 눈금 간격은 폭에 맞춰 1·2·5 배수). 아니면 %(수준·변화)
+pub fn lines_unit(series: &[(String, Vec<(i64, f64)>)], mark: Option<(i64, &str)>, ticks: &[(i64, String)], colors: &[&str], band: Option<(i64, i64, &str)>, title: &str, usd_b: bool) -> String {
     let colors = if colors.is_empty() { &["#2563eb", "#eb6834", "#0f172a", "#16a34a"][..] } else { colors };
     let all: Vec<f64> = series.iter().flat_map(|s| s.1.iter().map(|p| p.1)).collect();
     let (mut lo, mut hi) = (all.iter().cloned().fold(f64::MAX, f64::min), all.iter().cloned().fold(f64::MIN, f64::max));
     let pad = (hi - lo).max(0.1) * 0.08;
     lo -= pad;
     hi += pad;
+    if usd_b && lo > 0.0 { lo = 0.0; } // 돈의 크기는 0에서 재야 두 선의 간격이 비율대로 보인다
     let d0 = series.iter().flat_map(|s| s.1.first().map(|p| p.0)).min().unwrap_or(0);
     let d1 = series.iter().flat_map(|s| s.1.last().map(|p| p.0)).max().unwrap_or(1);
-    let (l, r, t, b) = (44.0, 130.0, T + 22.0, 30.0);
+    let (l, r, t, b) = (if usd_b { 56.0 } else { 44.0 }, 130.0, T + 22.0, 30.0);
     let x = |d: i64| l + (d - d0) as f64 / (d1 - d0).max(1) as f64 * (W - l - r);
     let y = |v: f64| t + (hi - v) / (hi - lo) * (H - t - b);
     let mut s = head(title);
     // 눈금 간격: 폭이 8%p를 넘으면 2%p마다(1%p마다면 글자가 빽빽했다)
-    let step = if hi - lo > 8.0 { 2.0 } else { 1.0 };
+    let step = if usd_b { [10.0, 20.0, 25.0, 50.0, 100.0, 200.0, 250.0, 500.0, 1000.0].iter().cloned().find(|st| (hi - lo) / st <= 6.0).unwrap_or(1000.0) }
+        else if hi - lo > 8.0 { 2.0 } else { 1.0 };
     let mut v = (lo / step).ceil() * step + 0.0;
     if v.abs() < 1e-9 { v = 0.0; }
     while v <= hi + 1e-9 {
-        let _ = write!(s, "<line x1=\"{l}\" x2=\"{:.1}\" y1=\"{:.1}\" y2=\"{:.1}\" stroke=\"{}\"/><text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"end\" fill=\"{INK}\" font-size=\"13\">{v:.0}%</text>", W - r, y(v), y(v), if v.abs() < 1e-9 && lo < 0.0 { INK } else { "#eef2f7" }, l - 4.0, y(v) + 4.0);
+        let _ = write!(s, "<line x1=\"{l}\" x2=\"{:.1}\" y1=\"{:.1}\" y2=\"{:.1}\" stroke=\"{}\"/><text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"end\" fill=\"{INK}\" font-size=\"13\">{}</text>", W - r, y(v), y(v), if v.abs() < 1e-9 && lo < 0.0 { INK } else { "#eef2f7" }, l - 4.0, y(v) + 4.0, if usd_b { format!("${v:.0}B") } else { format!("{v:.0}%") });
         v += step;
         if v.abs() < 1e-9 { v = 0.0; } // -0% 대신 0%
     }
@@ -1969,7 +1976,7 @@ pub fn lines_band(series: &[(String, Vec<(i64, f64)>)], mark: Option<(i64, &str)
         let ly = ends.iter().find(|e| e.0 == k).map(|e| e.1).unwrap_or(0.0);
         let lastv = pts.last().map(|p| p.1).unwrap_or(0.0);
         // 수준(금리 %)은 소수 둘째 자리, 변화(--rebase, 0선이 있는 그림)는 첫째 자리와 부호(설계 검토: -11.62%는 본문 11.6%보다 정밀해 보였다)
-        let lab = if lo < 0.0 && hi > 0.0 { format!("{}{lastv:.1}%", if lastv > 0.0 { "+" } else { "" }) } else { format!("{lastv:.2}%") };
+        let lab = if usd_b { format!("${lastv:.0}B") } else if lo < 0.0 && hi > 0.0 { format!("{}{lastv:.1}%", if lastv > 0.0 { "+" } else { "" }) } else { format!("{lastv:.2}%") };
         let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" fill=\"{c}\" font-size=\"13\" font-weight=\"600\">{} {lab}</text>", W - r + 6.0, ly + 4.0, name.replace('&', "&amp;"));
     }
     for (d, lab) in ticks {
@@ -2498,19 +2505,29 @@ mod rebound_grid_tests {
 /// 화살표 줄: 줄마다 시작 값 → 끝 값 화살표. 내려가면 파랑, 오르면 주황, 열린 줄(--open, 아직 끝나지 않은 사례)은 회색 점선.
 /// 끝에 값 글자. 눈금은 수준값 %(부호 없음). 한 줄에 점 셋을 겹치던 그림을 대신한다(물가 반등, 2026-11-26 독자: 색 셋을 읽어야 결론이 보였다)
 pub fn arrows(rows: &[(String, f64, f64)], open: &[String], names: (&str, &str), title: &str, decimals: usize) -> String {
+    arrows_unit(rows, open, names, title, decimals, false)
+}
+
+/// usd_b: 값이 십억 달러(축·값 글자 "$230B"). 아니면 비율(%).
+pub fn arrows_unit(rows: &[(String, f64, f64)], open: &[String], names: (&str, &str), title: &str, decimals: usize, usd_b: bool) -> String {
     let all: Vec<f64> = rows.iter().flat_map(|r| [r.1, r.2]).collect();
-    let lo = all.iter().cloned().fold(0.0_f64, f64::min) - 0.01;
-    let hi = all.iter().cloned().fold(0.0_f64, f64::max) + 0.015;
+    let span = all.iter().cloned().fold(0.0_f64, f64::max) - all.iter().cloned().fold(0.0_f64, f64::min);
+    let (pl, ph) = if usd_b { (span * 0.03, span * 0.05) } else { (0.01, 0.015) };
+    let lo = all.iter().cloned().fold(0.0_f64, f64::min) - pl;
+    let hi = all.iter().cloned().fold(0.0_f64, f64::max) + ph;
+    let money = |v: f64, d: usize| if v < 0.0 { format!("-${:.*}B", d, -v) } else { format!("${:.*}B", d, v) };
     let (l, r, t, b) = (118.0, 30.0, T + 8.0, 52.0);
     let x = |v: f64| l + (v - lo) / (hi - lo).max(1e-9) * (W - l - r);
     let rh = (H - t - b) / rows.len().max(1) as f64;
     let mut s = head(title);
     s.push_str("<defs><marker id=\"ah-b\" viewBox=\"0 0 10 10\" refX=\"8\" refY=\"5\" markerWidth=\"5\" markerHeight=\"5\" orient=\"auto\"><path d=\"M0,0L10,5L0,10z\" fill=\"#2563eb\"/></marker><marker id=\"ah-o\" viewBox=\"0 0 10 10\" refX=\"8\" refY=\"5\" markerWidth=\"5\" markerHeight=\"5\" orient=\"auto\"><path d=\"M0,0L10,5L0,10z\" fill=\"#eb6834\"/></marker><marker id=\"ah-g\" viewBox=\"0 0 10 10\" refX=\"8\" refY=\"5\" markerWidth=\"5\" markerHeight=\"5\" orient=\"auto\"><path d=\"M0,0L10,5L0,10z\" fill=\"#94a3b8\"/></marker></defs>");
-    let step = [0.02, 0.05].iter().cloned().find(|st| (hi - lo) / st <= 8.0).unwrap_or(0.05);
+    let steps: &[f64] = if usd_b { &[1.0, 2.0, 5.0, 10.0, 20.0, 25.0, 50.0, 100.0, 200.0, 250.0, 500.0] } else { &[0.02, 0.05] };
+    let step = steps.iter().cloned().find(|st| (hi - lo) / st <= 8.0).unwrap_or(*steps.last().unwrap());
     let mut v = (lo / step).ceil() * step;
     while v <= hi + 1e-9 {
-        let _ = write!(s, "<line x1=\"{:.1}\" x2=\"{:.1}\" y1=\"{t}\" y2=\"{:.1}\" stroke=\"{}\"/><text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"middle\" fill=\"{INK}\" font-size=\"12\">{:.0}%</text>",
-            x(v), x(v), H - b, if v.abs() < 1e-9 { INK } else { "#eef2f7" }, x(v), H - b + 14.0, (v * 100.0).round() + 0.0);
+        let _ = write!(s, "<line x1=\"{:.1}\" x2=\"{:.1}\" y1=\"{t}\" y2=\"{:.1}\" stroke=\"{}\"/><text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"middle\" fill=\"{INK}\" font-size=\"12\">{}</text>",
+            x(v), x(v), H - b, if v.abs() < 1e-9 { INK } else { "#eef2f7" }, x(v), H - b + 14.0,
+            if usd_b { money(v.round() + 0.0, 0) } else { format!("{:.0}%", (v * 100.0).round() + 0.0) });
         v += step;
     }
     for (i, (name, a, z)) in rows.iter().enumerate() {
@@ -2523,7 +2540,7 @@ pub fn arrows(rows: &[(String, f64, f64)], open: &[String], names: (&str, &str),
         let dir = if z >= a { 1.0 } else { -1.0 };
         let x2 = if (x(*z) - x(*a)).abs() < 8.0 { x(*a) + dir * 8.0 } else { x(*z) };
         let _ = write!(s, "<line x1=\"{:.1}\" x2=\"{:.1}\" y1=\"{y:.1}\" y2=\"{y:.1}\" stroke=\"{col}\" stroke-width=\"2.5\"{} marker-end=\"url(#{mk})\"/>", x(*a), x2, if is_open { " stroke-dasharray=\"4 3\"" } else { "" });
-        let lab = format!("{:.*}%", decimals, z * 100.0);
+        let lab = if usd_b { money(*z, decimals) } else { format!("{:.*}%", decimals, z * 100.0) };
         // 왼쪽으로 끝나는 값 글자가 줄 이름 칸을 넘으면 시작 점 오른쪽에 둔다(0.25%까지 내린 사이클)
         let (tx, anchor) = if dir > 0.0 { (x2 + 8.0, "start") }
             else if x2 - 8.0 - 7.0 * (lab.len() as f64) < l.max(x(0.0)) { (x(*a) + 8.0, "start") } else { (x2 - 8.0, "end") };
@@ -2658,5 +2675,235 @@ mod flow_tests {
         let v = super::flow(&nodes(5), &[], "", false, "t");
         assert_eq!(v.matches("marker-end").count(), 4);
         assert!(!v.contains("r=\"7\"")); // 강조 없으면 큰 점도 없다
+    }
+}
+
+/// 돈의 출처와 쓰임(sources and uses): 기간마다 막대 두 개, 높이가 같다(들어온 돈 = 나간 돈).
+/// 왼쪽 '들어온 돈' = 영업현금(파랑) + 순차입(옅은 파랑, 양수일 때) [+ 모아 둔 현금에서 꺼낸 몫(옅은 회색), 모자랄 때],
+/// 오른쪽 '나간 돈' = 설비투자(주황) + 자사주(회색) + 배당(옅은 회색) + 채무 상환(짙은 회색, 순차입이 음수일 때) + 그 밖의 쓰임·남긴 현금(아주 옅게).
+/// 영업현금 높이에 두 막대를 가로지르는 점선: 오른쪽 쌓임이 이 선을 넘으면 번 현금보다 많이 쓴 해.
+/// cols: (이름, 영업현금, 순차입, 설비투자, 자사주, 배당), 십억 달러. 2026-11-29 AI 지출 페이지(설계 검토: 들어온 돈이 더 커 보여 '부족'이 아니라 '남음'으로 읽혔다 → 높이를 맞추고 점선).
+pub fn uses(cols: &[(String, f64, f64, f64, f64, f64)], title: &str) -> String {
+    const ORANGE: &str = "#eb6834";
+    const LIGHT: &str = "#93b4f5";
+    const DARK: &str = "#334155";
+    const PALE: &str = "#cbd5e1";
+    const REST: &str = "#eef2f7";
+    let total = |c: &(String, f64, f64, f64, f64, f64)| (c.1 + c.2.max(0.0)).max(c.3 + c.4 + c.5 + (-c.2).max(0.0));
+    let top = cols.iter().map(total).fold(0.0_f64, f64::max);
+    let step = [50.0, 100.0, 200.0, 250.0, 500.0].iter().cloned().find(|st| top / st <= 5.0).unwrap_or(500.0);
+    let hi = (top / step).ceil() * step;
+    let (l, r, t, b) = (56.0, 12.0, T + 8.0, 84.0);
+    let y = |v: f64| t + (hi - v) / hi * (H - t - b);
+    let mut s = head(title);
+    let mut v = 0.0;
+    while v <= hi + 1e-9 {
+        let _ = write!(s, "<line x1=\"{l}\" x2=\"{:.1}\" y1=\"{:.1}\" y2=\"{:.1}\" stroke=\"{}\"/><text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"end\" fill=\"{INK}\" font-size=\"13\">${v:.0}B</text>",
+            W - r, y(v), y(v), if v == 0.0 { INK } else { "#f1f5f9" }, l - 4.0, y(v) + 4.0);
+        v += step;
+    }
+    let slot = (W - l - r) / cols.len().max(1) as f64;
+    let bw = (slot * 0.34).min(22.0);
+    let stack = |s: &mut String, x0: f64, parts: &[(f64, &str)]| {
+        let mut base = 0.0;
+        for (val, col) in parts {
+            if *val <= 0.0 { continue; }
+            let (y1, y0) = (y(base + val), y(base));
+            let h = (y0 - y1 - if base > 0.0 { 2.0 } else { 0.0 }).max(1.0);
+            let _ = write!(s, "<rect x=\"{x0:.1}\" y=\"{y1:.1}\" width=\"{bw:.1}\" height=\"{h:.1}\" fill=\"{col}\"/>");
+            base += val;
+        }
+    };
+    for (i, c) in cols.iter().enumerate() {
+        let (name, ocf, borrow, capex, bb, dv) = c;
+        let cx = l + slot * (i as f64 + 0.5);
+        let inn = ocf + borrow.max(0.0);
+        let out = capex + bb + dv + (-borrow).max(0.0);
+        // 높이 맞추기: 들어온 돈이 크면 오른쪽에 '그 밖의 쓰임·남긴 현금', 나간 돈이 크면 왼쪽에 '모아 둔 현금에서'
+        stack(&mut s, cx - bw - 1.5, &[(*ocf, BLUE), (borrow.max(0.0), LIGHT), ((out - inn).max(0.0), PALE)]);
+        stack(&mut s, cx + 1.5, &[(*capex, ORANGE), (*bb, GRAY), (*dv, PALE), ((-borrow).max(0.0), DARK), ((inn - out).max(0.0), REST)]);
+        let yo = y(*ocf);
+        let _ = write!(s, "<line x1=\"{:.1}\" x2=\"{:.1}\" y1=\"{yo:.1}\" y2=\"{yo:.1}\" stroke=\"#0f172a\" stroke-width=\"1.5\" stroke-dasharray=\"3 2\"/>", cx - bw - 4.0, cx + bw + 4.0);
+        let _ = write!(s, "<text x=\"{cx:.1}\" y=\"{:.1}\" text-anchor=\"middle\" fill=\"{INK}\" font-size=\"13\">{}</text>", H - b + 16.0, name.replace('&', "&amp;"));
+        if i + 1 == cols.len() {
+            let _ = write!(s, "<text x=\"{cx:.1}\" y=\"{:.1}\" text-anchor=\"middle\" fill=\"{INK}\" font-size=\"12\">${:.0}B</text>", y(total(c)) - 5.0, total(c));
+        }
+    }
+    // 범례 세 줄: 들어온 돈 / 나간 돈 / 나머지
+    let rows: [&[(&str, &str)]; 3] = [
+        &[("Cash from operations", BLUE), ("Net borrowing", LIGHT)],
+        &[("Capital spending", ORANGE), ("Buybacks", GRAY), ("Dividends", PALE)],
+        &[("Debt repaid", DARK), ("Everything else, cash kept", REST)],
+    ];
+    for (k, row) in rows.iter().enumerate() {
+        let yy = H - b + 36.0 + 17.0 * k as f64;
+        let mut lx = l;
+        for (lab, col) in row.iter() {
+            let _ = write!(s, "<rect x=\"{lx:.1}\" y=\"{:.1}\" width=\"10\" height=\"10\" fill=\"{col}\"/><text x=\"{:.1}\" y=\"{:.1}\" fill=\"{INK}\" font-size=\"12\">{lab}</text>", yy - 9.0, lx + 14.0, yy);
+            lx += 24.0 + 6.2 * lab.len() as f64;
+        }
+    }
+    let lx = W - r - 150.0;
+    let yy = H - b + 36.0;
+    let _ = write!(s, "<line x1=\"{lx:.1}\" x2=\"{:.1}\" y1=\"{:.1}\" y2=\"{:.1}\" stroke=\"#0f172a\" stroke-width=\"1.5\" stroke-dasharray=\"3 2\"/><text x=\"{:.1}\" y=\"{yy:.1}\" fill=\"{INK}\" font-size=\"12\">Line = operating cash</text>", lx + 14.0, yy - 4.0, yy - 4.0, lx + 18.0);
+    s.push_str("</svg>");
+    s
+}
+
+#[cfg(test)]
+mod uses_tests {
+    #[test]
+    fn borrowing_sits_on_money_in_and_repayment_on_money_out() {
+        let cols = vec![("2024".to_string(), 458.0, -17.0, 228.0, 110.0, 35.0), ("Latest".to_string(), 677.0, 245.0, 615.0, 27.0, 38.0)];
+        let svg = super::uses(&cols, "t");
+        assert!(svg.contains(">$922B<")); // 두 막대 높이가 같고, 그 높이를 위에 적는다
+        assert_eq!(svg.matches("fill=\"#334155\"").count(), 2); // 2024 상환 조각 + 범례
+        assert_eq!(svg.matches("fill=\"#93b4f5\"").count(), 2); // 최근 차입 조각 + 범례
+        assert_eq!(svg.matches("stroke-dasharray=\"3 2\"").count(), 3); // 칸마다 영업현금 점선 + 범례
+    }
+}
+
+/// 두 시대 겹쳐 보기(eras): 시작일마다 그 뒤 years년의 수준값을 '시작 뒤 몇 년' 한 시계에 겹친다(변화율이 아니라 수준: 비중·금리처럼 높이 자체가 뜻을 갖는 값).
+/// 앞 시대의 최고점에 점과 값, 지금(마지막 선의 끝)에 점과 값. 2026-11-29 AI 지출 페이지: 1990년대 IT 투자 붐과 지금을 같은 시계로.
+pub fn eras(lines: &[(String, Vec<(f64, f64)>)], years: f64, suffix: &str, decimals: usize, title: &str) -> String {
+    eras_from(lines, &[], years, suffix, decimals, title)
+}
+
+/// start_years: 시대마다 시작 해(소수). 앞 시대 정점 이름표의 해를 이름이 아니라 시작일 + 경과로 계산한다('9 peak'로 나왔다)
+pub fn eras_from(lines: &[(String, Vec<(f64, f64)>)], start_years: &[f64], years: f64, suffix: &str, decimals: usize, title: &str) -> String {
+    let all: Vec<f64> = lines.iter().flat_map(|l| l.1.iter().map(|p| p.1)).collect();
+    let (mut lo, mut hi) = (all.iter().cloned().fold(f64::MAX, f64::min), all.iter().cloned().fold(f64::MIN, f64::max));
+    let pad = (hi - lo).max(1e-9) * 0.1;
+    lo = (lo - pad).max(0.0);
+    hi += pad;
+    let (l, r, t, b) = (48.0, 118.0, T + 10.0, 30.0);
+    let x = |yr: f64| l + yr / years * (W - l - r);
+    let y = |v: f64| t + (hi - v) / (hi - lo) * (H - t - b);
+    let mut s = head(title);
+    let step = [0.1, 0.2, 0.25, 0.5, 1.0, 2.0, 5.0, 10.0, 20.0, 50.0].iter().cloned().find(|st| (hi - lo) / st <= 5.0).unwrap_or(100.0);
+    let td = if step < 1.0 { 1 } else { 0 };
+    let mut v = (lo / step).ceil() * step;
+    while v <= hi + 1e-9 {
+        let _ = write!(s, "<line x1=\"{l}\" x2=\"{:.1}\" y1=\"{:.1}\" y2=\"{:.1}\" stroke=\"#eef2f7\"/><text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"end\" fill=\"{INK}\" font-size=\"13\">{:.*}{suffix}</text>", W - r, y(v), y(v), l - 4.0, y(v) + 4.0, td, v);
+        v += step;
+    }
+    let mut k = 0.0;
+    while k <= years + 1e-9 {
+        let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"middle\" fill=\"{INK}\" font-size=\"13\">{}</text>", x(k), H - 10.0, if k == 0.0 { "Start".to_string() } else { format!("{k:.0} yr") });
+        k += if years > 8.0 { 2.0 } else { 1.0 };
+    }
+    let colors = [GRAY, "#eb6834", BLUE, "#0f172a"];
+    let n = lines.len();
+    let mut ends: Vec<(usize, f64)> = Vec::new();
+    for (i, (name, pts)) in lines.iter().enumerate() {
+        // 마지막 선(지금)은 주황으로 두드러지게, 앞 시대는 회색·파랑
+        let c = if i + 1 == n { "#eb6834" } else { colors[if i == 0 { 0 } else { 2 + (i - 1) % 2 }] };
+        let d: Vec<String> = pts.iter().map(|p| format!("{:.1},{:.1}", x(p.0), y(p.1))).collect();
+        let _ = write!(s, "<polyline points=\"{}\" fill=\"none\" stroke=\"{c}\" stroke-width=\"{}\"/>", d.join(" "), if i + 1 == n { 3.0 } else { 2.5 });
+        if let Some(pk) = pts.iter().cloned().fold(None, |m: Option<(f64, f64)>, p| if m.map_or(true, |m| p.1 > m.1) { Some(p) } else { m }) {
+            if i + 1 < n {
+                let _ = write!(s, "<circle cx=\"{:.1}\" cy=\"{:.1}\" r=\"4\" fill=\"{c}\"/><text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"middle\" fill=\"{INK}\" font-size=\"12\">{} peak {:.*}{suffix}</text>", x(pk.0), y(pk.1), x(pk.0), y(pk.1) - 9.0, start_years.get(i).map(|y0| (y0 + pk.0).floor().to_string()).or_else(|| name.split('-').next().and_then(|a| a.trim().parse::<f64>().ok()).map(|a| (a + pk.0).floor().to_string())).unwrap_or_default(), decimals, pk.1);
+            }
+        }
+        if let Some(last) = pts.last() {
+            if i + 1 == n { let _ = write!(s, "<circle cx=\"{:.1}\" cy=\"{:.1}\" r=\"5\" fill=\"{c}\"/>", x(last.0), y(last.1)); }
+            ends.push((i, y(last.1)));
+        }
+    }
+    // 끝 이름표: 겹치면 30px 이상 벌린다(이름 + 값 두 줄)
+    let mut order: Vec<(usize, f64)> = ends.clone();
+    order.sort_by(|a, b| a.1.partial_cmp(&b.1).unwrap());
+    for j in 1..order.len() { if order[j].1 - order[j - 1].1 < 30.0 { order[j].1 = order[j - 1].1 + 30.0; } }
+    for (i, ly) in order {
+        let (name, pts) = &lines[i];
+        let c = if i + 1 == n { "#eb6834" } else { colors[if i == 0 { 0 } else { 2 + (i - 1) % 2 }] };
+        let lx = pts.last().map(|p| x(p.0)).unwrap_or(W - r) + 8.0;
+        let lastv = pts.last().map(|p| p.1).unwrap_or(0.0);
+        let _ = write!(s, "<text x=\"{lx:.1}\" y=\"{:.1}\" fill=\"{c}\" font-size=\"13\" font-weight=\"600\">{}</text><text x=\"{lx:.1}\" y=\"{:.1}\" fill=\"{INK}\" font-size=\"12\">{}</text>",
+            ly, name.replace('&', "&amp;"), ly + 14.0, if i + 1 == n { format!("Now {:.*}{suffix}", decimals, lastv) } else { format!("{:.*}{suffix} at end", decimals, lastv) });
+    }
+    s.push_str("</svg>");
+    s
+}
+
+#[cfg(test)]
+mod eras_tests {
+    #[test]
+    fn marks_past_peak_and_now() {
+        let lines = vec![("1995-2005".to_string(), vec![(0.0, 2.4), (5.8, 2.91), (10.0, 2.0)]), ("2023-".to_string(), vec![(0.0, 1.8), (3.5, 2.84)])];
+        let svg = super::eras(&lines, 10.0, "%", 2, "t");
+        assert!(svg.contains("2000 peak 2.91%") && svg.contains("Now 2.84%") && svg.contains("2.00% at end"));
+    }
+}
+
+/// 현금 1달러의 쓰임(dollar): 기간마다 막대 하나 = 영업현금 1달러 중 설비투자(주황) + 자사주·배당(회색) 몇 센트, 1달러 선(점선),
+/// 옆의 가는 막대 = 같은 기간 순차입이 영업현금의 몇 센트였나(옅은 파랑, 음수면 빈칸). 마지막 막대에 센트 이름표.
+/// 2026-11-29 AI 지출 페이지 콜드 리드: 들어온 돈·나간 돈 막대 쌍(색 7개)이 복잡했다 → 제목의 '1달러 중 91센트'를 그대로.
+pub fn dollar(cols: &[(String, f64, f64, f64, f64)], title: &str) -> String {
+    dollar_with(cols, title, true)
+}
+
+/// show_borrow=false: 차입 막대를 빼고 쓰임만(콜드 리드 2회차: 옆의 차입 막대가 쌓임에 더해지는지 헷갈렸다), 해마다 설비 센트 이름표
+pub fn dollar_with(cols: &[(String, f64, f64, f64, f64)], title: &str, show_borrow: bool) -> String {
+    const ORANGE: &str = "#eb6834";
+    const LIGHT: &str = "#93b4f5";
+    // cols: (이름, 영업현금, 순차입, 설비투자, 자사주+배당)
+    let rows: Vec<(String, f64, f64, f64)> = cols.iter().map(|c| (c.0.clone(), c.3 / c.1, c.4 / c.1, if show_borrow { c.2.max(0.0) / c.1 } else { 0.0 })).collect();
+    let top = rows.iter().map(|r| (r.1 + r.2).max(r.3)).fold(1.0_f64, f64::max);
+    let hi = ((top * 4.0).ceil() / 4.0).max(1.25);
+    let (l, r, t, b) = (44.0, 96.0, T + 10.0, 52.0);
+    let y = |v: f64| t + (hi - v) / hi * (H - t - b);
+    let mut s = head(title);
+    let mut v = 0.0;
+    while v <= hi + 1e-9 {
+        let _ = write!(s, "<line x1=\"{l}\" x2=\"{:.1}\" y1=\"{:.1}\" y2=\"{:.1}\" stroke=\"{}\"/><text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"end\" fill=\"{INK}\" font-size=\"13\">{:.0}¢</text>",
+            W - r, y(v), y(v), if v == 0.0 { INK } else { "#f1f5f9" }, l - 4.0, y(v) + 4.0, v * 100.0);
+        v += 0.25;
+    }
+    let y1 = y(1.0);
+    let _ = write!(s, "<line x1=\"{l}\" x2=\"{:.1}\" y1=\"{y1:.1}\" y2=\"{y1:.1}\" stroke=\"#0f172a\" stroke-width=\"1.5\" stroke-dasharray=\"4 3\"/><text x=\"{:.1}\" y=\"{:.1}\" fill=\"#0f172a\" font-size=\"12\" font-weight=\"600\">$1 of cash</text><text x=\"{:.1}\" y=\"{:.1}\" fill=\"#0f172a\" font-size=\"12\">earned</text>",
+        W - r, W - r + 6.0, y1 - 2.0, W - r + 6.0, y1 + 12.0);
+    let slot = (W - l - r) / rows.len().max(1) as f64;
+    let bw = (slot * 0.5).min(26.0);
+    for (i, (name, cap, pay, bor)) in rows.iter().enumerate() {
+        let cx = l + slot * (i as f64 + 0.5);
+        let x0 = cx - bw / 2.0 - 4.0;
+        let _ = write!(s, "<rect x=\"{x0:.1}\" y=\"{:.1}\" width=\"{bw:.1}\" height=\"{:.1}\" fill=\"{ORANGE}\"/>", y(*cap), y(0.0) - y(*cap));
+        if *pay > 0.0 {
+            let _ = write!(s, "<rect x=\"{x0:.1}\" y=\"{:.1}\" width=\"{bw:.1}\" height=\"{:.1}\" fill=\"{GRAY}\"/>", y(cap + pay), (y(*cap) - y(cap + pay) - 2.0).max(1.0));
+        }
+        if *bor > 0.0 {
+            let _ = write!(s, "<rect x=\"{:.1}\" y=\"{:.1}\" width=\"7\" height=\"{:.1}\" fill=\"{LIGHT}\"/>", x0 + bw + 2.0, y(*bor), y(0.0) - y(*bor));
+        }
+        let _ = write!(s, "<text x=\"{cx:.1}\" y=\"{:.1}\" text-anchor=\"middle\" fill=\"{INK}\" font-size=\"13\">{}</text>", H - b + 16.0, name.replace('&', "&amp;"));
+        if !show_borrow {
+            let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"middle\" fill=\"#ffffff\" font-size=\"12\" font-weight=\"600\">{:.0}¢</text>", x0 + bw / 2.0, y(*cap) + 16.0, cap * 100.0);
+        } else if i + 1 == rows.len() {
+            // 설비 센트는 주황 막대 안쪽 위(흰 글자), 차입 센트는 가는 막대 위: 둘이 같은 높이에 겹쳤다
+            let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"middle\" fill=\"#ffffff\" font-size=\"12\" font-weight=\"600\">{:.0}¢</text>", x0 + bw / 2.0, y(*cap) + 16.0, cap * 100.0);
+            if *bor > 0.0 { let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"middle\" fill=\"#2563eb\" font-size=\"12\" font-weight=\"600\">{:.0}¢</text>", x0 + bw + 5.5, y(*bor) - 5.0, bor * 100.0); }
+        }
+    }
+    let ly = H - 12.0;
+    let items: Vec<(&str, &str)> = if show_borrow { vec![("Building (capital spending)", ORANGE), ("Buybacks and dividends", GRAY), ("Borrowed", LIGHT)] } else { vec![("Building (capital spending)", ORANGE), ("Buybacks and dividends", GRAY)] };
+    let mut lx = l;
+    for (lab, col) in items.iter() {
+        let _ = write!(s, "<rect x=\"{lx:.1}\" y=\"{:.1}\" width=\"10\" height=\"10\" fill=\"{col}\"/><text x=\"{:.1}\" y=\"{ly:.1}\" fill=\"{INK}\" font-size=\"12\">{lab}</text>", ly - 9.0, lx + 14.0);
+        lx += 26.0 + 6.0 * lab.len() as f64;
+    }
+    s.push_str("</svg>");
+    s
+}
+
+#[cfg(test)]
+mod dollar_tests {
+    #[test]
+    fn cents_of_each_dollar() {
+        let cols = vec![("2019".to_string(), 183.5, -4.1, 69.1, 56.5), ("Sep '26".to_string(), 676.8, 269.5, 615.4, 70.0)];
+        let svg = super::dollar(&cols, "t");
+        assert!(svg.contains(">91¢<") && svg.contains(">40¢<") && svg.contains("$1 of cash"));
+        assert_eq!(svg.matches("fill=\"#93b4f5\"").count(), 2); // 2026 차입 막대 + 범례(2019 순상환은 그리지 않는다)
+        let plain = super::dollar_with(&cols, "t", false);
+        assert!(!plain.contains("#93b4f5") && plain.contains(">38¢<") && plain.contains(">91¢<"));
     }
 }

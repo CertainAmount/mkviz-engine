@@ -29,11 +29,15 @@ All inputs are files with a date column and a value column. Dates are compared a
 | `--deflate <cpi>` | Restates values in today's dollars. |
 | `--avg N` | Trailing N-point average. |
 | `--per <series>` | Divides by another series (latest value on or before each date). |
+| `--times k` | Multiplies every value by k (for example a ratio by 100 to chart it in percent). |
 | `--afford <rate>,<income>` | Turns a home-price series into the monthly principal and interest (20% down, 30 years by default; `--down`, `--years`) as a share of monthly income. Taxes and insurance are not included. |
 
 ## Charts (`figure <frame>`)
 
-`underwater`, `paths`, `band`, `dots`, `fan`, `response`, `cases`, `during`, `pictogram`, `strip`, `multiples`, `gauge`, `calendar`, `timeline`, `spells`. Every chart also writes its data (`.csv`) and settings (`.json`) next to the SVG.
+`underwater`, `paths`, `band`, `dots`, `fan`, `response`, `cases`, `during`, `pictogram`, `strip`, `multiples`, `gauge`, `calendar`, `timeline`, `spells`, `tracker`, `recent`, `lines`, `arrows`, `uses`, `eras`.
+
+- `uses`: money in against money out for each period, as two stacked bars of equal height (cash from operations plus net borrowing; capital spending, buybacks, dividends, debt repaid and everything else), with a dashed line at cash from operations so a reader sees when payouts pass what the business earned.
+- `eras`: two booms drawn as levels on one clock, each starting from the low before it (`--starts`, `--years`), with the earlier boom's peak and today's value marked. Every chart also writes its data (`.csv`) and settings (`.json`) next to the SVG.
 
 ## Diagrams (`figure flow`)
 

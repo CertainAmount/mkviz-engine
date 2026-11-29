@@ -1,0 +1,1 @@
+{"frame":"eras","input":"data/series/bea_infoequip_share_gdp.csv","params":{"decimals":"2","labels":"1990s boom,AI boom","starts":"1991-01-01,2023-07-01","suffix":"%","title":"Business spending on computers, network gear and instruments, percent of GDP, from the low before each boom","years":"14"}}
