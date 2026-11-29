@@ -1,0 +1,1 @@
+{"frame":"lines","input":"data/series/sec_amzn_googl_capex_ttm_bn.csv","params":{"colors":"#eb6834,#2563eb","name":"Spending","series":"data/series/sec_cloud_oi_ttm_bn.csv|Cloud profit","title":"Amazon and Alphabet: capital spending vs. operating profit of AWS and Google Cloud, past four quarters","unit":"usd-b"}}

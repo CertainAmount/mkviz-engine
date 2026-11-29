@@ -1,0 +1,1 @@
+{"frame":"eras","input":"data/series/bea_infoequip_share_gdp.csv","params":{"decimals":"2","labels":"After Netscape,After ChatGPT","starts":"1995-07-01,2022-10-01","suffix":"%","title":"Business spending on computers, network gear and instruments, percent of GDP, from Netscape's debut and from ChatGPT's launch","years":"5.5"}}

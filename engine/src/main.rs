@@ -13,6 +13,7 @@
 //!   rebounds <csv> --peak 5 [--rise 1 --cool 3 --forward 12,24 --also <csv>]   정점 뒤 바닥에서 rise 이상 다시 오른 첫 점(두 번째 물결), 그 뒤 n개 점과 최고, also 계열의 바닥→반등 변화
 //!   figure rebounds <csv> --peak 5 --cool 3 --also <csv> [--months 24 --names "Headline,Core" --also-short core --only-also --labels "1973:kept climbing;…"]   반등 사례마다 작은 그림(주 계열·also 계열), 칸 제목에 also의 반등 뒤 6달 변화
 //!   figure arrows --rows "이름:시작,끝;…" [--open 이름 --names "Lower,Higher" --unit usd-b]   줄마다 시작→끝 화살표(내려가면 파랑, 오르면 주황, 열린 줄 회색 점선)
+//!   figure versus - --rows "잣대:지금,정점,값 글자;…" --ref "Dot-com peak"   잣대마다 지금 값이 비교 시대 정점의 몇 %인지 가로 막대, 100% 점선
 //!   figure eras <csv> --starts d1,d2 [--labels a,b --years 10 --suffix % --decimals 2]   두 시대를 '시작 뒤 몇 년' 한 시계에 수준값으로 겹친다(앞 시대 최고점, 지금 점)
 //!   figure uses <ocf.csv> --borrow <csv> --capex <csv> --buybacks <csv> --dividends <csv> --dates d1,d2,… [--labels … --per-dollar --no-borrow]   돈의 출처(영업현금+순차입)와 쓰임(설비투자+자사주+상환) 막대 쌍, 기간마다
 //!   figure flow [-] --rows "단계:짧은 설명;…" [--notes "화살표 메모;…" --highlight 단계 --vertical --title …] --out <svg>   흐름 도식(2~6단계, 상자 없이 글자·화살표, 3단계 이하 가로·4단계 이상 세로, 강조 단계 파랑). 자료 csv 없음
@@ -1131,7 +1132,9 @@ fn figure_cmd(frame: &str, path: &str, o: &HashMap<String, String>) -> Result<St
             let mut ticks: Vec<(i64, String)> = ticks.into_iter().map(|(d, l)| (d, l.replacen(' ', " '", 1))).collect();
             // 4년이 넘는 분기·연 자료: 달 이름 대신 해 눈금(분기 말 날짜엔 1월이 없어 눈금이 비었고, 30년이면 해마다 글자가 겹쳤다, 2026-11-29)
             let span = firsts.last().map_or(0, |p| p.day - firsts.first().map_or(0, |f| f.day));
-            if span > 1460 {
+            // 분기 말 날짜(3·6·9·12월)만 있는 자료는 반년 눈금(1·7월)이 비었다: 2년이 넘으면 해 눈금(2026-11-29 클라우드 이익 그림)
+            let quarterly = firsts.iter().all(|p| matches!(&p.date[5..7], "03" | "06" | "09" | "12"));
+            if span > 1460 || (quarterly && span > 730) {
                 let every = if span > 365 * 20 { 5 } else if span > 365 * 10 { 2 } else { 1 };
                 let mut last_y = String::new();
                 ticks = firsts.iter().filter_map(|p| {
@@ -1149,6 +1152,15 @@ fn figure_cmd(frame: &str, path: &str, o: &HashMap<String, String>) -> Result<St
             let band = o.get("band").and_then(|b| b.split_once('|')).and_then(|(ds, n)| { let (a, b) = ds.split_once(',')?; Some((series::day_number(a)?, series::day_number(b)?, n)) });
             if o.get("unit").map(String::as_str) == Some("usd-b") { viz::lines_unit(&sers, mark, &ticks, &colors, band, &title, true) }
             else if colors.is_empty() && band.is_none() { viz::lines(&sers, mark, &ticks, &title) } else { viz::lines_band(&sers, mark, &ticks, &colors, band, &title) }
+        }
+        "versus" => {
+            // 비교 시대 정점 = 100: --rows "잣대:지금,정점,값 글자;…" --ref "Dot-com peak" (입력 csv는 쓰지 않는다)
+            let rows: Vec<(String, f64, f64, String)> = o.get("rows").ok_or("--rows 가 필요")?.split(';').filter_map(|r| {
+                let (n, v) = r.split_once(':')?; let mut it = v.splitn(3, ',');
+                Some((n.to_string(), it.next()?.trim().parse().ok()?, it.next()?.trim().parse().ok()?, it.next().unwrap_or("").trim().to_string()))
+            }).collect();
+            csv = format!("measure,now,reference_peak,ratio\n{}", rows.iter().map(|r| format!("{},{},{},{}\n", r.0, r.1, r.2, r.1 / r.2)).collect::<String>());
+            viz::versus(&rows, o.get("ref").map(String::as_str).unwrap_or("Peak"), &title)
         }
         "eras" => {
             // 두 시대 겹쳐 보기: --starts d1,d2 --labels a,b --years 10 --suffix % --decimals 2 (수준값, --per·--times 뒤의 값)
@@ -2007,6 +2019,7 @@ fn with_meta(j: String, cmd: &str, path: &str, o: &HashMap<String, String>) -> S
         "cushion" => "A constant-maturity Treasury fund (par bond bought each month at that month's last yield, repriced a month later, interest added). For each calendar year: the cushion is the yield at the end of the prior December divided by the modified duration of a par bond at that yield, roughly how far yields can rise over the year before the price loss uses up the year's interest; compared with the actual change in the yield from December to December and the fund's total return over the same months. The latest year is year to date.",
         "hbars" => "Values given on the command line, one horizontal bar per row, with an optional reference line; bars at or past the line are dark, bars short of it light, the highlighted row blue.",
         "misses" => "Every earlier month of the same calendar month (from the start date) was treated as missing and filled two ways, with the geometric mean of the months before and after it and with the month before raised by one-twelfth of the prior 12-month change; each dot is the filled n-month change minus the actual one, in percentage points. Dots to the right of zero mean the fill made that year's rate too high.",
+        "versus" => "Values given on the command line: for each measure, today's value divided by the same measure at the earlier era's peak, drawn as a bar against a dashed line at 100%.",
         "eras" => "Each era is the series from its start date for the given number of years, drawn as a level (not a change) against years since its start, so two booms sit on one clock; the earlier era's highest point and the latest value are marked.",
         "uses" => "For each date, two stacked bars from the same four-quarter totals: money in (cash from operations, plus net borrowing when positive) and money out (capital spending, buybacks, dividends, plus net debt repaid when borrowing is negative). The gap between the bars is cash left over or drawn from savings.",
         "arrows" => "Values given on the command line, one row per item: an arrow from the first value to the second on one percentage axis, blue when the second is lower, orange when higher, gray dashed for rows still under way.",

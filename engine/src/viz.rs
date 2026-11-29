@@ -1949,6 +1949,7 @@ pub fn lines_unit(series: &[(String, Vec<(i64, f64)>)], mark: Option<(i64, &str)
     let mut s = head(title);
     // 눈금 간격: 폭이 8%p를 넘으면 2%p마다(1%p마다면 글자가 빽빽했다)
     let step = if usd_b { [10.0, 20.0, 25.0, 50.0, 100.0, 200.0, 250.0, 500.0, 1000.0].iter().cloned().find(|st| (hi - lo) / st <= 6.0).unwrap_or(1000.0) }
+        else if hi - lo > 30.0 { [5.0, 10.0, 20.0, 25.0, 50.0].iter().cloned().find(|st| (hi - lo) / st <= 7.0).unwrap_or(50.0) } // 60%p 범위에 2%p 눈금이 빽빽했다(2026-11-29 누가 돈을 대나 그림)
         else if hi - lo > 8.0 { 2.0 } else { 1.0 };
     let mut v = (lo / step).ceil() * step + 0.0;
     if v.abs() < 1e-9 { v = 0.0; }
@@ -1976,7 +1977,9 @@ pub fn lines_unit(series: &[(String, Vec<(i64, f64)>)], mark: Option<(i64, &str)
         let ly = ends.iter().find(|e| e.0 == k).map(|e| e.1).unwrap_or(0.0);
         let lastv = pts.last().map(|p| p.1).unwrap_or(0.0);
         // 수준(금리 %)은 소수 둘째 자리, 변화(--rebase, 0선이 있는 그림)는 첫째 자리와 부호(설계 검토: -11.62%는 본문 11.6%보다 정밀해 보였다)
-        let lab = if usd_b { format!("${lastv:.0}B") } else if lo < 0.0 && hi > 0.0 { format!("{}{lastv:.1}%", if lastv > 0.0 { "+" } else { "" }) } else { format!("{lastv:.2}%") };
+        // 부호는 변화 그림(--rebase: 모든 선이 0에서 시작)에만. 수준값이 음수까지 내려가는 그림(순차입 비중)에 '+4.0%'가 붙었다
+        let is_change = series.iter().all(|s| s.1.first().map_or(false, |p| p.1.abs() < 1e-9));
+        let lab = if usd_b { format!("${lastv:.0}B") } else if !is_change && hi - lo > 30.0 { format!("{lastv:.0}%") } else if is_change && lo < 0.0 && hi > 0.0 { format!("{}{lastv:.1}%", if lastv > 0.0 { "+" } else { "" }) } else { format!("{lastv:.2}%") };
         let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" fill=\"{c}\" font-size=\"13\" font-weight=\"600\">{} {lab}</text>", W - r + 6.0, ly + 4.0, name.replace('&', "&amp;"));
     }
     for (d, lab) in ticks {
@@ -2801,7 +2804,8 @@ pub fn eras_from(lines: &[(String, Vec<(f64, f64)>)], start_years: &[f64], years
         let d: Vec<String> = pts.iter().map(|p| format!("{:.1},{:.1}", x(p.0), y(p.1))).collect();
         let _ = write!(s, "<polyline points=\"{}\" fill=\"none\" stroke=\"{c}\" stroke-width=\"{}\"/>", d.join(" "), if i + 1 == n { 3.0 } else { 2.5 });
         if let Some(pk) = pts.iter().cloned().fold(None, |m: Option<(f64, f64)>, p| if m.map_or(true, |m| p.1 > m.1) { Some(p) } else { m }) {
-            if i + 1 < n {
+            // 정점이 곧 끝점이면 정점 이름표는 끝 이름표와 겹친다(Netscape 이후 선은 2000년 정점에서 끝난다)
+            if i + 1 < n && pts.last().map_or(true, |l| (l.0 - pk.0).abs() > 1e-9) {
                 let _ = write!(s, "<circle cx=\"{:.1}\" cy=\"{:.1}\" r=\"4\" fill=\"{c}\"/><text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"middle\" fill=\"{INK}\" font-size=\"12\">{} peak {:.*}{suffix}</text>", x(pk.0), y(pk.1), x(pk.0), y(pk.1) - 9.0, start_years.get(i).map(|y0| (y0 + pk.0).floor().to_string()).or_else(|| name.split('-').next().and_then(|a| a.trim().parse::<f64>().ok()).map(|a| (a + pk.0).floor().to_string())).unwrap_or_default(), decimals, pk.1);
             }
         }
@@ -2817,10 +2821,16 @@ pub fn eras_from(lines: &[(String, Vec<(f64, f64)>)], start_years: &[f64], years
     for (i, ly) in order {
         let (name, pts) = &lines[i];
         let c = if i + 1 == n { "#eb6834" } else { colors[if i == 0 { 0 } else { 2 + (i - 1) % 2 }] };
-        let lx = pts.last().map(|p| x(p.0)).unwrap_or(W - r) + 8.0;
         let lastv = pts.last().map(|p| p.1).unwrap_or(0.0);
-        let _ = write!(s, "<text x=\"{lx:.1}\" y=\"{:.1}\" fill=\"{c}\" font-size=\"13\" font-weight=\"600\">{}</text><text x=\"{lx:.1}\" y=\"{:.1}\" fill=\"{INK}\" font-size=\"12\">{}</text>",
-            ly, name.replace('&', "&amp;"), ly + 14.0, if i + 1 == n { format!("Now {:.*}{suffix}", decimals, lastv) } else { format!("{:.*}{suffix} at end", decimals, lastv) });
+        let mut lx = pts.last().map(|p| x(p.0)).unwrap_or(W - r) + 8.0;
+        let mut ly = ly;
+        let mut anchor = "start";
+        // 지금 선이 앞 시대보다 일찍 끝나면 오른쪽 이름표가 앞 시대 선 위에 겹친다: 점의 왼쪽 위에 둔다(2026-11-29 독자 지적)
+        if i + 1 == n && lx < W - r - 40.0 {
+            lx -= 16.0; ly = y(lastv) - 22.0; anchor = "end";
+        }
+        let _ = write!(s, "<text x=\"{lx:.1}\" y=\"{:.1}\" text-anchor=\"{anchor}\" fill=\"{c}\" font-size=\"13\" font-weight=\"600\">{}</text><text x=\"{lx:.1}\" y=\"{:.1}\" text-anchor=\"{anchor}\" fill=\"{INK}\" font-size=\"12\">{}</text>",
+            ly, name.replace('&', "&amp;"), ly + 14.0, if i + 1 == n { format!("Now {:.*}{suffix}", decimals, lastv) } else if pts.iter().all(|p| p.1 <= lastv + 1e-12) { format!("Peak {:.*}{suffix}", decimals, lastv) } else { format!("{:.*}{suffix} at end", decimals, lastv) });
     }
     s.push_str("</svg>");
     s
@@ -2905,5 +2915,49 @@ mod dollar_tests {
         assert_eq!(svg.matches("fill=\"#93b4f5\"").count(), 2); // 2026 차입 막대 + 범례(2019 순상환은 그리지 않는다)
         let plain = super::dollar_with(&cols, "t", false);
         assert!(!plain.contains("#93b4f5") && plain.contains(">38¢<") && plain.contains(">91¢<"));
+    }
+}
+
+/// 닷컴 정점 = 100(versus): 잣대마다 지금 값을 비교 시대의 정점 대비 몇 %로 가로 막대, 100% 점선('Dot-com peak' 같은 이름).
+/// rows: (잣대 이름, 지금 값, 비교 정점 값, 값 글자). 2026-11-29 AI 버블 글: 주가·투자 비중·오른 폭이 닷컴 대비 어디인지 한 장에.
+pub fn versus(rows: &[(String, f64, f64, String)], ref_name: &str, title: &str) -> String {
+    const ORANGE: &str = "#eb6834";
+    let ratios: Vec<f64> = rows.iter().map(|r| r.1 / r.2).collect();
+    let hi = (ratios.iter().cloned().fold(1.0_f64, f64::max) * 1.15).max(1.25);
+    let (l, r, t, b) = (16.0, 16.0, T + 22.0, 34.0);
+    let x = |v: f64| l + v / hi * (W - l - r);
+    let rh = (H - t - b) / rows.len().max(1) as f64;
+    let mut s = head(title);
+    let mut v = 0.0;
+    while v <= hi + 1e-9 {
+        let _ = write!(s, "<line x1=\"{:.1}\" x2=\"{:.1}\" y1=\"{t:.1}\" y2=\"{:.1}\" stroke=\"#f1f5f9\"/><text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"middle\" fill=\"{INK}\" font-size=\"12\">{:.0}%</text>", x(v), x(v), H - b, x(v), H - b + 16.0, v * 100.0);
+        v += if hi > 2.0 { 0.5 } else { 0.25 };
+    }
+    let x1 = x(1.0);
+    let _ = write!(s, "<line x1=\"{x1:.1}\" x2=\"{x1:.1}\" y1=\"{:.1}\" y2=\"{:.1}\" stroke=\"#0f172a\" stroke-width=\"1.5\" stroke-dasharray=\"4 3\"/><text x=\"{x1:.1}\" y=\"{:.1}\" text-anchor=\"middle\" fill=\"#0f172a\" font-size=\"12\" font-weight=\"600\">{}</text>",
+        t - 6.0, H - b, t - 10.0, ref_name.replace('&', "&amp;"));
+    for (i, ((name, _, _, lab), q)) in rows.iter().zip(ratios.iter()).enumerate() {
+        let y0 = t + rh * i as f64;
+        let bh = (rh * 0.34).min(18.0);
+        let yb = y0 + rh * 0.42;
+        let _ = write!(s, "<text x=\"{l:.1}\" y=\"{:.1}\" fill=\"{INK}\" font-size=\"13\" font-weight=\"600\">{}</text>", yb - 6.0, name.replace('&', "&amp;"));
+        let _ = write!(s, "<rect x=\"{l:.1}\" y=\"{yb:.1}\" width=\"{:.1}\" height=\"{bh:.1}\" fill=\"{ORANGE}\"/>", (x(*q) - l).max(1.0));
+        // 값 글자: 막대가 짧으면 막대 오른쪽, 길면 막대 안쪽 끝(흰 글자)
+        let txt = format!("{:.0}% · {}", q * 100.0, lab.replace('&', "&amp;"));
+        let inside = x(*q) - l > 7.0 * txt.len() as f64 + 12.0;
+        let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"{}\" fill=\"{}\" font-size=\"12\" font-weight=\"600\">{txt}</text>",
+            if inside { x(*q) - 6.0 } else { x(*q) + 6.0 }, yb + bh - 4.0, if inside { "end" } else { "start" }, if inside { "#ffffff" } else { INK });
+    }
+    s.push_str("</svg>");
+    s
+}
+
+#[cfg(test)]
+mod versus_tests {
+    #[test]
+    fn ratio_to_reference_peak() {
+        let rows = vec![("Stock run".to_string(), 1.222, 7.175, "+122% vs +718%".to_string()), ("Spending share".to_string(), 2.84, 2.91, "2.84% vs 2.91%".to_string())];
+        let svg = super::versus(&rows, "Dot-com peak", "t");
+        assert!(svg.contains(">17% · +122% vs +718%<") && svg.contains(">98% · 2.84% vs 2.91%<") && svg.contains("Dot-com peak"));
     }
 }

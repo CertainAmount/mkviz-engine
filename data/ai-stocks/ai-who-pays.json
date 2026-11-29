@@ -1,0 +1,1 @@
+{"frame":"lines","input":"data/series/sec_big4_buyback_share_pct.csv","params":{"colors":"#94a3b8,#2563eb","name":"Buybacks","series":"data/series/sec_big4_borrow_share_pct.csv|Borrowing","title":"Out of each dollar Microsoft, Alphabet, Amazon and Meta brought in: buybacks and new borrowing"}}

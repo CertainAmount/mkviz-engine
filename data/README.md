@@ -29,9 +29,11 @@
 | [stock-market-corrections-history](https://mkviz.com/stock-market-corrections-history/) | [sp500-dip-ladder](stock-market-corrections-history/sp500-dip-ladder.csv) | ladder | index_gspc_long.csv |
 | [stock-market-corrections-history](https://mkviz.com/stock-market-corrections-history/) | [sp500-underwater](stock-market-corrections-history/sp500-underwater.csv) | underwater | fred_USREC.csv, index_gspc_long.csv |
 | [stock-market-corrections-history](https://mkviz.com/stock-market-corrections-history/) | [sp500-correction-speed](stock-market-corrections-history/sp500-correction-speed.csv) | speed | index_gspc_long.csv |
+| [ai-stocks](https://mkviz.com/ai-stocks/) | [ai-bubble-versus](ai-stocks/ai-bubble-versus.csv) | versus |  |
 | [ai-stocks](https://mkviz.com/ai-stocks/) | [ai-vs-dotcom](ai-stocks/ai-vs-dotcom.csv) | paths | fred_NASDAQ100.csv |
-| [ai-stocks](https://mkviz.com/ai-stocks/) | [ai-dotcom-aftermath](ai-stocks/ai-dotcom-aftermath.csv) | paths | fred_NASDAQ100.csv |
-| [ai-stocks](https://mkviz.com/ai-stocks/) | [ai-crash-pictogram](ai-stocks/ai-crash-pictogram.csv) | pictogram |  |
+| [ai-stocks](https://mkviz.com/ai-stocks/) | [ai-spending-eras](ai-stocks/ai-spending-eras.csv) | eras | bea_infoequip_share_gdp.csv |
+| [ai-stocks](https://mkviz.com/ai-stocks/) | [ai-cloud-profit](ai-stocks/ai-cloud-profit.csv) | lines | sec_amzn_googl_capex_ttm_bn.csv, sec_cloud_oi_ttm_bn.csv |
+| [ai-stocks](https://mkviz.com/ai-stocks/) | [ai-who-pays](ai-stocks/ai-who-pays.csv) | lines | sec_big4_borrow_share_pct.csv, sec_big4_buyback_share_pct.csv |
 | [binance-hack](https://mkviz.com/binance-hack/) | [exchange-hacks-timeline](binance-hack/exchange-hacks-timeline.csv) | timeline |  |
 | [black-friday-deals](https://mkviz.com/black-friday-deals/) | [bf-trend-vs-sale](black-friday-deals/bf-trend-vs-sale.csv) | rowdots | bls_CUUR0000SA0.csv |
 | [black-friday-deals](https://mkviz.com/black-friday-deals/) | [holiday-price-season](black-friday-deals/holiday-price-season.csv) | season | bls_CUUR0000SA0.csv, bls_CUUR0000SAA.csv, bls_CUUR0000SEEE01.csv, bls_CUUR0000SEEE04.csv, bls_CUUR0000SEHK.csv, bls_CUUR0000SERA01.csv, bls_CUUR0000SERE01.csv |
