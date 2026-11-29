@@ -2961,3 +2961,65 @@ mod versus_tests {
         assert!(svg.contains(">17% · +122% vs +718%<") && svg.contains(">98% · 2.84% vs 2.91%<") && svg.contains("Dot-com peak"));
     }
 }
+
+/// 붐 뒤 하락(boomfalls, 2026-11-29 AI 버블 글): 줄마다 투자 분야 하나, 점마다 끝난 붐 하나를 그 꼭대기에서의 최대 하락폭 자리에 찍는다.
+/// 문턱(예: -20%)을 넘어 꺾인 붐은 주황, 버틴 붐은 파랑, 아직 안 끝난 붐이 있는 줄은 0 자리에 회색 고리. 오른쪽에 '꺾인 수 / 붐 수'.
+/// 묻는 것은 하나: 이런 붐이 얼마나 자주, 어느 분야에서 꺾였나.
+pub fn boomfalls(rows: &[(String, Vec<(f64, String)>, bool)], line: f64, line_label: &str, title: &str) -> String {
+    const ORANGE: &str = "#eb6834";
+    let lo = rows.iter().flat_map(|r| r.1.iter().map(|v| v.0)).fold(line, f64::min);
+    let lo = ((lo * 5.0).floor() / 5.0).min(-0.4); // 눈금이 0부터 20%씩 떨어지게
+    let (l, r, t, b) = (172.0, 64.0, T + 30.0, 46.0);
+    let x = |v: f64| l + (v - lo) / (0.0 - lo) * (W - l - r);
+    let rh = (H - t - b) / rows.len().max(1) as f64;
+    let mut s = head(title);
+    let mut k = 0;
+    while -0.2 * k as f64 >= lo - 1e-9 {
+        let v = -0.2 * k as f64;
+        let _ = write!(s, "<line x1=\"{:.1}\" x2=\"{:.1}\" y1=\"{t:.1}\" y2=\"{:.1}\" stroke=\"{}\"/><text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"middle\" fill=\"{INK}\" font-size=\"12\">{}</text>",
+            x(v), x(v), H - b, if k == 0 { INK } else { "#eef2f7" }, x(v), H - b + 14.0, pct(v));
+        k += 1;
+    }
+    let xl = x(line);
+    let _ = write!(s, "<line x1=\"{xl:.1}\" x2=\"{xl:.1}\" y1=\"{:.1}\" y2=\"{:.1}\" stroke=\"#0f172a\" stroke-width=\"1.5\" stroke-dasharray=\"4 3\"/><text x=\"{xl:.1}\" y=\"{:.1}\" text-anchor=\"end\" fill=\"#0f172a\" font-size=\"12\" font-weight=\"600\">{}</text>",
+        t - 6.0, H - b, t - 12.0, line_label.replace('&', "&amp;"));
+    let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"end\" fill=\"{INK}\" font-size=\"12\">fell that far</text>", W - 4.0, t - 12.0);
+    for (i, (name, falls, open)) in rows.iter().enumerate() {
+        let y = t + rh * (i as f64 + 0.5);
+        let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"end\" fill=\"{INK}\" font-size=\"13\">{}</text>", l - 14.0, y + 4.0, name.replace('&', "&amp;"));
+        if *open {
+            let _ = write!(s, "<circle cx=\"{:.1}\" cy=\"{y:.1}\" r=\"6\" fill=\"none\" stroke=\"{GRAY}\" stroke-width=\"2\" stroke-dasharray=\"3 2\"/>", x(0.0));
+        }
+        for (f, lab) in falls {
+            let big = *f <= line + 1e-9;
+            let _ = write!(s, "<circle cx=\"{:.1}\" cy=\"{y:.1}\" r=\"5\" fill=\"{}\" stroke=\"#fff\" stroke-width=\"1.5\"/>", x(*f), if big { ORANGE } else { BLUE });
+            // 글이 짚는 붐 하나(예: 닷컴)만 점 왼쪽 같은 줄에 이름(위에 두면 두 줄 사이에 떠 보였다, 콜드 리드 R7)
+            if !lab.is_empty() {
+                let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"end\" fill=\"#0f172a\" font-size=\"12\" font-weight=\"600\">{}</text>", x(*f) - 9.0, y + 4.0, lab.replace('&', "&amp;"));
+            }
+        }
+        let kk = falls.iter().filter(|f| f.0 <= line + 1e-9).count();
+        let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"end\" fill=\"{INK}\" font-size=\"12\">{kk} of {}</text>", W - 4.0, y + 4.0, falls.len());
+    }
+    let ly = H - 10.0;
+    let items: [(&str, &str, &str); 3] = [(ORANGE, "none", "Fell a fifth or more"), (BLUE, "none", "Fell less"), ("none", GRAY, "Boom not over yet")];
+    let mut lx = 24.0;
+    for (fill, stroke, lab) in items {
+        let _ = write!(s, "<circle cx=\"{:.1}\" cy=\"{:.1}\" r=\"5\" fill=\"{fill}\" stroke=\"{stroke}\" stroke-width=\"2\"{}/><text x=\"{:.1}\" y=\"{ly:.1}\" fill=\"{INK}\" font-size=\"12\">{lab}</text>",
+            lx + 5.0, ly - 4.0, if stroke == "none" { "" } else { " stroke-dasharray=\"3 2\"" }, lx + 14.0);
+        lx += 34.0 + lab.len() as f64 * 6.4;
+    }
+    s.push_str("</svg>");
+    s
+}
+
+#[cfg(test)]
+mod boomfalls_tests {
+    #[test]
+    fn colors_by_threshold_and_counts() {
+        let rows = vec![("Homes".to_string(), vec![(-0.36, String::new()), (-0.05, String::new())], false), ("Computers".to_string(), vec![(-0.31, "Dot-com".to_string()), (-0.15, String::new())], true)];
+        let svg = super::boomfalls(&rows, -0.2, "A fifth below the top", "t");
+        assert!(svg.contains(">1 of 2<") && svg.contains("#eb6834") && svg.contains("stroke-dasharray=\"3 2\""));
+        assert!(svg.contains(">-20%<") && svg.contains(">0%<") && svg.contains(">Dot-com<") && svg.contains(">A fifth below the top<") && svg.ends_with("</svg>"));
+    }
+}

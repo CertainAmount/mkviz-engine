@@ -62,6 +62,52 @@ Command: `python -m msci.cli us segments AMZN GOOGL MSFT --since 2017-01-01` (wr
 - No valuation measure: the long-run price-to-earnings data we hold ends in 2024, too old to use.
 - No forecast: the measures say where things stand against 2000, not what comes next.
 
+### How investment booms have ended (added 2026-11-29)
+**Question.** The post's first answer was "only known afterward". How often have US business-investment booms like this one ended with spending cut back hard, measured from the point a reader could first see the boom (not from the top, which only hindsight finds)?
+
+**Definition.** Seven BEA private fixed investment types, each divided by nominal GDP, quarterly from 1947: homes (PRFI), business structures (B009), oil and gas wells (mining exploration, shafts and wells, E318; inside structures), transport equipment (A681), industrial equipment (A680), computers and peripherals (B935; inside information equipment), information processing equipment (Y034). Total equipment (Y033) was also scanned and had no boom by this test. A boom becomes visible in the first quarter its share is 40% or more above its lowest share in the prior 16 quarters. Its top is the highest share in the next 24 quarters, searched further four quarters at a time while it is still making new highs (up to 72). Its fall is to the lowest share in the 24 quarters after the top. A new boom in the same series is looked for only from a low after the last boom ended (its first 20% fall from the top, or the end of its fall window).
+- Re-scan: all 319 quarters of each series; 25 finished booms, 4 open (transport, wells, computers, information equipment). Two engine fixes came from the author's interview question ("how far from the top is the fall measured?"): the first version measured the fall only inside the six years after the boom became visible, which cut off late tops (dot-com computers showed -19%, the full fall is -39%); and it counted the tail of a falling boom as a new boom (wells 1982). Both are fixed and tested (`booms_test`).
+
+**Command.**
+```
+./engine/target/release/mkviz-engine booms "info=data/macro/bea_info_share_gdp.csv;computers=data/macro/bea_computers_share_gdp.csv;structures=…;residential=…;transport=…;industrial=…;mining=…;equipment=…"
+./engine/target/release/mkviz-engine figure boomfalls - --rows "Oil and gas wells:-0.87,…|open;…;Computers:-0.152,-0.294,-0.389@Dot-com|open;…" --line -0.2
+```
+
+**Results.** 21 of 25 finished booms ended with the share at least 20% below its top; 15 in current dollars (the highest dollar value within a year either side of the share's top, then the lowest in the six years after; the dot-com figure in the post is from the dollar series' own peak, Q3 2000, which gives 27.5% against 26.9% by the one-year rule). From the visible quarter, the top came a median 17 quarters later and 20% higher. Computers and information equipment: two of five fell 20% as a share, one in dollars (dot-com: computer spending fell 28% from Q3 2000 to Q4 2002; the broader information equipment fell 24% in dollars, though by the 40% test the 1990s build-up never counted as a boom because it rose too slowly). Today: computers' share is 3.0 times its Q3 2023 low and 2.1 times its level when it passed the test; information equipment is 67% above its Q3 2023 low.
+
+| Kind | Visible | Top | Quarters to top | Top vs visible | Share fall after top | Dollar fall after top |
+|---|---|---|---|---|---|---|
+| Information equipment | 1957-04 | 1966-10 | 38 | +46% | -11% | -1% |
+| Information equipment | 1979-01 | 1984-10 | 23 | +37% | -19% | -3% |
+| Computers | 1963-01 | 1966-10 | 15 | +154% | -15% | -8% |
+| Computers | 1977-04 | 1984-10 | 30 | +214% | -29% | -9% |
+| Computers | 1995-04 | 1999-04 | 16 | +21% | -39% | -27% |
+| Business structures | 1981-04 | 1981-10 | 2 | +13% | -39% | -21% |
+| Business structures | 2007-04 | 2008-10 | 6 | +14% | -40% | -37% |
+| Business structures | 2014-10 | 2015-01 | 1 | -2% | -18% | -10% |
+| Homes | 1951-01 | 1955-04 | 17 | -2% | -26% | -18% |
+| Homes | 1972-01 | 1973-01 | 4 | +5% | -36% | -24% |
+| Homes | 1977-04 | 1978-07 | 5 | +5% | -46% | -28% |
+| Homes | 1983-07 | 1986-10 | 13 | +13% | -34% | -17% |
+| Homes | 2015-01 | 2022-01 | 28 | +43% | -26% | -12% | (fall window not complete)
+| Transport equipment | 1955-07 | 1957-07 | 8 | -5% | -36% | -35% |
+| Transport equipment | 1959-07 | 1966-01 | 26 | +7% | -27% | -9% |
+| Transport equipment | 1973-04 | 1979-01 | 23 | +12% | -39% | -21% |
+| Transport equipment | 1994-01 | 1999-07 | 22 | +27% | -40% | -31% |
+| Transport equipment | 2010-01 | 2015-07 | 22 | +140% | -51% | -46% |
+| Industrial machinery | 1951-07 | 1956-07 | 20 | +20% | -27% | -19.9% (not counted) |
+| Oil and gas wells | 1974-04 | 1981-10 | 30 | +435% | -87% | -81% |
+| Oil and gas wells | 1991-01 | 1991-04 | 1 | -4% | -45% | -37% |
+| Oil and gas wells | 1997-04 | 2001-07 | 17 | +38% | -30% | -28% |
+| Oil and gas wells | 2004-01 | 2008-10 | 19 | +149% | -50% | -51% |
+| Oil and gas wells | 2010-07 | 2014-10 | 17 | +64% | -79% | -74% |
+| Oil and gas wells | 2017-04 | 2018-07 | 5 | +14% | -61% | -60% |
+
+Open booms: Information equipment (visible 2026-01, 1.14 times that level by 2026 Q3); Computers (visible 2025-01, 2.11 times that level by 2026 Q3); Transport equipment (visible 2023-01, 1.00 times that level by 2026 Q3); Oil and gas wells (visible 2022-01, 1.05 times that level by 2026 Q3).
+
+**Limits.** The 2015-2022 homes boom is counted as finished though its six-year window after the 2022 top closes in 2028 (it had already fallen 26% as a share). Booms overlap across series (computers inside information equipment, wells inside structures), so the 25 are not independent. Five tech booms is a small sample. The share falls partly because GDP keeps growing; the dollar column shows that part, and dollars flatter falls when prices rise (computer prices fall, which works the other way). The 40%, 16-quarter and 24-quarter settings are choices. Base rates say how often, not whether this one will; no forecast.
+
 ### Moved out of the post (2026-11-29)
 Five reader rounds showed the post carried too many measures. The post keeps the dot-com comparison bars, cloud profit against spending and the 401(k) table. Kept here and given their own questions on the site map:
 - Nasdaq-100 paths from Netscape and from ChatGPT (`ai-vs-dotcom.svg`) → long-tail cell 'Are AI stocks rising faster than dot-com stocks did?' (/ai-stocks-vs-dot-com/)
@@ -119,3 +165,13 @@ Data: [ai-who-pays.csv](ai-who-pays.csv) · settings: [ai-who-pays.json](ai-who-
 ![ai-who-pays](ai-who-pays.svg)
 
 Drawn from market prices we don't redistribute; the chart data is in the CSV.
+
+## ai-boom-falls
+
+Data: [ai-boom-falls.csv](ai-boom-falls.csv) · settings: [ai-boom-falls.json](ai-boom-falls.json)
+
+![ai-boom-falls](ai-boom-falls.svg)
+
+```
+./engine/target/release/mkviz-engine figure boomfalls - --line -0.2 --line-label 'A fifth below the top' --rows 'Oil and gas wells:-0.87,-0.447,-0.295,-0.5,-0.787,-0.606|open;Homes:-0.263,-0.355,-0.458,-0.336,-0.265;Business structures:-0.386,-0.402,-0.179;Transport equipment:-0.36,-0.275,-0.391,-0.405,-0.506|open;Industrial machinery:-0.273;Computers:-0.152,-0.294,-0.389@Dot-com|open;Information equipment:-0.106,-0.189|open' --title 'How far spending fell after each US investment boom' --out ai-boom-falls.svg
+```

@@ -34,10 +34,18 @@ All inputs are files with a date column and a value column. Dates are compared a
 
 ## Charts (`figure <frame>`)
 
-`underwater`, `paths`, `band`, `dots`, `fan`, `response`, `cases`, `during`, `pictogram`, `strip`, `multiples`, `gauge`, `calendar`, `timeline`, `spells`, `tracker`, `recent`, `lines`, `arrows`, `uses`, `eras`.
+`underwater`, `paths`, `band`, `dots`, `fan`, `response`, `cases`, `during`, `pictogram`, `strip`, `multiples`, `gauge`, `calendar`, `timeline`, `spells`, `tracker`, `recent`, `lines`, `arrows`, `uses`, `eras`, `versus`, `boomfalls`.
 
 - `uses`: money in against money out for each period, as two stacked bars of equal height (cash from operations plus net borrowing; capital spending, buybacks, dividends, debt repaid and everything else), with a dashed line at cash from operations so a reader sees when payouts pass what the business earned.
-- `eras`: two booms drawn as levels on one clock, each starting from the low before it (`--starts`, `--years`), with the earlier boom's peak and today's value marked. Every chart also writes its data (`.csv`) and settings (`.json`) next to the SVG.
+- `eras`: two booms drawn as levels on one clock, each starting from the low before it (`--starts`, `--years`), with the earlier boom's peak and today's value marked.
+- `versus`: each measure today as a share of the same measure at an earlier era's peak, as bars against a dashed 100% line.
+- `boomfalls`: one row per kind of investment, one dot per finished boom at how far spending fell from its top (orange past the dashed threshold, blue otherwise), a dashed ring where a boom is still running, and a count per row. Values come from `booms`.
+
+## Base rates (`booms`)
+
+`booms "name=path;..."` finds every point where a series (usually a share of GDP) first stands 40% or more above its low of the prior 16 points, the moment a boom becomes visible. From there it records the top (highest point in the next 24, searched further while still rising), the fall to the lowest point in the 24 after the top, and whether half the rise was given back. A new boom is counted only from a low after the last one ended, so one boom is never counted twice. Booms whose window has not finished are listed as open. Measuring from the visible point avoids the hindsight bias of measuring from known peaks (`--window`, `--rise`, `--horizon`, `--fall`).
+
+Every chart also writes its data (`.csv`) and settings (`.json`) next to the SVG.
 
 ## Diagrams (`figure flow`)
 

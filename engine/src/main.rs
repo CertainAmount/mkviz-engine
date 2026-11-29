@@ -13,6 +13,7 @@
 //!   rebounds <csv> --peak 5 [--rise 1 --cool 3 --forward 12,24 --also <csv>]   정점 뒤 바닥에서 rise 이상 다시 오른 첫 점(두 번째 물결), 그 뒤 n개 점과 최고, also 계열의 바닥→반등 변화
 //!   figure rebounds <csv> --peak 5 --cool 3 --also <csv> [--months 24 --names "Headline,Core" --also-short core --only-also --labels "1973:kept climbing;…"]   반등 사례마다 작은 그림(주 계열·also 계열), 칸 제목에 also의 반등 뒤 6달 변화
 //!   figure arrows --rows "이름:시작,끝;…" [--open 이름 --names "Lower,Higher" --unit usd-b]   줄마다 시작→끝 화살표(내려가면 파랑, 오르면 주황, 열린 줄 회색 점선)
+//!   figure boomfalls - --rows "분야:하락,…[|open];…" [--line -0.2 --line-label …]   투자 붐마다 꼭대기에서의 최대 하락 점(문턱 넘으면 주황), 안 끝난 붐 회색 고리, 꺾인 수/붐 수
 //!   figure versus - --rows "잣대:지금,정점,값 글자;…" --ref "Dot-com peak"   잣대마다 지금 값이 비교 시대 정점의 몇 %인지 가로 막대, 100% 점선
 //!   figure eras <csv> --starts d1,d2 [--labels a,b --years 10 --suffix % --decimals 2]   두 시대를 '시작 뒤 몇 년' 한 시계에 수준값으로 겹친다(앞 시대 최고점, 지금 점)
 //!   figure uses <ocf.csv> --borrow <csv> --capex <csv> --buybacks <csv> --dividends <csv> --dates d1,d2,… [--labels … --per-dollar --no-borrow]   돈의 출처(영업현금+순차입)와 쓰임(설비투자+자사주+상환) 막대 쌍, 기간마다
@@ -36,6 +37,7 @@
 //!       사건 뒤 N일 변화와 같은 길이 아무 구간(기저율) 비교.
 //!   figure underwater|paths <csv> --out <svg> [--title …] [--lines 0.1,0.2 --flag <csv>] [--dates d1,… --days 365 --diff --labels a,b,…]
 //!       비주얼 엔진 프레임(viz.rs)을 SVG 파일로.
+//!   booms "이름=경로[@시작일];…" [--window 16 --rise 0.4 --horizon 24 --fall 0.2]   투자 붐 기준율: 붐이 눈에 띈 점부터 horizon 안 최고·그 뒤 하락·오른 몫 절반 되돌림, 끝나지 않은 붐은 open
 //!   spikes <csv> [--window 63 --threshold 0.30 --forward 91,182,365 --drops]
 //!       급등 사례: 직전 window개 점의 최저 대비 threshold 이상 오른 첫날, 그 뒤 최고와 N일 뒤 변화.
 //!   recession-prob <spread.csv> --flag <usrec.csv> [--ahead 12]
@@ -1199,6 +1201,17 @@ fn figure_cmd(frame: &str, path: &str, o: &HashMap<String, String>) -> Result<St
             let (n1, n2) = nm.split_once(',').unwrap_or((nm, ""));
             viz::arrows_unit(&rows, &open, (n1, n2), &title, o.get("decimals").and_then(|v| v.parse().ok()).unwrap_or(1), o.get("unit").map(String::as_str) == Some("usd-b"))
         }
+        "boomfalls" => {
+            // 붐 뒤 하락: --rows "Homes:-0.36,-0.2;Computers:-0.31@Dot-com,-0.15|open;…" (값 = 끝난 붐마다 꼭대기에서의 최대 하락, |open = 아직 안 끝난 붐이 있는 줄) --line -0.2 --line-label "…" (입력 csv는 쓰지 않는다)
+            // 값 뒤 @이름: 글이 짚는 붐 하나에 이름(예: -0.389@Dot-com)
+            let rows: Vec<(String, Vec<(f64, String)>, bool)> = o.get("rows").ok_or("--rows 가 필요")?.split(';').filter_map(|r| {
+                let (n, v) = r.split_once(':')?; let (v, open) = match v.split_once('|') { Some((a, f)) => (a, f.trim() == "open"), None => (v, false) };
+                Some((n.to_string(), v.split(',').filter_map(|x| { let (a, lab) = x.split_once('@').unwrap_or((x, "")); Some((a.trim().parse().ok()?, lab.trim().to_string())) }).collect(), open))
+            }).collect();
+            let line = opt_f(o, "line", -0.2);
+            csv = format!("row,fall_from_top,label,open\n{}", rows.iter().flat_map(|(n, fs, op)| fs.iter().map(move |(f, l)| format!("{n},{f},{l},{op}\n"))).collect::<String>());
+            viz::boomfalls(&rows, line, o.get("line-label").map(String::as_str).unwrap_or("A fifth below the top"), &title)
+        }
         "rowdots" => {
             // 줄마다 이름과 값들: --rows "Computers:-0.093,0.097,-0.007;Toys:…" --marks "Usual year,This year,Holiday dip" [--unit pt: 값이 %p, --unit yr: 값이 년, --unit level: 수준값(물가 상승률처럼 + 부호 없이), --line "2|Median": 기준 점선] (입력 csv는 쓰지 않는다)
             let rows: Vec<(String, Vec<f64>)> = o.get("rows").ok_or("--rows 가 필요")?.split(';').filter_map(|r| r.split_once(':')).map(|(n, v)| (n.to_string(), v.split(',').filter_map(|x| x.trim().parse().ok()).collect())).collect();
@@ -1717,6 +1730,62 @@ fn list(o: &HashMap<String, String>, k: &str, d: Vec<i64>) -> Vec<i64> {
     o.get(k).map(|v| v.split(',').filter_map(|x| x.parse().ok()).collect()).unwrap_or(d)
 }
 
+/// 투자 붐 기준율(booms): 여러 계열(보통 GDP 대비 비중)에서 직전 window개 점의 최저보다 rise 이상 오른 첫 점(붐이 눈에 띈 때)마다,
+/// 그 뒤 horizon개 점 안의 최고(꼭대기가 그 끝 4점 안이면 아직 오르는 중이라 4점씩 넓혀 찾는다, 최대 3×horizon)와,
+/// 꼭대기 뒤 horizon개 점 안의 최저까지 하락(fall_window_complete: 그만큼 자료가 있나), 붐으로 오른 몫의 절반을 되돌렸나.
+/// 다음 붐은 이 붐이 끝난 뒤(꼭대기에서 fall 이상 떨어진 첫 점, 없으면 하락 창 끝)부터 찾는다: 같은 붐을 두 번 세지 않고, 꺾인 뒤의 새 붐은 센다.
+/// 끝까지 horizon이 안 찬 붐은 open으로 따로. 2026-11-29 AI 버블 글: 정점부터 재면 사후 선택 편향(늘 떨어진다)이 생겨, 눈에 띈 시점부터 잰다.
+/// 하락을 '눈에 띈 뒤 horizon 안'에서만 재면 꼭대기가 늦은 붐의 하락이 잘린다(닷컴 컴퓨터 붐: -19%로 보였지만 꼭대기 뒤 6년 안은 -39%, 저자 인터뷰 Q-20261129-11).
+/// 입력: "이름=경로[@시작일];…"(시작일 앞 점은 건너뜀, 예: 계열이 0에서 시작하는 초기 구간)
+fn booms_cmd(spec: &str, o: &HashMap<String, String>) -> Result<String, String> {
+    let w: usize = o.get("window").and_then(|v| v.parse().ok()).unwrap_or(16);
+    let rise = opt_f(o, "rise", 0.40);
+    let h: usize = o.get("horizon").and_then(|v| v.parse().ok()).unwrap_or(24);
+    let big = opt_f(o, "fall", 0.20);
+    let (mut done, mut open) = (Vec::new(), Vec::new());
+    let (mut ups, mut tops, mut falls_big, mut gave_half) = (Vec::new(), Vec::new(), 0usize, 0usize);
+    for item in spec.split(';').filter(|x| !x.is_empty()) {
+        let (name, rest) = item.split_once('=').ok_or("이름=경로 꼴이 필요")?;
+        let (path, from) = match rest.split_once('@') { Some((p, f)) => (p, f.to_string()), None => (rest, String::new()) };
+        let pts = series::load(path)?;
+        let n = pts.len();
+        let (mut i, mut floor) = (w, 0usize);
+        while i < n {
+            // 새 붐의 직전 최저는 앞 붐이 끝난 뒤의 점에서만 고른다(꺾이는 중인 앞 붐의 꼬리를 새 붐으로 세지 않게)
+            let lo = pts[(i - w).max(floor)..i].iter().map(|p| p.value).fold(f64::MAX, f64::min);
+            if !(lo > 0.0 && pts[i].value >= lo * (1.0 + rise)) { i += 1; continue; }
+            if pts[i].date.as_str() < from.as_str() { i += 1 + h; continue; }
+            let v0 = pts[i].value;
+            if n - (i + 1) < h {
+                open.push(format!("{{\"series\":{},\"seen\":{},\"seen_value\":{},\"prior_low\":{},\"latest\":{},\"points_since\":{}}}",
+                    s(name), s(&pts[i].date), num(Some(v0)), num(Some(lo)), num(pts.last().map(|p| p.value)), n - 1 - i));
+                break;
+            }
+            // 꼭대기: horizon 안 최고, 그 끝 4점 안이면 넓힌다
+            let argmax = |a: usize, e: usize| (a..e).fold(a, |m, j| if pts[j].value > pts[m].value { j } else { m });
+            let mut end = i + 1 + h;
+            let mut ti = argmax(i + 1, end);
+            while ti + 4 >= end && end < n && end < i + 1 + 3 * h { end = (end + 4).min(n); ti = argmax(i + 1, end); }
+            let top = pts[ti].value;
+            let fe = (ti + 1 + h).min(n);
+            let after_min = pts[ti..fe].iter().map(|p| p.value).fold(f64::MAX, f64::min);
+            let fall = after_min / top - 1.0;
+            let half = after_min <= v0 - (v0 - lo) * 0.5;
+            ups.push(top / v0 - 1.0); tops.push((ti - i) as f64);
+            if fall <= -big { falls_big += 1; }
+            if half { gave_half += 1; }
+            done.push(format!("{{\"series\":{},\"seen\":{},\"seen_value\":{},\"prior_low\":{},\"top\":{},\"top_date\":{},\"points_to_top\":{},\"rise_to_top\":{},\"fall_from_top\":{},\"fall_window_complete\":{},\"gave_back_half\":{}}}",
+                s(name), s(&pts[i].date), num(Some(v0)), num(Some(lo)), num(Some(top)), s(&pts[ti].date), ti - i, num(Some(top / v0 - 1.0)), num(Some(fall)), fe - ti - 1 == h, half));
+            i = (ti + 1..fe).find(|&j| pts[j].value <= top * (1.0 - big)).unwrap_or(fe).max(i + 1);
+            floor = i;
+            i += 1;
+        }
+    }
+    let n = done.len();
+    Ok(format!("{{\"booms\":[{}],\"open\":[{}],\"summary\":{{\"n\":{n},\"median_rise_to_top\":{},\"median_points_to_top\":{},\"fell_big_from_top\":{falls_big},\"gave_back_half\":{gave_half},\"fall_threshold\":{big}}}}}",
+        done.join(","), open.join(","), num(stats::median(&ups)), num(stats::median(&tops))))
+}
+
 fn spikes_cmd(path: &str, o: &HashMap<String, String>) -> Result<String, String> {
     let pts = load_with(path, o)?;
     let w = o.get("window").and_then(|v| v.parse().ok()).unwrap_or(63);
@@ -1995,6 +2064,7 @@ fn with_meta(j: String, cmd: &str, path: &str, o: &HashMap<String, String>) -> S
         "position" => "Rank of the latest value among all observations in the period; 'last at or below' is the most recent earlier date with an equal or lower value.",
         "turning" => "Bull and bear phases dated with the Pagan and Sossounov (2003) rules on month-end values; the last turning point is provisional.",
         "sahm" => "Sahm rule: three-month average unemployment rate minus its low over the prior 12 months; 0.50 point or more signals recession (Sahm 2019).",
+        "booms" => "For each series, the first point that rose the threshold or more above its lowest value of the prior window (when a boom became visible); then its highest value over the next horizon points (searched further while it is still making new highs), the fall from that top to the lowest value over the horizon after the top, and whether that low gave back half the rise from the prior low. A new boom is looked for only after the last one ended (its first fall of the threshold from the top, or the end of the window), so one boom is not counted twice. Booms whose horizon has not finished are listed as open.",
         "spikes" => "Spikes: first day a series closed the threshold or more above its low of the prior window, then its high and later changes.",
         "recession-prob" => "Probit model of a recession the given months ahead on the monthly average 10-year minus 3-month Treasury spread (Estrella and Mishkin form), fitted on our FRED data; in-sample.",
         "analogs" => "Nearest past months to today on the standardized values of the listed series, at least the exclusion window apart (nearest-neighbor analogs).",
@@ -2024,6 +2094,7 @@ fn with_meta(j: String, cmd: &str, path: &str, o: &HashMap<String, String>) -> S
         "uses" => "For each date, two stacked bars from the same four-quarter totals: money in (cash from operations, plus net borrowing when positive) and money out (capital spending, buybacks, dividends, plus net debt repaid when borrowing is negative). The gap between the bars is cash left over or drawn from savings.",
         "arrows" => "Values given on the command line, one row per item: an arrow from the first value to the second on one percentage axis, blue when the second is lower, orange when higher, gray dashed for rows still under way.",
         "flow" => "A diagram, not data: the steps, notes and highlight are given on the command line and drawn as a chain of labeled steps joined by arrows.",
+        "boomfalls" => "Values given on the command line (from booms): one row per kind of investment, one dot per finished boom at the largest fall from its top within the horizon; dots past the dashed threshold are orange, others blue; a dashed gray ring at zero marks a row whose current boom has not finished; the right column counts booms that fell past the threshold.",
         "rowdots" => "Values given on the command line, one row per item, drawn on one percentage axis (or, with --unit pt, an axis of percentage points) with a zero line; each row's marks are joined by a light bar from lowest to highest.",
         "intrayear" => "For each calendar year: the deepest fall from that year's highest close to a later close in the same year, and the change from the prior year's last close to the year's last close (the first year starts from its first close; the latest year is year to date).",
         "ladder" => "Every completed decline of at least the first depth from a prior record close (peak to trough, then a new record): how many reached each deeper depth, and the median days from peak to new record for declines whose trough fell between that depth and the next, and the median days from that record to the trough. The decline still under way is reported separately and not counted.",
@@ -2069,6 +2140,7 @@ fn main() {
         ("during", Some(p), _) => during_cmd(p, &opt).map(|j| with_meta(j, cmd, p, &opt)),
         ("events", Some(p), _) => events_cmd(p, &opt).map(|j| with_meta(j, cmd, p, &opt)),
         ("spikes", Some(p), _) => spikes_cmd(p, &opt).map(|j| with_meta(j, cmd, p, &opt)),
+        ("booms", Some(p), _) => booms_cmd(p, &opt).map(|j| with_meta(j, cmd, p.split(';').next().unwrap_or(p).split('=').nth(1).unwrap_or(p).split('@').next().unwrap_or(p), &opt)),
         ("recession-prob", Some(p), _) => recession_cmd(p, &opt).map(|j| with_meta(j, cmd, p, &opt)),
         ("analogs", Some(p), _) => analogs_cmd(p, &opt).map(|j| with_meta(j, cmd, p.split(',').next().unwrap(), &opt)),
         ("passthrough", Some(p), _) => passthrough_cmd(p, &opt).map(|j| with_meta(j, cmd, p, &opt)),
@@ -2298,5 +2370,38 @@ mod real_rate_test {
         let t = w("t.csv", "date,v\n2020-01-01,3\n2020-01-15,2.5\n2020-02-01,2\n2020-05-01,2.25\n".into());
         let j = super::cycles_cmd(&t, &HashMap::new()).unwrap();
         assert!(j.contains("\"gap_days\":null") && j.contains("\"gap_days\":90"), "{j}");
+    }
+}
+
+#[cfg(test)]
+mod booms_test {
+    use std::collections::HashMap;
+    fn run(name: &str, v: &[f64], h: &str) -> String { run_w(name, v, h, "3") }
+    fn run_w(name: &str, v: &[f64], h: &str, w: &str) -> String {
+        let f = std::env::temp_dir().join(name);
+        let body: String = v.iter().enumerate().map(|(k, x)| format!("{}-01-01,{x}\n", 2000 + k)).collect();
+        std::fs::write(&f, format!("date,v\n{body}")).unwrap();
+        let o: HashMap<String, String> = [("window", w), ("rise", "0.4"), ("horizon", h)].into_iter().map(|(k, v)| (k.to_string(), v.to_string())).collect();
+        super::booms_cmd(&format!("x={}", f.to_string_lossy()), &o).unwrap()
+    }
+    #[test]
+    fn one_boom_counted_once_despite_a_dip() {
+        // 1에서 1.5로 붐이 보이고, 1.3으로 살짝 내려갔다 다시 오른다: 같은 붐 안의 출렁임이라 한 번만 센다
+        let j = run("mkviz_booms_dip.csv", &[1.0, 1.0, 1.0, 1.5, 1.3, 1.5, 1.6, 1.7, 1.4, 1.3, 1.3, 1.3, 1.3], "4");
+        assert!(j.contains("\"n\":1,") && j.contains("\"top\":1.7"), "{j}");
+    }
+    #[test]
+    fn fall_after_a_late_top_is_measured_from_the_top() {
+        // 꼭대기가 horizon 끝에 와도(아직 오르는 중) 넓혀 찾고, 하락은 꼭대기 뒤 horizon 안에서 잰다
+        let j = run("mkviz_booms_late.csv", &[1.0, 1.0, 1.0, 1.5, 1.6, 1.7, 1.8, 1.9, 2.0, 1.2, 1.1, 1.1, 1.1, 1.1], "4");
+        assert!(j.contains("\"top\":2,") && j.contains("\"fall_from_top\":-0.45"), "{j}");
+    }
+    #[test]
+    fn a_new_boom_after_a_bust_is_counted() {
+        let j = run("mkviz_booms_two.csv", &[1.0, 1.0, 1.0, 1.5, 1.6, 1.0, 1.0, 1.0, 1.5, 1.6, 1.0, 1.0, 1.0, 1.0], "3");
+        assert!(j.contains("\"n\":2,") && j.contains("\"fell_big_from_top\":2"), "{j}");
+        // 앞 붐이 꺾이는 중(1.6 → 1.25 → 1.5)인 꼬리는 새 붐이 아니다: 새 붐의 최저는 꺾인 뒤의 점에서만
+        let k = run_w("mkviz_booms_tail.csv", &[1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.5, 1.6, 1.25, 1.45, 1.2, 1.2, 1.2, 1.2, 1.2, 1.2], "3", "6");
+        assert!(k.contains("\"n\":1,"), "{k}");
     }
 }

@@ -34,6 +34,7 @@
 | [ai-stocks](https://mkviz.com/ai-stocks/) | [ai-spending-eras](ai-stocks/ai-spending-eras.csv) | eras | bea_infoequip_share_gdp.csv |
 | [ai-stocks](https://mkviz.com/ai-stocks/) | [ai-cloud-profit](ai-stocks/ai-cloud-profit.csv) | lines | sec_amzn_googl_capex_ttm_bn.csv, sec_cloud_oi_ttm_bn.csv |
 | [ai-stocks](https://mkviz.com/ai-stocks/) | [ai-who-pays](ai-stocks/ai-who-pays.csv) | lines | sec_big4_borrow_share_pct.csv, sec_big4_buyback_share_pct.csv |
+| [ai-stocks](https://mkviz.com/ai-stocks/) | [ai-boom-falls](ai-stocks/ai-boom-falls.csv) | boomfalls |  |
 | [binance-hack](https://mkviz.com/binance-hack/) | [exchange-hacks-timeline](binance-hack/exchange-hacks-timeline.csv) | timeline |  |
 | [black-friday-deals](https://mkviz.com/black-friday-deals/) | [bf-trend-vs-sale](black-friday-deals/bf-trend-vs-sale.csv) | rowdots | bls_CUUR0000SA0.csv |
 | [black-friday-deals](https://mkviz.com/black-friday-deals/) | [holiday-price-season](black-friday-deals/holiday-price-season.csv) | season | bls_CUUR0000SA0.csv, bls_CUUR0000SAA.csv, bls_CUUR0000SEEE01.csv, bls_CUUR0000SEEE04.csv, bls_CUUR0000SEHK.csv, bls_CUUR0000SERA01.csv, bls_CUUR0000SERE01.csv |
