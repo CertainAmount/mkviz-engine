@@ -1095,13 +1095,16 @@ pub fn fit(rows: &[(String, f64, f64)], train_end: &str, labels: (&str, &str), t
 /// 가장 낮은 해 marks개에 '연도 값' 이름표(Cleveland & McGill: 같은 축 위치, 강조는 몇 개만).
 pub fn years(rows: &[(i32, f64, bool)], suffix: &str, marks: usize, title: &str) -> String {
     const ORANGE: &str = "#eb6834";
-    let lo = rows.iter().map(|r| r.1).fold(0.0, f64::min);
-    let hi = rows.iter().map(|r| r.1).fold(0.0, f64::max);
+    // 값이 NaN인 해 = 자료 없음(자리만 두고 n/a, 2026-11-30 메모리 가격: 공시에 수치가 없는 해)
+    let lo = rows.iter().map(|r| r.1).filter(|v| v.is_finite()).fold(0.0, f64::min);
+    let hi = rows.iter().map(|r| r.1).filter(|v| v.is_finite()).fold(0.0, f64::max);
     let step = [1.0, 2.0, 5.0, 10.0, 20.0, 25.0, 50.0, 100.0].into_iter().find(|st| (hi - lo) / st <= 6.0).unwrap_or(200.0);
     let (lo, hi) = ((lo / step).floor() * step, (hi / step).ceil() * step);
     let n = rows.len() as f64;
-    let bw = (W - L - R) / n;
-    let x = |i: usize| L + i as f64 * bw;
+    // 축 글자(+200% 등)가 길면 왼쪽을 넓힌다(잘렸다)
+    let lw = (format!("+{}{suffix}", hi.abs().max(lo.abs())).len() as f64 * 7.5 + 10.0).max(L);
+    let bw = (W - lw - R) / n;
+    let x = |i: usize| lw + i as f64 * bw;
     let y = |v: f64| T + 16.0 + (hi - v) / (hi - lo).max(1e-9) * (H - T - B - 16.0);
     let mut s = head(title);
     for (i, r) in rows.iter().enumerate().filter(|(_, r)| r.2) {
@@ -1109,15 +1112,16 @@ pub fn years(rows: &[(i32, f64, bool)], suffix: &str, marks: usize, title: &str)
     }
     let mut v = lo;
     while v <= hi + 1e-9 {
-        let _ = write!(s, "<line x1=\"{L}\" x2=\"{:.1}\" y1=\"{:.1}\" y2=\"{:.1}\" stroke=\"{}\"/><text x=\"{}\" y=\"{:.1}\" text-anchor=\"end\" fill=\"{INK}\" font-size=\"13\">{}{v}{suffix}</text>",
-                       W - R, y(v), y(v), if v == 0.0 { INK } else { "#eef2f7" }, L - 6.0, y(v) + 4.0, if v > 0.0 { "+" } else { "" });
+        let _ = write!(s, "<line x1=\"{lw:.1}\" x2=\"{:.1}\" y1=\"{:.1}\" y2=\"{:.1}\" stroke=\"{}\"/><text x=\"{}\" y=\"{:.1}\" text-anchor=\"end\" fill=\"{INK}\" font-size=\"13\">{}{v}{suffix}</text>",
+                       W - R, y(v), y(v), if v == 0.0 { INK } else { "#eef2f7" }, lw - 6.0, y(v) + 4.0, if v > 0.0 { "+" } else { "" });
         v += step;
     }
     for (i, r) in rows.iter().enumerate() {
+        if !r.1.is_finite() { let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"middle\" fill=\"{GRAY}\" font-size=\"10\">n/a</text>", x(i) + bw / 2.0, y(0.0) - 4.0); continue; }
         let (top, h) = if r.1 >= 0.0 { (y(r.1), y(0.0) - y(r.1)) } else { (y(0.0), y(r.1) - y(0.0)) };
         let _ = write!(s, "<rect x=\"{:.1}\" y=\"{top:.1}\" width=\"{:.1}\" height=\"{h:.1}\" fill=\"{}\"><title>{}: {:.0}{suffix}</title></rect>", x(i) + 1.0, (bw - 2.0).max(1.0), if r.1 < 0.0 { ORANGE } else { GRAY }, r.0, r.1);
     }
-    let mut low: Vec<usize> = (0..rows.len()).filter(|&i| rows[i].1 < 0.0).collect();
+    let mut low: Vec<usize> = (0..rows.len()).filter(|&i| rows[i].1 < 0.0 && rows[i].1.is_finite()).collect();
     low.sort_by(|&a, &b| rows[a].1.partial_cmp(&rows[b].1).unwrap());
     let mut picked: Vec<usize> = low.into_iter().take(marks).collect();
     picked.sort();
@@ -1130,8 +1134,15 @@ pub fn years(rows: &[(i32, f64, bool)], suffix: &str, marks: usize, title: &str)
         let anchor = if x(i) > W - 70.0 { "end" } else if x(i) < L + 40.0 { "start" } else { "middle" };
         let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"{anchor}\" fill=\"{INK}\" font-size=\"13\" font-weight=\"600\">{} {:.0}{suffix}</text>", x(i) + bw / 2.0, ly, r.0, r.1);
     }
+    // 가장 큰 상승이 가장 큰 하락보다 크면 그 막대 위에도 이름표(2026-11-30)
+    if let Some(i) = (0..rows.len()).filter(|&i| rows[i].1.is_finite() && rows[i].1 > 0.0).max_by(|&a, &b| rows[a].1.partial_cmp(&rows[b].1).unwrap()) {
+        if rows[i].1 > -lo.min(0.0) {
+            let anchor = if x(i) > W - 70.0 { "end" } else { "middle" };
+            let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"{anchor}\" fill=\"{INK}\" font-size=\"13\" font-weight=\"600\">{} +{:.0}{suffix}</text>", if anchor == "end" { x(i) + bw } else { x(i) + bw / 2.0 }, y(rows[i].1) - 6.0, rows[i].0, rows[i].1);
+        }
+    }
     let (first, last) = (rows[0].0, rows.last().unwrap().0);
-    let _ = write!(s, "<text x=\"{L}\" y=\"{}\" fill=\"{INK}\" font-size=\"13\">{first}</text><text x=\"{:.1}\" y=\"{}\" text-anchor=\"end\" fill=\"{INK}\" font-size=\"13\">{last}</text></svg>", H - 6.0, W - R, H - 6.0);
+    let _ = write!(s, "<text x=\"{lw:.1}\" y=\"{}\" fill=\"{INK}\" font-size=\"13\">{first}</text><text x=\"{:.1}\" y=\"{}\" text-anchor=\"end\" fill=\"{INK}\" font-size=\"13\">{last}</text></svg>", H - 6.0, W - R, H - 6.0);
     s
 }
 

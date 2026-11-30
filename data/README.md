@@ -2,6 +2,7 @@
 
 | Article | Chart | Frame | Inputs |
 |---|---|---|---|
+| [micron-technology-stock](https://mkviz.com/micron-technology-stock/) | [dram-prices](micron-technology-stock/dram-prices.csv) | yearchange | sec_mu_dram_asp_fy.csv |
 | [micron-technology-stock](https://mkviz.com/micron-technology-stock/) | [micron-tops](micron-technology-stock/micron-tops.csv) | leadlag | sec_mu_revenue_q.csv, stock_mu.csv |
 | [spacex-stock](https://mkviz.com/spacex-stock/) | [ipo-cases](spacex-stock/ipo-cases.csv) |  |  |
 | [electricity-bills-data-centers](https://mkviz.com/electricity-bills-data-centers/) | [power-pjm-timing](electricity-bills-data-centers/power-pjm-timing.csv) | lines |  |

@@ -1645,8 +1645,13 @@ fn figure_cmd(frame: &str, path: &str, o: &HashMap<String, String>) -> Result<St
             let mut ends: Vec<(i32, f64)> = Vec::new();
             for p in &pts { let y: i32 = p.date[..4].parse().unwrap_or(0); if let Some(l) = ends.last_mut() { if l.0 == y { l.1 = p.value; continue; } } ends.push((y, p.value)); }
             let from: i32 = o.get("from").and_then(|v| v.parse().ok()).unwrap_or(0);
-            let ys: Vec<(i32, f64, bool)> = ends.windows(2).filter(|w| w[1].0 >= from).map(|w| (w[1].0, (w[1].1 / w[0].1 - 1.0) * scale * 100.0, false)).collect();
-            csv = format!("year,value_pct\n{}", ys.iter().map(|(y, v, _)| format!("{y},{v:.2}\n")).collect::<String>());
+            // --changes: 값이 이미 해마다의 변화(소수, 예: 회사가 공시한 연간 평균 판매가격 변화)면 그대로 그린다(2026-11-30 메모리 가격)
+            let ys: Vec<(i32, f64, bool)> = if o.contains_key("changes") {
+                // 빠진 해는 NaN으로 자리를 둔다
+                let (y0, y1) = (ends.first().map_or(0, |e| e.0).max(from), ends.last().map_or(0, |e| e.0));
+                (y0..=y1).map(|y| (y, ends.iter().find(|e| e.0 == y).map_or(f64::NAN, |e| e.1 * scale * 100.0), false)).collect() }
+                else { ends.windows(2).filter(|w| w[1].0 >= from).map(|w| (w[1].0, (w[1].1 / w[0].1 - 1.0) * scale * 100.0, false)).collect() };
+            csv = format!("year,value_pct\n{}", ys.iter().map(|(y, v, _)| if v.is_finite() { format!("{y},{v:.2}\n") } else { format!("{y},\n") }).collect::<String>());
             viz::years(&ys, o.get("suffix").map(String::as_str).unwrap_or("%"), o.get("marks").and_then(|v| v.parse().ok()).unwrap_or(3), &title)
         }
         "years" => {

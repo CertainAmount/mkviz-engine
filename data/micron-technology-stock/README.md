@@ -1,4 +1,4 @@
-# [Micron Stock Is Down 47% at Record Sales. In Past Cycles It Hit Bottom First](https://mkviz.com/micron-technology-stock/)
+# [Will the Memory Shortage End Soon? After Past Booms, RAM Prices Roughly Halved](https://mkviz.com/micron-technology-stock/)
 
 ## Research note
 
@@ -64,9 +64,35 @@
 ### Cite
 MKViz (2026). *Micron stock and sales: every memory cycle since 2010, tops and bottoms.* https://mkviz.com/micron-technology-stock/ ; code and data: https://github.com/CertainAmount/mkviz-engine/tree/main/data/micron-technology-stock
 
+### How the booms ended, in quarters (added 2026-11-30, pivot to the shortage question)
+
+**Question.** Will the memory shortage end soon? Micron sells almost only memory (DRAM and NAND, 10-K), so its quarterly sales stand in, roughly, for memory prices times bits shipped. No official long-run DRAM price index exists (the BLS semiconductor PPIs mix products).
+
+**Definition.** Quarterly growth = sales over the quarter before. For each revenue top (above), the last quarter at or before the top with growth of 10% or more, and the number of quarters from it to the top; then the quarters from the top to the revenue low.
+
+| Top | Last 10%+ quarter | Quarters to top | Quarters falling | Fall |
+|---|---|---|---|---|
+| Sept. 2010 | June 2010 | 1 | 9 | 26% |
+| Dec. 2014 | Nov. 2013 | 4 | 6 | 37% |
+| Aug. 2018 | Nov. 2017 | 3 | 3 | 43% |
+| June 2022 | June 2022 | 0 | 3 | 57% |
+
+Now: growth 75%, 74%, 31%, guided 13%; not yet below 10%.
+
+- Re-scan: all 67 consecutive quarterly growth rates from March 2010 to September 2026 were read; the 10% line is a choice (at 5% the counts change: 2014 would be 0 quarters, the Aug. 2014 quarter grew 6%).
+- Limits: four cycles; sales are price times volume, so a sales top can lag a price top when volumes still grow; makers' own forecasts (Micron: not before 2028; SK Hynix: 2030) are reported, not tested.
+
 ## Charts
 
 Run from the repository root after `cd engine && cargo build --release && cd ..`.
+
+## dram-prices
+
+Data: [dram-prices.csv](dram-prices.csv) · settings: [dram-prices.json](dram-prices.json)
+
+![dram-prices](dram-prices.svg)
+
+Drawn from market prices we don't redistribute; the chart data is in the CSV.
 
 ## micron-tops
 
