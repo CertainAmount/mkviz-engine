@@ -2191,6 +2191,42 @@ mod aftermath_test {
 
 /// 가로 막대: 줄마다 이름과 값 하나(%p), 기준선 하나(예: 첫 인상 폭 0.25). 기준을 넘은 막대는 진한 회색, 못 넘은 막대는 연한 회색,
 /// 강조 줄(--highlight)은 파랑. "모든 사례에서 얼마나 움직였나"를 선 다발 대신 길이로(독자 3명이 선 그림을 복잡하다고 짚음, 2026-11-21)
+/// 양쪽 가로 막대(2026-11-30 메모리 가격): 하락은 0선 왼쪽 주황, 상승은 오른쪽(highlight는 파랑, 그 밖은 회색). 값 이름표는 정수 %.
+pub fn diverge(rows: &[(String, f64)], highlight: &str, unit: &str, title: &str) -> String {
+    const ORANGE: &str = "#eb6834";
+    let (row, top) = (34.0, T + 30.0);
+    let h = top + rows.len() as f64 * row + B + 8.0;
+    let lo = rows.iter().map(|r| r.1).fold(0.0, f64::min);
+    let hi = rows.iter().map(|r| r.1).fold(0.0, f64::max);
+    let l = rows.iter().map(|r| r.0.chars().count()).max().map(|n| n as f64 * 7.6 + 14.0).unwrap_or(52.0).max(52.0);
+    let (pl, pr) = (l + 52.0, W - 64.0);
+    let x = |v: f64| pl + (v - lo) / (hi - lo).max(1e-9) * (pr - pl);
+    let mut s = head(title).replacen(&format!("0 0 {W} {H}\" width=\"{W}\" height=\"{H}\""), &format!("0 0 {W} {h}\" width=\"{W}\" height=\"{h}\""), 1);
+    let _ = write!(s, "<line x1=\"{:.1}\" x2=\"{:.1}\" y1=\"{:.1}\" y2=\"{:.1}\" stroke=\"{INK}\"/>", x(0.0), x(0.0), top - 6.0, h - B);
+    for (k, (name, v)) in rows.iter().enumerate() {
+        let y = top + k as f64 * row + 8.0;
+        let hl = name == highlight;
+        let c = if *v < 0.0 { ORANGE } else if hl { BLUE } else { GRAY };
+        let (a, b) = if *v < 0.0 { (x(*v), x(0.0)) } else { (x(0.0), x(*v)) };
+        let lab = format!("{}{:.0}{unit}", if *v > 0.0 { "+" } else { "" }, v);
+        let (lx, anchor) = if *v < 0.0 { (a - 6.0, "end") } else { (b + 6.0, "start") };
+        let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"end\" fill=\"{}\" font-size=\"14\"{}>{}</text><rect x=\"{a:.1}\" y=\"{y:.1}\" width=\"{:.1}\" height=\"16\" rx=\"2\" fill=\"{c}\"/><text x=\"{lx:.1}\" y=\"{:.1}\" text-anchor=\"{anchor}\" fill=\"{INK}\" font-size=\"13\" font-weight=\"600\">{}</text>",
+            l - 8.0, y + 13.0, if hl { BLUE } else { INK }, if hl { " font-weight=\"600\"" } else { "" }, name.replace('&', "&amp;"), (b - a).max(2.0), y + 13.0, lab.replace('-', "−"));
+    }
+    s.push_str("</svg>");
+    s
+}
+
+#[cfg(test)]
+mod diverge_test {
+    #[test]
+    fn diverge_signs() {
+        let rows = vec![("After 2014".to_string(), -48.0), ("2026".to_string(), 180.0)];
+        let svg = super::diverge(&rows, "2026", "%", "t");
+        assert!(svg.contains(">−48%<") && svg.contains(">+180%<") && svg.contains("#eb6834") && svg.contains("#2563eb"));
+    }
+}
+
 pub fn hbars(rows: &[(String, f64)], line: Option<(f64, String)>, highlight: &str, unit: &str, title: &str) -> String {
     let (row, top) = (30.0, T + 30.0);
     let h = top + rows.len() as f64 * row + B + 8.0;

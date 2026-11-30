@@ -1733,6 +1733,12 @@ fn figure_cmd(frame: &str, path: &str, o: &HashMap<String, String>) -> Result<St
             csv = format!("peak,days_record_to_first_close_past_threshold,depth,open\n{}", rows.iter().map(|r| format!("{},{},{:.4},{}\n", r.0, r.1, r.2, r.3)).collect::<String>());
             viz::speed(&rows, deep, &marks, &title)
         }
+        "diverge" => {
+            // 양쪽 가로 막대: --rows "이름:값;…" --highlight 이름 --unit "%" (입력 csv는 쓰지 않는다)
+            let rows: Vec<(String, f64)> = o.get("rows").ok_or("--rows 가 필요")?.split(';').filter_map(|r| r.split_once(':')).filter_map(|(n, v)| Some((n.to_string(), v.trim().parse().ok()?))).collect();
+            csv = format!("row,value\n{}", rows.iter().map(|(n, v)| format!("{n},{v}\n")).collect::<String>());
+            viz::diverge(&rows, o.get("highlight").map_or("", String::as_str), o.get("unit").map_or("", String::as_str), &title)
+        }
         "hbars" => {
             // 가로 막대: --rows "1994:0.22;…" --line "0.25|The first hike" --highlight 2026 --unit " pt" (입력 csv는 쓰지 않는다)
             let rows: Vec<(String, f64)> = o.get("rows").ok_or("--rows 가 필요")?.split(';').filter_map(|r| r.split_once(':')).filter_map(|(n, v)| Some((n.to_string(), v.trim().parse().ok()?))).collect();
@@ -2257,6 +2263,7 @@ fn with_meta(j: String, cmd: &str, path: &str, o: &HashMap<String, String>) -> S
         "flow" => "A diagram, not data: the steps, notes and highlight are given on the command line and drawn as a chain of labeled steps joined by arrows.",
         "leadlag" => "For every fall of the threshold or more in the other series (quarterly revenue) from its prior record: the highest close of the main series (stock) from lookback days before that revenue peak to 183 days after it, and its lowest close from that high until revenue set a new record; months are counted from the revenue peak (negative = before). If revenue is at a record now, an open row gives the stock's highest close since lookback days before that record and its fall since.",
         "forecasts" => "Each survey's forecast for n quarters ahead against what happened: the actual quarterly average in the survey quarter and n quarters later. A forecast called the direction right when the actual average moved the way the forecast did (ahead minus the survey's current-quarter estimate); forecasts of no change are left out of the direction count. Miss = forecast minus the actual average n quarters later, in points. The newest forecast whose outcome has not arrived is reported separately.",
+        "diverge" => "Values given on the command line: one bar per row from a zero line, falls to the left in orange, rises to the right (the highlighted row in blue).",
         "hits" => "One dot per survey (one survey a year with --quarter): blue when the actual average moved the way the forecast did, orange when it did not, a hollow ring for a forecast of no change, a dashed ring when the outcome has not arrived; the headline counts forecasts that called a direction.",
         "hedgehog" => "Actual quarterly average as a line; each survey's forecast drawn as a short line from its current-quarter estimate to its forecast n quarters ahead; blue when the actual average then moved the way the forecast did, orange when it did not, dashed black for the newest forecast whose outcome has not arrived.",
         "boomfalls" => "Values given on the command line (from booms): one row per kind of investment, one dot per finished boom at the largest fall from its top within the horizon; dots past the dashed threshold are orange, others blue; a dashed gray ring at zero marks a row whose current boom has not finished; the right column counts booms that fell past the threshold.",

@@ -1,4 +1,4 @@
-# [Will the Memory Shortage End Soon? After Past Booms, RAM Prices Roughly Halved](https://mkviz.com/micron-technology-stock/)
+# [Memory Shortage: After Every Past Boom, RAM Prices Roughly Halved](https://mkviz.com/micron-technology-stock/)
 
 ## Research note
 
@@ -86,18 +86,12 @@ Now: growth 75%, 74%, 31%, guided 13%; not yet below 10%.
 
 Run from the repository root after `cd engine && cargo build --release && cd ..`.
 
-## dram-prices
+## dram-falls
 
-Data: [dram-prices.csv](dram-prices.csv) · settings: [dram-prices.json](dram-prices.json)
+Data: [dram-falls.csv](dram-falls.csv) · settings: [dram-falls.json](dram-falls.json)
 
-![dram-prices](dram-prices.svg)
+![dram-falls](dram-falls.svg)
 
-Drawn from market prices we don't redistribute; the chart data is in the CSV.
-
-## micron-tops
-
-Data: [micron-tops.csv](micron-tops.csv) · settings: [micron-tops.json](micron-tops.json)
-
-![micron-tops](micron-tops.svg)
-
-Drawn from market prices we don't redistribute; the chart data is in the CSV.
+```
+./engine/target/release/mkviz-engine figure diverge - --highlight 'Fiscal 2026 rise' --rows 'After the 2010 top (est.):-71;After the 2014 top:-48;After the 2018 top (at least):-52;After the 2022 top:-56;Fiscal 2026 rise:180' --title 'Micron'\''s DRAM selling price: the fall after each past top, and this year'\''s rise' --unit '%' --out dram-falls.svg
+```

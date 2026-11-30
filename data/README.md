@@ -2,8 +2,7 @@
 
 | Article | Chart | Frame | Inputs |
 |---|---|---|---|
-| [micron-technology-stock](https://mkviz.com/micron-technology-stock/) | [dram-prices](micron-technology-stock/dram-prices.csv) | yearchange | sec_mu_dram_asp_fy.csv |
-| [micron-technology-stock](https://mkviz.com/micron-technology-stock/) | [micron-tops](micron-technology-stock/micron-tops.csv) | leadlag | sec_mu_revenue_q.csv, stock_mu.csv |
+| [micron-technology-stock](https://mkviz.com/micron-technology-stock/) | [dram-falls](micron-technology-stock/dram-falls.csv) | diverge |  |
 | [spacex-stock](https://mkviz.com/spacex-stock/) | [ipo-cases](spacex-stock/ipo-cases.csv) |  |  |
 | [electricity-bills-data-centers](https://mkviz.com/electricity-bills-data-centers/) | [power-pjm-timing](electricity-bills-data-centers/power-pjm-timing.csv) | lines |  |
 | [ai-spending-tracker](https://mkviz.com/ai-spending-tracker/) | [ai-cash-dollar](ai-spending-tracker/ai-cash-dollar.csv) | uses | sec_big4_buybacks_ttm_bn.csv, sec_big4_capex_ttm_bn.csv, sec_big4_dividends_ttm_bn.csv, sec_big4_netborrow_ttm_bn.csv, sec_big4_ocf_ttm_bn.csv |
