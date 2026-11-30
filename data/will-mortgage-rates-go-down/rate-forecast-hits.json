@@ -1,0 +1,1 @@
+{"frame":"hits","input":"data/series/fred_DGS10.csv","params":{"ahead":"4","ahead-col":"tbond6","band":"2009,2019|All said rise","file":"data/series/spf_tbond_median.csv","now":"tbond2","per-row":"12","quarter":"4","title":"Did the 10-year yield move the way forecasters said a year earlier?"}}

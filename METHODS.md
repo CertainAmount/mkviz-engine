@@ -34,12 +34,14 @@ All inputs are files with a date column and a value column. Dates are compared a
 
 ## Charts (`figure <frame>`)
 
-`underwater`, `paths`, `band`, `dots`, `fan`, `response`, `cases`, `during`, `pictogram`, `strip`, `multiples`, `gauge`, `calendar`, `timeline`, `spells`, `tracker`, `recent`, `lines`, `arrows`, `uses`, `eras`, `versus`, `boomfalls`.
+`underwater`, `paths`, `band`, `dots`, `fan`, `response`, `cases`, `during`, `pictogram`, `strip`, `multiples`, `gauge`, `calendar`, `timeline`, `spells`, `tracker`, `recent`, `lines`, `arrows`, `uses`, `eras`, `versus`, `boomfalls`, `hedgehog`, `leadlag`.
 
 - `uses`: money in against money out for each period, as two stacked bars of equal height (cash from operations plus net borrowing; capital spending, buybacks, dividends, debt repaid and everything else), with a dashed line at cash from operations so a reader sees when payouts pass what the business earned.
 - `eras`: two booms drawn as levels on one clock, each starting from the low before it (`--starts`, `--years`), with the earlier boom's peak and today's value marked.
 - `versus`: each measure today as a share of the same measure at an earlier era's peak, as bars against a dashed 100% line.
 - `boomfalls`: one row per kind of investment, one dot per finished boom at how far spending fell from its top (orange past the dashed threshold, blue otherwise), a dashed ring where a boom is still running, and a count per row. Values come from `booms`.
+- `hedgehog`: the actual quarterly average as a line, and each survey's forecast as a short line from its current-quarter estimate to its forecast a year ahead: blue when the actual average then moved the way the forecast did, orange when it did not, dashed black for the newest forecast. Scored by `forecasts`.
+- `leadlag`: one row per cycle in a company's quarterly revenue (each fall of 20% or more from a record), on months from the revenue top: the stock's top and low (blue dots) against revenue's top and low (black squares), with both falls in two columns, plus an open row when revenue is at a record now.
 
 ## Base rates (`booms`)
 
@@ -52,3 +54,11 @@ Every chart also writes its data (`.csv`) and settings (`.json`) next to the SVG
 Some questions are about how something travels, not how big it is: why a shelf price lags the exchange rate, where a dollar of import cost goes. `flow` draws 2-6 steps joined by arrows, with a short note or a sourced value under each step and an optional note on each arrow (`--rows "Step:note;..." --notes "..." --highlight <step>`). No boxes; one highlighted step. More diagram forms are added when a post's question needs one.
 
 Charts follow two findings from perception research: compare values by position on a shared axis (Cleveland and McGill 1984), and highlight only one thing, usually today (Borkin et al. 2013).
+
+## Forecast scoring (`forecasts`)
+
+For each survey, the forecast for n quarters ahead (`--ahead-col`) against the survey's own current-quarter estimate (`--now`) gives the called direction; the actual quarterly average of the daily series in the survey quarter and n quarters later gives the outcome. Forecasts of no change are left out of the direction count. `--quarter n` keeps one survey a year so one-year windows don't overlap. Miss = forecast minus the actual average n quarters later. The newest survey without an outcome is reported as `latest`.
+
+## Lead and lag of a stock against revenue (`leadlag`)
+
+Revenue cycles are falls of the threshold (default 20%) or more from a record quarter (`drawdowns`). For each, the stock's highest close from `--lookback` days (default 730) before the record quarter's end to 183 days after, and its lowest close from that high until revenue sets a new record. Months are days / 30.44 from the record quarter's end date, so a top inside a quarter can be off by up to three months.

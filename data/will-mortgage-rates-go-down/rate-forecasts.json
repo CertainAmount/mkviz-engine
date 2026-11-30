@@ -1,0 +1,1 @@
+{"frame":"hedgehog","input":"data/series/fred_DGS10.csv","params":{"ahead":"4","ahead-col":"tbond6","band":"2009,2019|Expected rises, got falls","file":"data/series/spf_tbond_median.csv","from":"1992-01-01","latest-label":"Forecast now: {v}","now":"tbond2","quarter":"4","title":"t"}}

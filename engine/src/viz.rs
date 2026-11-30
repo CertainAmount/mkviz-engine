@@ -2965,6 +2965,234 @@ mod versus_tests {
 /// 붐 뒤 하락(boomfalls, 2026-11-29 AI 버블 글): 줄마다 투자 분야 하나, 점마다 끝난 붐 하나를 그 꼭대기에서의 최대 하락폭 자리에 찍는다.
 /// 문턱(예: -20%)을 넘어 꺾인 붐은 주황, 버틴 붐은 파랑, 아직 안 끝난 붐이 있는 줄은 0 자리에 회색 고리. 오른쪽에 '꺾인 수 / 붐 수'.
 /// 묻는 것은 하나: 이런 붐이 얼마나 자주, 어느 분야에서 꺾였나.
+/// 바닥만 비교(2026-11-30 마이크론 글 R2: 꼭대기·바닥 네 표시를 독자가 해독하지 못했다): 줄마다 주가 바닥(파랑)과 매출 바닥(검정)을
+/// 매출 꼭대기에서 몇 달로 찍고, 둘 사이에 '주가 바닥이 N달 먼저'를 쓴다. 열린 줄은 지금 주가 하락과 '매출은 아직 기록'.
+pub fn leadlag_lows(rows: &[(String, f64, f64, Option<(f64, f64)>, Option<(f64, f64)>, Option<(f64, f64)>)], title: &str) -> String {
+    const DARK: &str = "#0f172a";
+    let mx = rows.iter().flat_map(|r| [r.3.map(|x| x.0), r.4.map(|x| x.0)]).flatten().fold(12.0, f64::max);
+    let (x0, x1) = (0.0, (mx / 6.0).ceil() * 6.0);
+    let (l, r, t, b) = (64.0, 16.0, T + 30.0, 46.0);
+    let x = |v: f64| l + (v - x0) / (x1 - x0) * (W - l - r);
+    let rh = (H - t - b) / rows.len().max(1) as f64;
+    let mut s = head(title);
+    let mut k = 0i64;
+    while (k * 12) as f64 <= x1 {
+        let v = (k * 12) as f64;
+        let lab = if k == 0 { "Sales top".to_string() } else { format!("+{k} yr") };
+        let _ = write!(s, "<line x1=\"{:.1}\" x2=\"{:.1}\" y1=\"{t:.1}\" y2=\"{:.1}\" stroke=\"{}\"/><text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"middle\" fill=\"{INK}\" font-size=\"12\">{lab}</text>", x(v), x(v), H - b, if k == 0 { GRAY } else { "#eef2f7" }, x(v), H - b + 14.0);
+        k += 1;
+    }
+    for (i, row) in rows.iter().enumerate() {
+        let yc = t + rh * (i as f64 + 0.5);
+        let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"end\" fill=\"{INK}\" font-size=\"13\"{}>{}</text>", l - 10.0, yc + 4.0, if row.5.is_some() { " font-weight=\"600\"" } else { "" }, row.0);
+        match (row.3, row.4, row.5) {
+            (Some(a), Some(c), _) => {
+                let (xa, xc) = (x(a.0.max(0.0)), x(c.0));
+                let m = (c.0 - a.0).round();
+                let _ = write!(s, "<line x1=\"{xa:.1}\" x2=\"{xc:.1}\" y1=\"{yc:.1}\" y2=\"{yc:.1}\" stroke=\"{GRAY}\" stroke-width=\"2\"/><circle cx=\"{xa:.1}\" cy=\"{yc:.1}\" r=\"6\" fill=\"{BLUE}\"/><rect x=\"{:.1}\" y=\"{:.1}\" width=\"11\" height=\"11\" fill=\"{DARK}\"/>", xc - 5.5, yc - 5.5);
+                let txt = if m >= 1.0 { format!("stock {m:.0} mo earlier") } else { "stock weeks earlier".to_string() };
+                let tx = if xc - xa > 120.0 { (xa + xc) / 2.0 } else { xc + 60.0 };
+                let _ = write!(s, "<text x=\"{tx:.1}\" y=\"{:.1}\" text-anchor=\"middle\" fill=\"{INK}\" font-size=\"12\">{txt}</text>", yc - 10.0);
+            }
+            (_, _, Some(n)) => {
+                let xn = x(n.0.max(0.0));
+                let _ = write!(s, "<circle cx=\"{xn:.1}\" cy=\"{yc:.1}\" r=\"6\" fill=\"#fff\" stroke=\"{BLUE}\" stroke-width=\"2\" stroke-dasharray=\"3 2\"/><text x=\"{:.1}\" y=\"{:.1}\" fill=\"{DARK}\" font-size=\"12\" font-weight=\"600\">stock {} so far, sales at a record</text>", xn + 12.0, yc + 4.0, pct(n.1));
+            }
+            _ => {}
+        }
+    }
+    let ly = H - 10.0;
+    let _ = write!(s, "<circle cx=\"24\" cy=\"{:.1}\" r=\"6\" fill=\"{BLUE}\"/><text x=\"34\" y=\"{ly:.1}\" fill=\"{INK}\" font-size=\"12\">Stock's low</text><rect x=\"128\" y=\"{:.1}\" width=\"11\" height=\"11\" fill=\"{DARK}\"/><text x=\"145\" y=\"{ly:.1}\" fill=\"{INK}\" font-size=\"12\">Sales' low</text>", ly - 4.0, ly - 9.5);
+    s.push_str("</svg>");
+    s
+}
+
+/// 주가·매출 시차(2026-11-30 마이크론 글): 줄마다 한 사이클, 가로 = 매출 꼭대기(0)에서 몇 달.
+/// rows: (이름, 주가 꼭대기 달, 매출 꼭대기 때 주가(꼭대기 대비), 주가 바닥(달, 하락), 매출 바닥(달, 하락), 지금(달, 하락) — 열린 줄)
+pub fn leadlag(rows: &[(String, f64, f64, Option<(f64, f64)>, Option<(f64, f64)>, Option<(f64, f64)>)], stock: &str, other: &str, title: &str) -> String {
+    const DARK: &str = "#0f172a";
+    let mx = rows.iter().flat_map(|r| [Some(r.1), r.3.map(|x| x.0), r.4.map(|x| x.0), r.5.map(|x| x.0)]).flatten().fold(12.0, f64::max);
+    let mn = rows.iter().map(|r| r.1).fold(-6.0, f64::min);
+    let (x0, x1) = ((mn / 6.0).floor() * 6.0, (mx / 6.0).ceil() * 6.0);
+    let (l, r, t, b) = (64.0, 104.0, T + 30.0, 46.0);
+    let x = |v: f64| l + (v - x0) / (x1 - x0) * (W - l - r);
+    let rh = (H - t - b) / rows.len().max(1) as f64;
+    let mut s = head(title);
+    // 오른쪽 두 칸: 꼭대기에서 바닥까지 하락(주가, 매출). 한 줄 문장은 휴대폰 폭에서 잘렸다
+    let (c1, c2) = (W - r + 42.0, W - 6.0);
+    let _ = write!(s, "<text x=\"{c1:.1}\" y=\"{:.1}\" text-anchor=\"end\" fill=\"{BLUE}\" font-size=\"12\" font-weight=\"600\">{}</text><text x=\"{c2:.1}\" y=\"{:.1}\" text-anchor=\"end\" fill=\"{DARK}\" font-size=\"12\" font-weight=\"600\">{}</text>", t - 10.0, stock.replace('&', "&amp;"), t - 10.0, other.replace('&', "&amp;"));
+    let mut k = (x0 / 12.0).ceil() as i64;
+    while (k * 12) as f64 <= x1 {
+        let v = (k * 12) as f64;
+        let lab = if k == 0 { format!("{other} top") } else { format!("{}{} yr", if k > 0 { "+" } else { "" }, k) };
+        let _ = write!(s, "<line x1=\"{:.1}\" x2=\"{:.1}\" y1=\"{t:.1}\" y2=\"{:.1}\" stroke=\"{}\"/><text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"middle\" fill=\"{INK}\" font-size=\"12\">{}</text>",
+            x(v), x(v), H - b, if k == 0 { GRAY } else { "#eef2f7" }, x(v), H - b + 14.0, lab.replace('&', "&amp;"));
+        k += 1;
+    }
+    for (i, row) in rows.iter().enumerate() {
+        let yc = t + rh * (i as f64 + 0.5);
+        let (ys, yo) = (yc - 5.0, yc + 5.0);
+        let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"end\" fill=\"{INK}\" font-size=\"13\"{}>{}</text>", l - 10.0, yc + 4.0, if row.5.is_some() { " font-weight=\"600\"" } else { "" }, row.0);
+        // 매출: 꼭대기(0) 네모 → 바닥 빈 네모
+        if let Some((m, _)) = row.4 { let _ = write!(s, "<line x1=\"{:.1}\" x2=\"{:.1}\" y1=\"{yo:.1}\" y2=\"{yo:.1}\" stroke=\"{DARK}\" stroke-width=\"2\"/><rect x=\"{:.1}\" y=\"{:.1}\" width=\"8\" height=\"8\" fill=\"#fff\" stroke=\"{DARK}\" stroke-width=\"2\"/>", x(0.0), x(m), x(m) - 4.0, yo - 4.0); }
+        let _ = write!(s, "<rect x=\"{:.1}\" y=\"{:.1}\" width=\"8\" height=\"8\" fill=\"{DARK}\"/>", x(0.0) - 4.0, yo - 4.0);
+        // 주가: 꼭대기 점 → 바닥 빈 점(열린 줄은 지금 점선 고리)
+        let end = row.3.or(row.5);
+        if let Some((m, _)) = end {
+            let _ = write!(s, "<line x1=\"{:.1}\" x2=\"{:.1}\" y1=\"{ys:.1}\" y2=\"{ys:.1}\" stroke=\"{BLUE}\" stroke-width=\"2\"{}/>", x(row.1), x(m), if row.5.is_some() { " stroke-dasharray=\"4 3\"" } else { "" });
+            let _ = write!(s, "<circle cx=\"{:.1}\" cy=\"{ys:.1}\" r=\"4.5\" fill=\"#fff\" stroke=\"{BLUE}\" stroke-width=\"2\"{}/>", x(m), if row.5.is_some() { " stroke-dasharray=\"3 2\"" } else { "" });
+        }
+        let _ = write!(s, "<circle cx=\"{:.1}\" cy=\"{ys:.1}\" r=\"4.5\" fill=\"{BLUE}\"/>", x(row.1));
+        // 바닥 시차를 줄에 바로 적는다(그림만 보고 '주가 바닥이 먼저'가 보이게, 콜드 리드 R1 두 독자)
+        if let (Some(a), Some(c)) = (row.3, row.4) {
+            let m = (c.0 - a.0).round();
+            if m >= 1.0 { let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" fill=\"{BLUE}\" font-size=\"11\">low {m:.0} mo sooner</text>", x(a.0) + 8.0, ys - 7.0); }
+            else { let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" fill=\"{BLUE}\" font-size=\"11\">low weeks sooner</text>", x(a.0) + 8.0, ys - 7.0); }
+        }
+        let (a, c) = match (row.3, row.4, row.5) {
+            (Some(a), Some(c), _) => (pct(a.1), pct(c.1)),
+            (_, _, Some(n)) => (format!("{} so far", pct(n.1)), "record".to_string()),
+            _ => (String::new(), String::new()),
+        };
+        let _ = write!(s, "<text x=\"{c1:.1}\" y=\"{:.1}\" text-anchor=\"end\" fill=\"{INK}\" font-size=\"12\">{a}</text><text x=\"{c2:.1}\" y=\"{:.1}\" text-anchor=\"end\" fill=\"{INK}\" font-size=\"12\">{c}</text>", yc + 4.0, yc + 4.0);
+    }
+    let ly = H - 10.0;
+    // 범례: 채운 표시 = 꼭대기, 빈 표시 = 바닥
+    let _ = write!(s, "<circle cx=\"24\" cy=\"{:.1}\" r=\"4.5\" fill=\"{BLUE}\"/><circle cx=\"38\" cy=\"{:.1}\" r=\"4.5\" fill=\"#fff\" stroke=\"{BLUE}\" stroke-width=\"2\"/><text x=\"48\" y=\"{ly:.1}\" fill=\"{INK}\" font-size=\"12\">{stock} top, low</text>", ly - 4.0, ly - 4.0);
+    let lx = 70.0 + (stock.len() as f64 + 9.0) * 6.4;
+    let _ = write!(s, "<rect x=\"{:.1}\" y=\"{:.1}\" width=\"8\" height=\"8\" fill=\"{DARK}\"/><rect x=\"{:.1}\" y=\"{:.1}\" width=\"8\" height=\"8\" fill=\"#fff\" stroke=\"{DARK}\" stroke-width=\"2\"/><text x=\"{:.1}\" y=\"{ly:.1}\" fill=\"{INK}\" font-size=\"12\">{other} top, low</text>", lx - 4.0, ly - 8.0, lx + 10.0, ly - 8.0, lx + 24.0);
+    s.push_str("</svg>");
+    s
+}
+
+#[cfg(test)]
+mod leadlag_tests {
+    #[test]
+    fn draws_closed_and_open_rows() {
+        let rows = vec![("2018-19".to_string(), -3.1, -0.16, Some((4.0, -0.54)), Some((9.0, -0.43)), None), ("Now".to_string(), -2.3, -0.05, None, None, Some((2.8, -0.46)))];
+        let svg = super::leadlag(&rows, "Stock", "Sales", "t");
+        assert!(svg.contains(">-54%<") && svg.contains(">-43%<") && svg.contains(">-46% so far<") && svg.contains(">record<") && svg.contains(">Sales top<") && svg.contains("stroke-dasharray=\"4 3\"") && svg.ends_with("</svg>"));
+    }
+}
+
+/// 해마다 점 하나(2026-11-30 대출 금리 글 R4: 가시 그림은 그림만으로 결론이 안 보였다): 맞힘 파랑, 틀림 주황, 제자리 빈 고리, 아직 모름 검은 점선 고리.
+/// years: (연도, 상태 0 맞힘/1 틀림/2 아직/3 제자리). per_row 개씩 줄을 바꾼다.
+pub fn hits(years: &[(i64, u8)], per_row: usize, band: Option<(i64, i64, &str)>, title: &str) -> String {
+    const ORANGE: &str = "#eb6834";
+    const DARK: &str = "#0f172a";
+    let rows = (years.len() + per_row - 1) / per_row.max(1);
+    let (l, r, t, b) = (52.0, 52.0, T + 56.0, 44.0);
+    let cw = (W - l - r) / per_row as f64;
+    let rh = ((H - t - b) / rows.max(1) as f64).min(64.0);
+    let mut s = head(title);
+    let right = years.iter().filter(|y| y.1 == 0).count();
+    let called = years.iter().filter(|y| y.1 <= 1).count();
+    let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"middle\" fill=\"{DARK}\" font-size=\"18\" font-weight=\"700\">Right {right} of {called} years</text>", W / 2.0, t - 22.0);
+    for (i, (yr, st)) in years.iter().enumerate() {
+        let (row, col) = (i / per_row, i % per_row);
+        let (cx, cy) = (l + cw * (col as f64 + 0.5), t + rh * (row as f64 + 0.5));
+        if let Some((a, z, _)) = band { if *yr >= a && *yr <= z { let _ = write!(s, "<rect x=\"{:.1}\" y=\"{:.1}\" width=\"{:.1}\" height=\"{:.1}\" fill=\"{SHADE}\"/>", cx - cw / 2.0, cy - rh / 2.0 + 4.0, cw, rh - 8.0); } }
+        let (fill, stroke, dash) = match st { 0 => (BLUE, "#fff", ""), 1 => (ORANGE, "#fff", ""), 2 => ("#fff", DARK, " stroke-dasharray=\"3 2\""), _ => ("#fff", GRAY, "") };
+        let _ = write!(s, "<circle cx=\"{cx:.1}\" cy=\"{cy:.1}\" r=\"{:.1}\" fill=\"{fill}\" stroke=\"{}\" stroke-width=\"2\"{dash}/>", (cw / 2.0 - 2.0).min(9.0), if stroke == "#fff" { "none" } else { stroke });
+        if col == 0 { let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"end\" fill=\"{INK}\" font-size=\"12\">{yr}</text>", l - 6.0, cy + 4.0); }
+        if col == per_row - 1 || i == years.len() - 1 { let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" fill=\"{INK}\" font-size=\"12\">{yr}</text>", cx + cw / 2.0 + 2.0, cy + 4.0); }
+    }
+    let ly = H - 10.0;
+    let mut lx = 24.0;
+    for (fill, stroke, lab) in [(BLUE, "#fff", "Right"), (ORANGE, "#fff", "Wrong"), ("#fff", GRAY, "No call"), ("#fff", DARK, "Not yet")] {
+        let _ = write!(s, "<circle cx=\"{:.1}\" cy=\"{:.1}\" r=\"6\" fill=\"{fill}\" stroke=\"{stroke}\" stroke-width=\"2\"{}/><text x=\"{:.1}\" y=\"{ly:.1}\" fill=\"{INK}\" font-size=\"12\">{lab}</text>", lx + 6.0, ly - 4.0, if stroke == DARK { " stroke-dasharray=\"3 2\"" } else { "" }, lx + 16.0);
+        lx += 30.0 + lab.len() as f64 * 6.4;
+    }
+    // 음영 구간 이름이 두 줄에 걸치면 그림 안에 못 쓰니 범례에(2026-11-30)
+    if let Some((_, _, lab)) = band {
+        let _ = write!(s, "<rect x=\"{lx:.1}\" y=\"{:.1}\" width=\"14\" height=\"12\" fill=\"{SHADE}\"/><text x=\"{:.1}\" y=\"{ly:.1}\" fill=\"{INK}\" font-size=\"12\">{}</text>", ly - 10.0, lx + 18.0, lab.replace('&', "&amp;"));
+    }
+    s.push_str("</svg>");
+    s
+}
+
+#[cfg(test)]
+mod hits_tests {
+    #[test]
+    fn counts_and_marks() {
+        let ys = vec![(2000, 0u8), (2001, 1), (2002, 1), (2003, 3), (2004, 2)];
+        let svg = super::hits(&ys, 3, Some((2001, 2002, "Missed")), "t");
+        assert!(svg.contains(">Right 1 of 3 years<") && svg.contains("#eb6834") && svg.contains(">Missed<") && svg.contains("stroke-dasharray=\"3 2\"") && svg.ends_with("</svg>"));
+    }
+}
+
+/// 예측 고슴도치(2026-11-30 대출 금리 글): 실제 분기 평균 선, 조사마다 '그때 → n분기 뒤 예상' 짧은 선.
+/// spines: (시작 x, 시작 값, 끝 x, 끝 값, 상태 0 맞힘/1 틀림/2 아직). x는 소수 연도.
+pub fn hedgehog(actual: &[(f64, f64)], spines: &[(f64, f64, f64, f64, u8)], latest_label: &str, title: &str) -> String {
+    hedgehog_band(actual, spines, latest_label, None, title)
+}
+
+/// band: (시작 연, 끝 연, 이름) — 글이 짚는 구간을 옅게 칠하고 이름을 단다(그림만 보고 결론이 보이게, 콜드 리드 R3)
+pub fn hedgehog_band(actual: &[(f64, f64)], spines: &[(f64, f64, f64, f64, u8)], latest_label: &str, band: Option<(f64, f64, &str)>, title: &str) -> String {
+    const ORANGE: &str = "#eb6834";
+    const DARK: &str = "#0f172a";
+    let x0 = actual.iter().map(|p| p.0).chain(spines.iter().map(|s| s.0)).fold(f64::MAX, f64::min).floor();
+    let x1 = actual.iter().map(|p| p.0).chain(spines.iter().map(|s| s.2)).fold(f64::MIN, f64::max).ceil();
+    let vals = actual.iter().map(|p| p.1).chain(spines.iter().flat_map(|s| [s.1, s.3]));
+    let (lo, hi) = vals.fold((f64::MAX, f64::MIN), |(a, b), v| (a.min(v), b.max(v)));
+    let (lo, hi) = (lo.floor().max(0.0), hi.ceil());
+    let (l, r, t, b) = (34.0, 14.0, T + 26.0, 46.0);
+    let x = |v: f64| l + (v - x0) / (x1 - x0).max(1.0) * (W - l - r);
+    let y = |v: f64| t + (hi - v) / (hi - lo).max(0.1) * (H - t - b);
+    let mut s = head(title);
+    let step = if hi - lo > 6.0 { 2.0 } else { 1.0 };
+    let mut v = lo;
+    while v <= hi + 1e-9 {
+        let _ = write!(s, "<line x1=\"{l}\" x2=\"{:.1}\" y1=\"{:.1}\" y2=\"{:.1}\" stroke=\"#eef2f7\"/><text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"end\" fill=\"{INK}\" font-size=\"12\">{}%</text>", W - r, y(v), y(v), l - 6.0, y(v) + 4.0, v);
+        v += step;
+    }
+    if let Some((a, b2, lab)) = band {
+        let _ = write!(s, "<rect x=\"{:.1}\" y=\"{t:.1}\" width=\"{:.1}\" height=\"{:.1}\" fill=\"{SHADE}\" opacity=\"0.6\"/><text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"middle\" fill=\"{INK}\" font-size=\"12\">{}</text>", x(a), x(b2) - x(a), H - b - t, (x(a) + x(b2)) / 2.0, t + 14.0, lab.replace('&', "&amp;"));
+    }
+    let span = x1 - x0;
+    let every = if span > 24.0 { 10 } else if span > 10.0 { 5 } else { 1 };
+    let mut yr = x0 as i64;
+    while yr as f64 <= x1 {
+        if yr % every == 0 { let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"middle\" fill=\"{INK}\" font-size=\"12\">{yr}</text>", x(yr as f64), H - b + 16.0); }
+        yr += 1;
+    }
+    // 틀린 예측을 먼저, 맞힌 예측을 위에, 실제 선을 그 위에, 마지막 예측을 맨 위에
+    for want in [1u8, 0u8] {
+        for sp in spines.iter().filter(|sp| sp.4 == want) {
+            let _ = write!(s, "<line x1=\"{:.1}\" y1=\"{:.1}\" x2=\"{:.1}\" y2=\"{:.1}\" stroke=\"{}\" stroke-width=\"2.2\" stroke-linecap=\"round\" opacity=\"0.9\"/>", x(sp.0), y(sp.1), x(sp.2), y(sp.3), match want { 0 => BLUE, 1 => ORANGE, _ => GRAY });
+        }
+    }
+    let path: Vec<String> = actual.iter().map(|p| format!("{:.1},{:.1}", x(p.0), y(p.1))).collect();
+    let _ = write!(s, "<polyline points=\"{}\" fill=\"none\" stroke=\"{DARK}\" stroke-width=\"2\" stroke-linejoin=\"round\"/>", path.join(" "));
+    // 그림만 봐도 결론이 보이게: 맞힌 수를 그림 안에(콜드 리드 R1 두 독자, 2026-11-30)
+    let (right, wrong) = (spines.iter().filter(|sp| sp.4 == 0).count(), spines.iter().filter(|sp| sp.4 == 1).count());
+    let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"end\" fill=\"{DARK}\" font-size=\"14\" font-weight=\"600\">Direction right {right} of {}</text>", W - r, t - 4.0, right + wrong);
+    if let Some(sp) = spines.iter().rev().find(|sp| sp.4 == 2) {
+        let _ = write!(s, "<line x1=\"{:.1}\" y1=\"{:.1}\" x2=\"{:.1}\" y2=\"{:.1}\" stroke=\"{DARK}\" stroke-width=\"2\" stroke-dasharray=\"4 3\"/><circle cx=\"{:.1}\" cy=\"{:.1}\" r=\"5\" fill=\"{DARK}\" stroke=\"#fff\" stroke-width=\"1.5\"/>", x(sp.0), y(sp.1), x(sp.2), y(sp.3), x(sp.2), y(sp.3));
+        let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"end\" fill=\"{DARK}\" font-size=\"12\" font-weight=\"600\">{}</text>", x(sp.2), y(sp.1.max(sp.3)) - 14.0, latest_label.replace('&', "&amp;").replace("{v}", &format!("{:.2}%", sp.3)));
+    }
+    let ly = H - 10.0;
+    let mut lx = 24.0;
+    for (c, lab, dash) in [(BLUE, "Called it", false), (ORANGE, "Wrong way", false), (DARK, "Actual yield", false)] {
+        let _ = write!(s, "<line x1=\"{lx:.1}\" x2=\"{:.1}\" y1=\"{:.1}\" y2=\"{:.1}\" stroke=\"{c}\" stroke-width=\"2\"{}/><text x=\"{:.1}\" y=\"{ly:.1}\" fill=\"{INK}\" font-size=\"12\">{lab}</text>", lx + 16.0, ly - 4.0, ly - 4.0, if dash { " stroke-dasharray=\"4 3\"" } else { "" }, lx + 22.0);
+        lx += 36.0 + lab.len() as f64 * 6.4;
+    }
+    s.push_str("</svg>");
+    s
+}
+
+#[cfg(test)]
+mod hedgehog_tests {
+    #[test]
+    fn colors_spines_by_outcome_and_marks_latest() {
+        let actual = vec![(2000.125, 6.0), (2001.125, 5.0), (2002.125, 4.5)];
+        let spines = vec![(2000.125, 6.0, 2001.125, 6.5, 1u8), (2001.125, 5.0, 2002.125, 4.8, 0u8), (2002.125, 4.5, 2003.125, 4.2, 2u8)];
+        let svg = super::hedgehog(&actual, &spines, "Forecast now", "t");
+        assert!(svg.contains("#eb6834") && svg.contains("#2563eb") && svg.contains("stroke-dasharray=\"4 3\""));
+        assert!(svg.contains(">Forecast now<") && svg.contains(">Direction right 1 of 2<") && svg.contains(">Called it<") && svg.contains("<polyline") && svg.ends_with("</svg>"));
+    }
+}
+
 pub fn boomfalls(rows: &[(String, Vec<(f64, String)>, bool)], line: f64, line_label: &str, title: &str) -> String {
     const ORANGE: &str = "#eb6834";
     let lo = rows.iter().flat_map(|r| r.1.iter().map(|v| v.0)).fold(line, f64::min);

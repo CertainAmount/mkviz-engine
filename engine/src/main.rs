@@ -1201,6 +1201,52 @@ fn figure_cmd(frame: &str, path: &str, o: &HashMap<String, String>) -> Result<St
             let (n1, n2) = nm.split_once(',').unwrap_or((nm, ""));
             viz::arrows_unit(&rows, &open, (n1, n2), &title, o.get("decimals").and_then(|v| v.parse().ok()).unwrap_or(1), o.get("unit").map(String::as_str) == Some("usd-b"))
         }
+        "leadlag" => {
+            // 주가·매출 꼭대기와 바닥의 시차: 줄마다 한 사이클, 가로는 매출 꼭대기에서 몇 달. --other 매출 csv [--threshold 0.2 --lookback 730 --stock-name "Stock" --other-name "Sales"]
+            let rows = leadlag_rows(path, o)?;
+            let mo = |d: i64| d as f64 / 30.44;
+            let yr = |d: &str| d[..4].to_string();
+            let vr: Vec<(String, f64, f64, Option<(f64, f64)>, Option<(f64, f64)>, Option<(f64, f64)>)> = rows.iter().map(|r| {
+                let name = match &r.rev_low { Some(rl) => format!("{}-{}", yr(&r.rev_peak_date), &yr(&rl.1)[2..]), None => "Now".to_string() };
+                (name, mo(r.stock_top.0 - r.rev_peak), r.stock_at_rev_peak,
+                 r.stock_low.as_ref().map(|x| (mo(x.0 - r.rev_peak), x.2)), r.rev_low.as_ref().map(|x| (mo(x.0 - r.rev_peak), x.2)), r.open_now.map(|(d, f)| (mo(d - r.rev_peak), f)))
+            }).collect();
+            csv = String::from("cycle,stock_top_month,stock_low_month,stock_fall,revenue_low_month,revenue_fall,now_month,stock_fall_now\n");
+            for v in &vr { let f = |x: Option<(f64, f64)>, i: usize| x.map(|t| format!("{:.1}", if i == 0 { t.0 } else { t.1 })).unwrap_or_default(); csv.push_str(&format!("{},{:.1},{},{},{},{},{},{}\n", v.0, v.1, f(v.3, 0), f(v.3, 1), f(v.4, 0), f(v.4, 1), f(v.5, 0), f(v.5, 1))); }
+            if o.contains_key("lows") { viz::leadlag_lows(&vr, &title) } else { viz::leadlag(&vr, o.get("stock-name").map(String::as_str).unwrap_or("Stock"), o.get("other-name").map(String::as_str).unwrap_or("Sales"), &title) }
+        }
+        "hits" => {
+            // 해마다 점 하나: 예측 방향 맞힘/틀림. hedgehog와 같은 --file --now --ahead-col --ahead --quarter, [--per-row 17 --band "2009,2019|이름"]
+            let (rows, _) = forecast_rows(path, o)?;
+            let ys: Vec<(i64, u8)> = rows.iter().map(|r| (r.y, match (r.base, r.then) { (Some(_), Some(_)) if r.ahead == r.now => 3, (Some(b), Some(t)) => if (r.ahead > r.now && t > b) || (r.ahead < r.now && t < b) { 0 } else { 1 }, _ => 2 })).collect();
+            csv = format!("year,state\n{}", ys.iter().map(|(y, st)| format!("{y},{}\n", ["right", "wrong", "open", "no change"][*st as usize])).collect::<String>());
+            let band = o.get("band").and_then(|b| b.split_once('|')).and_then(|(r, l)| { let (a, z) = r.split_once(',')?; Some((a.parse().ok()?, z.parse().ok()?, l)) });
+            viz::hits(&ys, o.get("per-row").and_then(|v| v.parse().ok()).unwrap_or(12), band, &title)
+        }
+        "hedgehog" => {
+            // 예측 고슴도치: 실제 분기 평균 선 위에 조사마다 '그때 값 → n분기 뒤 예상' 짧은 선. --file 예측 csv --now TBOND2 --ahead-col TBOND6 --ahead 4 [--from 1992 --latest-label "…"]
+            // 방향을 맞힌 예측은 파랑, 틀린 예측은 주황, 결과가 아직 없는 마지막 예측은 검은 점선
+            let (rows, ahead) = forecast_rows(path, o)?;
+            let from = rows.first().map(|r| r.y).unwrap_or(0);
+            let mut q: Vec<(f64, f64)> = Vec::new();
+            {
+                let mut acc: std::collections::BTreeMap<i64, (f64, usize)> = std::collections::BTreeMap::new();
+                for p in &pts { if let (Ok(y), Ok(m)) = (p.date[..4].parse::<i64>(), p.date[5..7].parse::<i64>()) { if y >= from { let e = acc.entry(y * 4 + (m - 1) / 3).or_insert((0.0, 0)); e.0 += p.value; e.1 += 1; } } }
+                for (k, (a, n)) in acc { q.push(((k / 4) as f64 + (k % 4) as f64 / 4.0 + 0.125, a / n as f64)); }
+            }
+            let xq = |y: i64, qq: i64| y as f64 + (qq - 1) as f64 / 4.0 + 0.125;
+            let spines: Vec<(f64, f64, f64, f64, u8)> = rows.iter().map(|r| {
+                // 예측이 제자리(ahead == now)면 방향 집계에서 빼고 회색(3)으로(그림 안 집계가 본문 33과 어긋났다, 2026-11-30)
+                let st = match (r.base, r.then) { (Some(_), Some(_)) if r.ahead == r.now => 3, (Some(b), Some(t)) => if (r.ahead > r.now && t > b) || (r.ahead < r.now && t < b) { 0 } else { 1 }, _ => 2 };
+                (xq(r.y, r.q), r.now, xq(r.y, r.q) + ahead as f64 / 4.0, r.ahead, st)
+            }).collect();
+            csv = format!("survey_x,now,ahead_x,ahead,state\n{}", spines.iter().map(|(a, b, c, d, e)| format!("{a},{b},{c},{d},{}\n", ["right", "wrong", "open", "no change"][*e as usize])).collect::<String>());
+            {
+                // --band "2009,2020|이름"
+                let band = o.get("band").and_then(|b| b.split_once('|')).and_then(|(ys, l)| { let (a, b) = ys.split_once(',')?; Some((a.parse::<f64>().ok()?, b.parse::<f64>().ok()? + 1.0, l)) });
+                viz::hedgehog_band(&q, &spines, o.get("latest-label").map(String::as_str).unwrap_or("Latest forecast"), band, &title)
+            }
+        }
         "boomfalls" => {
             // 붐 뒤 하락: --rows "Homes:-0.36,-0.2;Computers:-0.31@Dot-com,-0.15|open;…" (값 = 끝난 붐마다 꼭대기에서의 최대 하락, |open = 아직 안 끝난 붐이 있는 줄) --line -0.2 --line-label "…" (입력 csv는 쓰지 않는다)
             // 값 뒤 @이름: 글이 짚는 붐 하나에 이름(예: -0.389@Dot-com)
@@ -1737,6 +1783,116 @@ fn list(o: &HashMap<String, String>, k: &str, d: Vec<i64>) -> Vec<i64> {
 /// 끝까지 horizon이 안 찬 붐은 open으로 따로. 2026-11-29 AI 버블 글: 정점부터 재면 사후 선택 편향(늘 떨어진다)이 생겨, 눈에 띈 시점부터 잰다.
 /// 하락을 '눈에 띈 뒤 horizon 안'에서만 재면 꼭대기가 늦은 붐의 하락이 잘린다(닷컴 컴퓨터 붐: -19%로 보였지만 꼭대기 뒤 6년 안은 -39%, 저자 인터뷰 Q-20261129-11).
 /// 입력: "이름=경로[@시작일];…"(시작일 앞 점은 건너뜀, 예: 계열이 0에서 시작하는 초기 구간)
+/// 주가와 매출의 꼭대기·바닥 시차(2026-11-30 마이크론 글): 매출(--other)이 기록에서 threshold 넘게 빠진 사례마다
+/// 매출 꼭대기 앞 lookback일부터 뒤 183일 사이 주가 최고, 그 뒤 매출이 새 기록을 낼 때까지 주가 최저를 잰다.
+/// 매출이 지금 기록이면(마지막 값이 최고) 열린 줄: 그 기록 앞 lookback일부터 끝까지 주가 최고와 지금 하락.
+pub struct LagRow { pub rev_peak: i64, pub rev_peak_date: String, pub stock_top: (i64, String, f64), pub stock_low: Option<(i64, String, f64)>, pub rev_low: Option<(i64, String, f64)>, pub stock_at_rev_peak: f64, pub open_now: Option<(i64, f64)> }
+
+pub fn leadlag_rows(path: &str, o: &HashMap<String, String>) -> Result<Vec<LagRow>, String> {
+    let stock = series::load(path)?;
+    let rev = series::load(o.get("other").ok_or("--other <매출 csv> 가 필요")?)?;
+    let th = opt_f(o, "threshold", 0.20);
+    let back: i64 = o.get("lookback").and_then(|v| v.parse().ok()).unwrap_or(730);
+    let top_in = |a: i64, b: i64| stock.iter().filter(|p| p.day >= a && p.day <= b).fold(None::<&series::Point>, |m, p| match m { Some(x) if x.value >= p.value => Some(x), _ => Some(p) });
+    let low_in = |a: i64, b: i64| stock.iter().filter(|p| p.day >= a && p.day <= b).fold(None::<&series::Point>, |m, p| match m { Some(x) if x.value <= p.value => Some(x), _ => Some(p) });
+    let at = |d: i64| stock.iter().filter(|p| p.day <= d).last().map(|p| p.value);
+    let mut out = Vec::new();
+    for e in episodes::drawdowns(&rev, th) {
+        let pk = series::day_number(&e.peak).ok_or("날짜")?;
+        let Some(top) = top_in(pk - back, pk + 183) else { continue };
+        let end = e.recovered.as_deref().and_then(series::day_number).unwrap_or(i64::MAX);
+        let lo = low_in(top.day, end).ok_or("주가 없음")?;
+        let rl = series::day_number(&e.low_date).ok_or("날짜")?;
+        out.push(LagRow { rev_peak: pk, rev_peak_date: e.peak.clone(), stock_top: (top.day, top.date.clone(), top.value), stock_low: Some((lo.day, lo.date.clone(), lo.value / top.value - 1.0)), rev_low: Some((rl, e.low_date.clone(), e.low)), stock_at_rev_peak: at(pk).unwrap_or(top.value) / top.value - 1.0, open_now: None });
+    }
+    let last = rev.last().ok_or("매출 없음")?;
+    if rev.iter().all(|p| p.value <= last.value) {
+        let top = top_in(last.day - back, i64::MAX).ok_or("주가 없음")?;
+        let now = stock.last().ok_or("주가 없음")?;
+        out.push(LagRow { rev_peak: last.day, rev_peak_date: last.date.clone(), stock_top: (top.day, top.date.clone(), top.value), stock_low: None, rev_low: None, stock_at_rev_peak: at(last.day).unwrap_or(top.value) / top.value - 1.0, open_now: Some((now.day, now.value / top.value - 1.0)) });
+    }
+    Ok(out)
+}
+
+fn leadlag_cmd(path: &str, o: &HashMap<String, String>) -> Result<String, String> {
+    let rows = leadlag_rows(path, o)?;
+    let mo = |d: i64| (d as f64 / 30.44 * 10.0).round() / 10.0;
+    let j: Vec<String> = rows.iter().map(|r| {
+        let base = format!("\"revenue_peak\":{},\"stock_top\":{},\"stock_top_months_before_revenue_peak\":{},\"stock_at_revenue_peak_vs_top\":{}", s(&r.rev_peak_date), s(&r.stock_top.1), mo(r.rev_peak - r.stock_top.0), num(Some(r.stock_at_rev_peak)));
+        match (&r.stock_low, &r.rev_low, r.open_now) {
+            (Some(sl), Some(rl), _) => format!("{{{base},\"stock_low\":{},\"stock_fall\":{},\"revenue_low\":{},\"revenue_fall\":{},\"stock_low_months_before_revenue_low\":{}}}", s(&sl.1), num(Some(sl.2)), s(&rl.1), num(Some(rl.2)), mo(rl.0 - sl.0)),
+            (_, _, Some((d, f))) => format!("{{{base},\"open\":true,\"stock_fall_now\":{},\"months_since_stock_top\":{}}}", num(Some(f)), mo(d - r.stock_top.0)),
+            _ => format!("{{{base}}}"),
+        }
+    }).collect();
+    let done: Vec<&LagRow> = rows.iter().filter(|r| r.open_now.is_none()).collect();
+    let before = done.iter().filter(|r| r.stock_top.0 <= r.rev_peak).count();
+    let low_first = done.iter().filter(|r| match (&r.stock_low, &r.rev_low) { (Some(a), Some(b)) => a.0 <= b.0, _ => false }).count();
+    Ok(format!("{{\"cycles\":{},\"stock_topped_first\":{before},\"stock_bottomed_first\":{low_first},\"rows\":[{}]}}", done.len(), j.join(",")))
+}
+
+/// 예측 한 줄: 조사 분기(연, 분기), 그때 이번 분기 값 예상(now), n분기 뒤 예상(ahead), 실제(조사 분기 평균, n분기 뒤 평균; 아직 안 왔으면 None)
+pub struct FRow { pub y: i64, pub q: i64, pub now: f64, pub ahead: f64, pub base: Option<f64>, pub then: Option<f64> }
+
+/// 실제 계열(날짜,값)을 분기 평균으로 묶고, 예측 파일(머리에 year,quarter와 --now·--ahead-col 열)과 맞댄다.
+/// 2026-11-30 대출 금리 글: 필라델피아 연준 전문가 조사(SPF) 10년 국채 예측 중앙값을 실제 분기 평균과 비교.
+pub fn forecast_rows(path: &str, o: &HashMap<String, String>) -> Result<(Vec<FRow>, i64), String> {
+    let pts = series::load(path)?;
+    let mut qs: HashMap<i64, (f64, usize)> = HashMap::new();
+    for p in &pts {
+        let (y, m): (i64, i64) = (p.date[..4].parse().map_err(|_| "날짜")?, p.date[5..7].parse().map_err(|_| "날짜")?);
+        let e = qs.entry(y * 4 + (m - 1) / 3).or_insert((0.0, 0));
+        e.0 += p.value; e.1 += 1;
+    }
+    let avg = |k: i64| qs.get(&k).map(|(a, n)| a / *n as f64);
+    let ahead: i64 = o.get("ahead").and_then(|v| v.parse().ok()).unwrap_or(4);
+    let file = o.get("file").ok_or("--file 예측 csv가 필요")?;
+    let text = std::fs::read_to_string(file).map_err(|e| format!("{file}: {e}"))?;
+    let mut lines = text.lines();
+    let head: Vec<String> = lines.next().ok_or("빈 파일")?.split(',').map(|h| h.trim().to_lowercase()).collect();
+    let col = |n: &str| head.iter().position(|h| h == &n.to_lowercase()).ok_or(format!("열 {n} 없음"));
+    let (cy, cq) = (col("year")?, col("quarter")?);
+    let (cn, ca) = (col(o.get("now").map(String::as_str).unwrap_or("now"))?, col(o.get("ahead-col").map(String::as_str).unwrap_or("ahead"))?);
+    let from: i64 = o.get("from").and_then(|v| v.get(..4)?.parse().ok()).unwrap_or(i64::MIN);
+    let mut rows = Vec::new();
+    for l in lines {
+        let c: Vec<&str> = l.split(',').collect();
+        let g = |i: usize| c.get(i).and_then(|v| v.trim().parse::<f64>().ok());
+        let (Some(y), Some(q), Some(now), Some(ah)) = (g(cy), g(cq), g(cn), g(ca)) else { continue };
+        let (y, q) = (y as i64, q as i64);
+        if y < from { continue; }
+        // --quarter n: 해마다 그 분기 조사 하나만(1년 예측끼리 기간이 겹치지 않게, 저자 인터뷰 Q-20261130-01)
+        if o.get("quarter").and_then(|v| v.parse::<i64>().ok()).is_some_and(|w| w != q) { continue; }
+        let k = y * 4 + q - 1;
+        rows.push(FRow { y, q, now, ahead: ah, base: avg(k), then: avg(k + ahead) });
+    }
+    if rows.is_empty() { return Err("맞댈 예측이 없음".into()); }
+    Ok((rows, ahead))
+}
+
+/// 예측 방향 채점: 조사 분기의 실제 평균에서 n분기 뒤 실제 평균이 예측한 쪽(ahead - now의 부호)으로 갔나.
+/// 예측이 제자리(ahead == now)면 방향 집계에서 뺀다. 결과가 아직 없는 예측은 latest로.
+fn forecasts_cmd(path: &str, o: &HashMap<String, String>) -> Result<String, String> {
+    let (rows, ahead) = forecast_rows(path, o)?;
+    let done: Vec<&FRow> = rows.iter().filter(|r| r.base.is_some() && r.then.is_some()).collect();
+    let (mut up, mut up_rose, mut down, mut down_fell, mut flat, mut fell) = (0, 0, 0, 0, 0, 0);
+    let mut miss: Vec<f64> = Vec::new();
+    let mut list = Vec::new();
+    for r in &done {
+        let (b, t) = (r.base.unwrap(), r.then.unwrap());
+        if t < b { fell += 1; }
+        miss.push((r.ahead - t).abs());
+        let call = if r.ahead > r.now { up += 1; if t > b { up_rose += 1; } "up" } else if r.ahead < r.now { down += 1; if t < b { down_fell += 1; } "down" } else { flat += 1; "flat" };
+        list.push(format!("{{\"survey\":\"{}Q{}\",\"now\":{},\"ahead\":{},\"actual_base\":{},\"actual_then\":{},\"call\":\"{call}\",\"right\":{}}}",
+            r.y, r.q, num(Some(r.now)), num(Some(r.ahead)), num(Some(b)), num(Some(t)), (call == "up" && t > b) || (call == "down" && t < b)));
+    }
+    miss.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    let med = if miss.is_empty() { None } else { Some(if miss.len() % 2 == 1 { miss[miss.len() / 2] } else { (miss[miss.len() / 2 - 1] + miss[miss.len() / 2]) / 2.0 }) };
+    let latest = rows.iter().rev().find(|r| r.then.is_none()).map(|r| format!("{{\"survey\":\"{}Q{}\",\"now\":{},\"ahead\":{},\"actual_base\":{}}}", r.y, r.q, num(Some(r.now)), num(Some(r.ahead)), num(r.base))).unwrap_or("null".into());
+    Ok(format!("{{\"ahead_quarters\":{ahead},\"n\":{},\"called_up\":{up},\"called_up_rose\":{up_rose},\"called_up_fell_or_flat\":{},\"called_down\":{down},\"called_down_fell\":{down_fell},\"called_flat\":{flat},\"direction_right\":{},\"direction_called\":{},\"actual_fell\":{fell},\"median_abs_miss\":{},\"latest\":{latest},\"rows\":[{}]}}",
+        done.len(), up - up_rose, up_rose + down_fell, up + down, num(med), list.join(",")))
+}
+
 fn booms_cmd(spec: &str, o: &HashMap<String, String>) -> Result<String, String> {
     let w: usize = o.get("window").and_then(|v| v.parse().ok()).unwrap_or(16);
     let rise = opt_f(o, "rise", 0.40);
@@ -2094,6 +2250,10 @@ fn with_meta(j: String, cmd: &str, path: &str, o: &HashMap<String, String>) -> S
         "uses" => "For each date, two stacked bars from the same four-quarter totals: money in (cash from operations, plus net borrowing when positive) and money out (capital spending, buybacks, dividends, plus net debt repaid when borrowing is negative). The gap between the bars is cash left over or drawn from savings.",
         "arrows" => "Values given on the command line, one row per item: an arrow from the first value to the second on one percentage axis, blue when the second is lower, orange when higher, gray dashed for rows still under way.",
         "flow" => "A diagram, not data: the steps, notes and highlight are given on the command line and drawn as a chain of labeled steps joined by arrows.",
+        "leadlag" => "For every fall of the threshold or more in the other series (quarterly revenue) from its prior record: the highest close of the main series (stock) from lookback days before that revenue peak to 183 days after it, and its lowest close from that high until revenue set a new record; months are counted from the revenue peak (negative = before). If revenue is at a record now, an open row gives the stock's highest close since lookback days before that record and its fall since.",
+        "forecasts" => "Each survey's forecast for n quarters ahead against what happened: the actual quarterly average in the survey quarter and n quarters later. A forecast called the direction right when the actual average moved the way the forecast did (ahead minus the survey's current-quarter estimate); forecasts of no change are left out of the direction count. Miss = forecast minus the actual average n quarters later, in points. The newest forecast whose outcome has not arrived is reported separately.",
+        "hits" => "One dot per survey (one survey a year with --quarter): blue when the actual average moved the way the forecast did, orange when it did not, a hollow ring for a forecast of no change, a dashed ring when the outcome has not arrived; the headline counts forecasts that called a direction.",
+        "hedgehog" => "Actual quarterly average as a line; each survey's forecast drawn as a short line from its current-quarter estimate to its forecast n quarters ahead; blue when the actual average then moved the way the forecast did, orange when it did not, dashed black for the newest forecast whose outcome has not arrived.",
         "boomfalls" => "Values given on the command line (from booms): one row per kind of investment, one dot per finished boom at the largest fall from its top within the horizon; dots past the dashed threshold are orange, others blue; a dashed gray ring at zero marks a row whose current boom has not finished; the right column counts booms that fell past the threshold.",
         "rowdots" => "Values given on the command line, one row per item, drawn on one percentage axis (or, with --unit pt, an axis of percentage points) with a zero line; each row's marks are joined by a light bar from lowest to highest.",
         "intrayear" => "For each calendar year: the deepest fall from that year's highest close to a later close in the same year, and the change from the prior year's last close to the year's last close (the first year starts from its first close; the latest year is year to date).",
@@ -2140,6 +2300,8 @@ fn main() {
         ("during", Some(p), _) => during_cmd(p, &opt).map(|j| with_meta(j, cmd, p, &opt)),
         ("events", Some(p), _) => events_cmd(p, &opt).map(|j| with_meta(j, cmd, p, &opt)),
         ("spikes", Some(p), _) => spikes_cmd(p, &opt).map(|j| with_meta(j, cmd, p, &opt)),
+        ("leadlag", Some(p), _) => leadlag_cmd(p, &opt).map(|j| with_meta(j, cmd, p, &opt)),
+        ("forecasts", Some(p), _) => forecasts_cmd(p, &opt).map(|j| with_meta(j, cmd, p, &opt)),
         ("booms", Some(p), _) => booms_cmd(p, &opt).map(|j| with_meta(j, cmd, p.split(';').next().unwrap_or(p).split('=').nth(1).unwrap_or(p).split('@').next().unwrap_or(p), &opt)),
         ("recession-prob", Some(p), _) => recession_cmd(p, &opt).map(|j| with_meta(j, cmd, p, &opt)),
         ("analogs", Some(p), _) => analogs_cmd(p, &opt).map(|j| with_meta(j, cmd, p.split(',').next().unwrap(), &opt)),

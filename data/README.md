@@ -2,7 +2,7 @@
 
 | Article | Chart | Frame | Inputs |
 |---|---|---|---|
-| [micron-technology-stock](https://mkviz.com/micron-technology-stock/) | [mu-multiples](micron-technology-stock/mu-multiples.csv) | multiples | stock_mu.csv |
+| [micron-technology-stock](https://mkviz.com/micron-technology-stock/) | [micron-tops](micron-technology-stock/micron-tops.csv) | leadlag | sec_mu_revenue_q.csv, stock_mu.csv |
 | [spacex-stock](https://mkviz.com/spacex-stock/) | [ipo-cases](spacex-stock/ipo-cases.csv) |  |  |
 | [electricity-bills-data-centers](https://mkviz.com/electricity-bills-data-centers/) | [power-pjm-timing](electricity-bills-data-centers/power-pjm-timing.csv) | lines |  |
 | [ai-spending-tracker](https://mkviz.com/ai-spending-tracker/) | [ai-cash-dollar](ai-spending-tracker/ai-cash-dollar.csv) | uses | sec_big4_buybacks_ttm_bn.csv, sec_big4_capex_ttm_bn.csv, sec_big4_dividends_ttm_bn.csv, sec_big4_netborrow_ttm_bn.csv, sec_big4_ocf_ttm_bn.csv |
@@ -83,6 +83,8 @@
 | [recession-watch](https://mkviz.com/recession-watch/) | [rw-claims](recession-watch/rw-claims.csv) | lead | fred_ICSA.csv, fred_USREC.csv |
 | [recession-watch](https://mkviz.com/recession-watch/) | [rw-lights](recession-watch/rw-lights.csv) | lights | fred_ICSA.csv, fred_SAHMREALTIME.csv, fred_T10Y3M.csv, fred_USREC.csv |
 | [stock-market-recovery-time](https://mkviz.com/stock-market-recovery-time/) | [bear-market-recovery-years](stock-market-recovery-time/bear-market-recovery-years.csv) | rowdots | fred_USREC.csv |
+| [will-mortgage-rates-go-down](https://mkviz.com/will-mortgage-rates-go-down/) | [rate-forecast-hits](will-mortgage-rates-go-down/rate-forecast-hits.csv) | hits | fred_DGS10.csv, spf_tbond_median.csv |
+| [will-mortgage-rates-go-down](https://mkviz.com/will-mortgage-rates-go-down/) | [rate-forecasts](will-mortgage-rates-go-down/rate-forecasts.csv) | hedgehog | fred_DGS10.csv, spf_tbond_median.csv |
 | [yield-curve-inversion](https://mkviz.com/yield-curve-inversion/) | [yc-measures](yield-curve-inversion/yc-measures.csv) | lights | fred_DGS1.csv, fred_DGS10.csv, fred_T10Y2Y.csv, fred_USREC.csv |
 | [yield-curve-inversion](https://mkviz.com/yield-curve-inversion/) | [yc-lead](yield-curve-inversion/yc-lead.csv) | lead | fred_DGS1.csv, fred_DGS10.csv, fred_USREC.csv |
 | [yield-curve-inversion](https://mkviz.com/yield-curve-inversion/) | [yc-rounds](yield-curve-inversion/yc-rounds.csv) | rounds | fred_DGS1.csv, fred_DGS10.csv, fred_USREC.csv |
