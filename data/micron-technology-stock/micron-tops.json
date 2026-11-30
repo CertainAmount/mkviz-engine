@@ -1,1 +1,1 @@
-{"frame":"leadlag","input":"data/series/stock_mu.csv","params":{"lows":"1","other":"data/series/sec_mu_revenue_q.csv","title":"t"}}
+{"frame":"leadlag","input":"data/series/stock_mu.csv","params":{"lows":"1","other":"data/series/sec_mu_revenue_q.csv","title":"Micron: months from each sales top to the stock's low and to sales' low"}}
