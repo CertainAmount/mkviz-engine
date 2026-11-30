@@ -3,7 +3,7 @@
 | Article | Chart | Frame | Inputs |
 |---|---|---|---|
 | [micron-technology-stock](https://mkviz.com/micron-technology-stock/) | [dram-falls](micron-technology-stock/dram-falls.csv) | diverge |  |
-| [spacex-stock](https://mkviz.com/spacex-stock/) | [ipo-cases](spacex-stock/ipo-cases.csv) |  |  |
+| [spacex-stock](https://mkviz.com/spacex-stock/) | [ipo-lockups](spacex-stock/ipo-lockups.csv) | rowdots |  |
 | [electricity-bills-data-centers](https://mkviz.com/electricity-bills-data-centers/) | [power-pjm-timing](electricity-bills-data-centers/power-pjm-timing.csv) | lines |  |
 | [ai-spending-tracker](https://mkviz.com/ai-spending-tracker/) | [ai-cash-dollar](ai-spending-tracker/ai-cash-dollar.csv) | uses | sec_big4_buybacks_ttm_bn.csv, sec_big4_capex_ttm_bn.csv, sec_big4_dividends_ttm_bn.csv, sec_big4_netborrow_ttm_bn.csv, sec_big4_ocf_ttm_bn.csv |
 | [ai-spending-tracker](https://mkviz.com/ai-spending-tracker/) | [ai-dotcom-eras](ai-spending-tracker/ai-dotcom-eras.csv) | eras | bea_infoequip_share_gdp.csv |
@@ -24,6 +24,8 @@
 | [inflation-rate-tracker](https://mkviz.com/inflation-rate-tracker/) | [inflation-tracker](inflation-rate-tracker/inflation-tracker.csv) | tracker | fred_CPIAUCSL.csv |
 | [mortgage-rates-history](https://mkviz.com/mortgage-rates-history/) | [mortgage-rate-recent](mortgage-rates-history/mortgage-rate-recent.csv) | recent | fred_MORTGAGE30US.csv |
 | [mortgage-rates-history](https://mkviz.com/mortgage-rates-history/) | [mortgage-rate-history](mortgage-rates-history/mortgage-rate-history.csv) | tracker | fred_MORTGAGE30US.csv |
+| [mortgage-rates-history](https://mkviz.com/mortgage-rates-history/) | [mortgage-windows](mortgage-rates-history/mortgage-windows.csv) | windows | fred_MORTGAGE30US.csv |
+| [mortgage-rates-history](https://mkviz.com/mortgage-rates-history/) | [mortgage-locked](mortgage-rates-history/mortgage-locked.csv) | shares | fhfa_nmdb_rate_shares.csv |
 | [mortgage-rates-history](https://mkviz.com/mortgage-rates-history/) | [mortgage-gap-history](mortgage-rates-history/mortgage-gap-history.csv) | tracker | fred_DGS10.csv, fred_MORTGAGE30US.csv |
 | [recession-indicators](https://mkviz.com/recession-indicators/) | [recession-breadth](recession-indicators/recession-breadth.csv) | breadth | fred_CE16OV.csv, fred_CMRMTSPL.csv, fred_DPCERA3M086SBEA.csv, fred_INDPRO.csv, fred_PAYEMS.csv, fred_USREC.csv, fred_W875RX1.csv |
 | [stock-market-corrections-history](https://mkviz.com/stock-market-corrections-history/) | [sp500-dip-ladder](stock-market-corrections-history/sp500-dip-ladder.csv) | ladder | index_gspc_long.csv |
@@ -83,6 +85,7 @@
 | [recession-watch](https://mkviz.com/recession-watch/) | [rw-claims](recession-watch/rw-claims.csv) | lead | fred_ICSA.csv, fred_USREC.csv |
 | [recession-watch](https://mkviz.com/recession-watch/) | [rw-lights](recession-watch/rw-lights.csv) | lights | fred_ICSA.csv, fred_SAHMREALTIME.csv, fred_T10Y3M.csv, fred_USREC.csv |
 | [stock-market-recovery-time](https://mkviz.com/stock-market-recovery-time/) | [bear-market-recovery-years](stock-market-recovery-time/bear-market-recovery-years.csv) | rowdots | fred_USREC.csv |
+| [wait-for-mortgage-rates-to-drop](https://mkviz.com/wait-for-mortgage-rates-to-drop/) | [wait-payment](wait-for-mortgage-rates-to-drop/wait-payment.csv) | condbars | fred_CSUSHPINSA.csv, fred_MORTGAGE30US.csv |
 | [will-mortgage-rates-go-down](https://mkviz.com/will-mortgage-rates-go-down/) | [rate-forecast-hits](will-mortgage-rates-go-down/rate-forecast-hits.csv) | hits | fred_DGS10.csv, spf_tbond_median.csv |
 | [will-mortgage-rates-go-down](https://mkviz.com/will-mortgage-rates-go-down/) | [rate-forecasts](will-mortgage-rates-go-down/rate-forecasts.csv) | hedgehog | fred_DGS10.csv, spf_tbond_median.csv |
 | [yield-curve-inversion](https://mkviz.com/yield-curve-inversion/) | [yc-measures](yield-curve-inversion/yc-measures.csv) | lights | fred_DGS1.csv, fred_DGS10.csv, fred_T10Y2Y.csv, fred_USREC.csv |

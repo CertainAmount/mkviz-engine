@@ -4,7 +4,7 @@
 
 **Question.** Where does this week's 30-year mortgage rate sit in its history since 1971, and where does its gap over the 10-year Treasury sit?
 
-**Short answer.** The rate, 7.28%, is close to its median week since April 1971 (7.22%), but higher than 95% of weeks since 2000 (median 5.25%): the long-run middle is pulled up by the 1980s. The gap over the 10-year Treasury, 2.17 points points, is wider than in 83% of weeks, and the 2020s have had the widest median gap of any decade in the data.
+**Short answer.** The rate, 7.21%, is close to its median week since April 1971 (7.22%), but higher than 95% of weeks since 2000 (median 5.26%): the long-run middle is pulled up by the 1980s. The gap over the 10-year Treasury, 2.24 points points, is wider than in 85% of weeks, and the 2020s have had the widest median gap of any decade in the data.
 
 ### Data
 - Freddie Mac Primary Mortgage Market Survey, 30-year fixed, weekly since April 2, 1971 (FRED: MORTGAGE30US), through Nov. 12, 2026.
@@ -15,7 +15,7 @@
 - Position = the share of all weekly observations since April 1971 (and, separately, since January 2000) below this week's value; median and the 10th and 90th percentiles over the same weeks.
 - Decade medians are taken over the weekly gaps in each calendar decade (the 2020s run through Nov. 12, 2026).
 - Yearly table (added Nov. 25, 2026): for each calendar year, the mean, lowest and highest weekly rate, and the mean of the weekly gaps defined above. 1971 starts in April; 2026 runs to the latest week.
-- The cost of the gap above its median is the monthly principal and interest on a $400,000, 30-year loan at this week's rate minus the gap's excess over its median (0.51 points points). The loan size is illustrative.
+- The cost of the gap above its median is the monthly principal and interest on a $400,000, 30-year loan at this week's rate minus the gap's excess over its median (0.57 points points). The loan size is illustrative.
 
 ```
 ./engine/target/release/mkviz-engine position data/macro/fred_MORTGAGE30US.csv --minus data/macro/fred_DGS10.csv --minus-window 7
@@ -30,10 +30,10 @@
 
 | Measure | This week | Median since 1971 | Middle 80% of weeks |
 |---|---|---|---|
-| 30-year mortgage rate | 7.28% | 7.22% | — |
-| Gap over the 10-year Treasury | 2.17 points | 1.67 points | 1.24 points to 2.45 points |
+| 30-year mortgage rate | 7.21% | 7.22% | — |
+| Gap over the 10-year Treasury | 2.24 points | 1.67 points | 1.24 points to 2.45 points |
 
-Share of weeks below this week: rate 51% since 1971 and 95% since 2000; gap 83% since 1971 and 80% since 2000.
+Share of weeks below this week: rate 50% since 1971 and 95% since 2000; gap 85% since 1971 and 80% since 2000.
 
 | Decade | Median weekly gap |
 |---|---|
@@ -44,7 +44,7 @@ Share of weeks below this week: rate 51% since 1971 and 95% since 2000; gap 83% 
 | 2010s | 1.69 points |
 | 2020s (to Nov. 2026) | 2.33 points |
 
-On a $400,000 loan, this week's rate means $2,737 a month in principal and interest; at the median gap it would be $2,600, a difference of $137.
+On a $400,000 loan, this week's rate means $2,717.86 a month in principal and interest; at the median gap it would be $2,564.68, a difference of $137.
 
 By year (table on the page): over the last ten full years (2016-2025) the yearly average ranged from 2.96% (2021) to 6.81% (2023). The widest yearly average gaps were 1982 (3.05 points), 2023 (2.85 points) and 1981 (2.75 points).
 
@@ -79,7 +79,7 @@ Data: [mortgage-rate-recent.csv](mortgage-rate-recent.csv) · settings: [mortgag
 ![mortgage-rate-recent](mortgage-rate-recent.svg)
 
 ```
-./engine/target/release/mkviz-engine figure recent data/series/fred_MORTGAGE30US.csv --suffix '%' --weeks 53 --out mortgage-rate-recent.svg
+./engine/target/release/mkviz-engine figure recent data/series/fred_MORTGAGE30US.csv --title '30-year mortgage rate, last 12 months' --weeks 53 --out mortgage-rate-recent.svg
 ```
 
 ## mortgage-rate-history
@@ -89,8 +89,26 @@ Data: [mortgage-rate-history.csv](mortgage-rate-history.csv) · settings: [mortg
 ![mortgage-rate-history](mortgage-rate-history.svg)
 
 ```
-./engine/target/release/mkviz-engine figure tracker data/series/fred_MORTGAGE30US.csv --mid 0.5 --note 'Shaded: the middle half of all weeks since 1971. Dashed: median.' --suffix '%' --years 1981,low:2021 --out mortgage-rate-history.svg
+./engine/target/release/mkviz-engine figure tracker data/series/fred_MORTGAGE30US.csv --mid 0.5 --suffix '%' --title '30-year mortgage rate since 1971' --years 1981,low:2021 --out mortgage-rate-history.svg
 ```
+
+## mortgage-windows
+
+Data: [mortgage-windows.csv](mortgage-windows.csv) · settings: [mortgage-windows.json](mortgage-windows.json)
+
+![mortgage-windows](mortgage-windows.svg)
+
+```
+./engine/target/release/mkviz-engine figure windows data/series/fred_MORTGAGE30US.csv --now-label 'This week, 7.21%' --title '30-year mortgage rate over the last 5, 10 and 20 years' --years 5,10,20 --out mortgage-windows.svg
+```
+
+## mortgage-locked
+
+Data: [mortgage-locked.csv](mortgage-locked.csv) · settings: [mortgage-locked.json](mortgage-locked.json)
+
+![mortgage-locked](mortgage-locked.svg)
+
+Drawn from market prices we don't redistribute; the chart data is in the CSV.
 
 ## mortgage-gap-history
 
@@ -99,5 +117,5 @@ Data: [mortgage-gap-history.csv](mortgage-gap-history.csv) · settings: [mortgag
 ![mortgage-gap-history](mortgage-gap-history.svg)
 
 ```
-./engine/target/release/mkviz-engine figure tracker data/series/fred_MORTGAGE30US.csv --mid 0.5 --minus data/series/fred_DGS10.csv --minus-window 7 --note 'Shaded: the middle half of all weeks since 1971. Dashed: median.' --suffix ' pt' --years 1980,2008,2022 --out mortgage-gap-history.svg
+./engine/target/release/mkviz-engine figure tracker data/series/fred_MORTGAGE30US.csv --mid 0.5 --minus data/series/fred_DGS10.csv --minus-window 7 --suffix ' pt' --title 'Markup of the 30-year rate over the 10-year Treasury' --years 1980,2008,2022 --out mortgage-gap-history.svg
 ```

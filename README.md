@@ -6,15 +6,15 @@ The calculation engine and chart data behind [MKViz](https://mkviz.com), a blog 
 
 Every number in an MKViz article that comes from our own calculation is produced by this engine, and every chart's data is published here so anyone can check it.
 
-![Forecasts Are a Coin Flip. Will Mortgage Rates Go Down in 2027?](data/will-mortgage-rates-go-down/rate-forecast-hits.svg)
+![Waiting for Mortgage Rates to Drop: The Payment Fell Only 4 Years in 10](data/wait-for-mortgage-rates-to-drop/wait-payment.svg)
 
 **Latest articles**
 
+- [Waiting for Mortgage Rates to Drop: The Payment Fell Only 4 Years in 10](https://mkviz.com/wait-for-mortgage-rates-to-drop/) · [data](data/wait-for-mortgage-rates-to-drop/)
 - [Forecasts Are a Coin Flip. Will Mortgage Rates Go Down in 2027?](https://mkviz.com/will-mortgage-rates-go-down/) · [data](data/will-mortgage-rates-go-down/)
 - [How Much Is Big Tech Spending on AI? 91 Cents of Every Cash Dollar](https://mkviz.com/ai-spending-tracker/) · [data](data/ai-spending-tracker/)
 - [How High Is the Fed Funds Rate? Its History Since 1954](https://mkviz.com/fed-funds-rate-history/) · [data](data/fed-funds-rate-history/)
 - [Gas Price History Since 1990, With the Crude Inside It](https://mkviz.com/gas-prices-vs-oil/) · [data](data/gas-prices-vs-oil/)
-- [Is Inflation Going Down? Only 2 of 6 Past Rebounds Faded](https://mkviz.com/is-inflation-going-down/) · [data](data/is-inflation-going-down/)
 
 ## What's here
 

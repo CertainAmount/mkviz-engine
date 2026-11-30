@@ -1,1 +1,1 @@
-{"frame":"tracker","input":"data/series/fred_MORTGAGE30US.csv","params":{"mid":"0.5","note":"Shaded: the middle half of all weeks since 1971. Dashed: median.","suffix":"%","years":"1981,low:2021"}}
+{"frame":"tracker","input":"data/series/fred_MORTGAGE30US.csv","params":{"mid":"0.5","suffix":"%","title":"30-year mortgage rate since 1971","years":"1981,low:2021"}}

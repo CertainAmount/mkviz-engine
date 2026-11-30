@@ -1,0 +1,1 @@
+{"frame":"condbars","input":"data/series/fred_CSUSHPINSA.csv","params":{"edges":"-1,-0.5,0","months":"12","payment":"1","title":"How often a one-year wait lowered the payment on a typical home, by how far the rate moved, 1987-2026","x":"data/series/fred_MORTGAGE30US.csv"}}

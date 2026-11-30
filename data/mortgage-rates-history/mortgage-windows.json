@@ -1,0 +1,1 @@
+{"frame":"windows","input":"data/series/fred_MORTGAGE30US.csv","params":{"now-label":"This week, 7.21%","title":"30-year mortgage rate over the last 5, 10 and 20 years","years":"5,10,20"}}

@@ -1733,6 +1733,65 @@ fn figure_cmd(frame: &str, path: &str, o: &HashMap<String, String>) -> Result<St
             csv = format!("peak,days_record_to_first_close_past_threshold,depth,open\n{}", rows.iter().map(|r| format!("{},{},{:.4},{}\n", r.0, r.1, r.2, r.3)).collect::<String>());
             viz::speed(&rows, deep, &marks, &title)
         }
+        "windows" => {
+            // 최근 n년 구간마다 최저~최고, 중간값, 지금 값과 그 순위: --years 5,10,20 [--now-label "This week"] [--suffix %]
+            let last = pts.last().ok_or("자료 없음")?;
+            let mut rows = Vec::new();
+            for yv in o.get("years").map(String::as_str).unwrap_or("5,10,20").split(',').filter_map(|v| v.trim().parse::<i64>().ok()) {
+                let from = last.day - yv * 36525 / 100;
+                let w: Vec<f64> = pts.iter().filter(|p| p.day > from).map(|p| p.value).collect();
+                let (a, b) = (w.iter().cloned().fold(f64::MAX, f64::min), w.iter().cloned().fold(f64::MIN, f64::max));
+                let med = stats::median(&w).unwrap_or(a);
+                let rank = w.iter().filter(|&&v| v < last.value).count() as f64 / w.len().max(1) as f64;
+                rows.push((format!("Last {yv} years"), a, b, med, last.value, rank));
+            }
+            csv = format!("window,low,high,median,now,share_of_weeks_below_now\n{}", rows.iter().map(|r| format!("{},{},{},{},{},{:.4}\n", r.0, r.1, r.2, r.3, r.4, r.5)).collect::<String>());
+            viz::windows(&rows, o.get("now-label").map(String::as_str).unwrap_or("Now"), o.get("suffix").map(String::as_str).unwrap_or("%"), &title)
+        }
+        "shares" => {
+            // 비중 쌓은 막대: 입력은 date,bucket,share 꼴 csv(--file), --buckets "이름=버킷;…"(아래부터 순서), --month 06(그 달 값만, 해마다 한 열)
+            let file = o.get("file").ok_or("--file 가 필요")?;
+            let text = std::fs::read_to_string(file).map_err(|e| e.to_string())?;
+            let specs: Vec<(String, String)> = o.get("buckets").ok_or("--buckets 가 필요")?.split(';').filter_map(|b| b.split_once('=')).map(|(n, k)| (n.to_string(), k.to_string())).collect();
+            let month = o.get("month").cloned().unwrap_or("06".into());
+            let mut by: std::collections::BTreeMap<String, HashMap<String, f64>> = std::collections::BTreeMap::new();
+            for l in text.lines().skip(1) {
+                let c: Vec<&str> = l.split(',').collect();
+                if c.len() < 3 || c[0].get(5..7) != Some(month.as_str()) { continue; }
+                if let Ok(v) = c[2].parse::<f64>() { by.entry(c[0][..4].to_string()).or_default().insert(c[1].to_string(), v); }
+            }
+            let cols: Vec<(String, Vec<f64>)> = by.into_iter().filter_map(|(y, m)| Some((y, specs.iter().map(|(_, k)| m.get(k).copied()).collect::<Option<Vec<f64>>>()?))).collect();
+            if cols.is_empty() { return Err("맞는 시점이 없음".into()); }
+            let names: Vec<String> = specs.iter().map(|(n, _)| n.clone()).collect();
+            csv = format!("year,{}\n{}", names.join(","), cols.iter().map(|(y, v)| format!("{y},{}\n", v.iter().map(|x| format!("{x:.4}")).collect::<Vec<_>>().join(","))).collect::<String>());
+            viz::shares(&cols, &names, &title)
+        }
+        "condbars" => {
+            // cond 짝을 x 변화 구간으로 나눠, 구간마다 y가 내린 비율(%): --edges "-1,-0.5,0,0.5,1" (cond와 같은 --x --months --payment)
+            let rows = cond_rows(path, o)?;
+            let past = &rows[..rows.len() - 1];
+            let edges: Vec<f64> = o.get("edges").map(String::as_str).unwrap_or("-1,-0.5,0,0.5,1").split(',').filter_map(|v| v.trim().parse().ok()).collect();
+            let unit = o.get("xunit").cloned().unwrap_or(" pt".into());
+            let mut bars: Vec<(String, f64)> = Vec::new();
+            let mut lines = String::from("bucket,pairs,y_fell,share_y_fell\n");
+            for k in 0..=edges.len() {
+                let (lo, hi) = (if k == 0 { f64::MIN } else { edges[k - 1] }, if k == edges.len() { f64::MAX } else { edges[k] });
+                let g: Vec<&(String, f64, f64)> = past.iter().filter(|r| r.1 > lo && r.1 <= hi).collect();
+                if g.is_empty() { continue; }
+                let fell = g.iter().filter(|r| r.2 < 0.0).count();
+                let name = if k == 0 { format!("Fell more than {}{unit}", -edges[0]) } else if k == edges.len() && edges[k - 1] == 0.0 { "Rose".to_string() } else if k == edges.len() { format!("Rose more than {}{unit}", edges[k - 1]) } else if hi <= 0.0 { format!("Fell {} to {}{unit}", -hi, -lo) } else { format!("Rose up to {}{unit}", hi).replace("Rose up to", if lo >= 0.0 && lo > 0.0 { "Rose" } else { "Rose up to" }) };
+                let name = if k > 0 && k < edges.len() && lo >= 0.0 { if lo == 0.0 { format!("Rose up to {hi}{unit}") } else { format!("Rose {lo} to {hi}{unit}") } } else if k > 0 && k < edges.len() && hi == 0.0 { format!("Fell up to {}{unit}", -lo) } else { name };
+                let share = fell as f64 / g.len() as f64 * 100.0;
+                lines.push_str(&format!("{name},{},{fell},{share:.1}\n", g.len()));
+                bars.push((format!("{name} ({})", g.len()), share));
+            }
+            // 맨 아래에 전체(모든 짝) 막대를 더해 '전체로는 몇 %'가 그림에 보이게, 비율이라 + 부호 없이(콜드 리드 R1 두 독자, 2026-12-01)
+            let all = past.iter().filter(|r| r.2 < 0.0).count() as f64 / past.len().max(1) as f64 * 100.0;
+            let all_name = format!("All waits ({})", past.len());
+            bars.push((all_name.clone(), all));
+            csv = lines;
+            viz::diverge(&bars, &all_name, "=%", &title)
+        }
         "diverge" => {
             // 양쪽 가로 막대: --rows "이름:값;…" --highlight 이름 --unit "%" (입력 csv는 쓰지 않는다)
             let rows: Vec<(String, f64)> = o.get("rows").ok_or("--rows 가 필요")?.split(';').filter_map(|r| r.split_once(':')).filter_map(|(n, v)| Some((n.to_string(), v.trim().parse().ok()?))).collect();
@@ -2198,8 +2257,14 @@ fn yearly_cmd(path: &str, o: &HashMap<String, String>) -> Result<String, String>
 /// cond: 두 계열을 달 평균으로 맞추고 n개월 변화를 짝짓는다. x는 차이(금리 %p), y는 변화율. (달, x 변화, y 변화)
 fn cond_rows(path: &str, o: &HashMap<String, String>) -> Result<Vec<(String, f64, f64)>, String> {
     let n: usize = o.get("months").and_then(|v| v.parse().ok()).unwrap_or(12);
-    let y: HashMap<String, f64> = monthly_avg(&series::load(path)?).into_iter().collect();
+    let mut y: HashMap<String, f64> = monthly_avg(&series::load(path)?).into_iter().collect();
     let xs = monthly_avg(&series::load(o.get("x").ok_or("--x <csv> 가 필요")?)?);
+    // --payment: 주 계열(집값)을 그달 금리(--x, 연 %)의 30년 고정 월 상환액으로 바꾼다 = 집값 × r/(1-(1+r)^-360)
+    // '금리가 내려도 집값이 오르면 실제 상환액은?'(2026-12-01 기다릴까 글)
+    if o.contains_key("payment") {
+        let xr: HashMap<&String, f64> = xs.iter().map(|(m, v)| (m, *v)).collect();
+        y = y.into_iter().filter_map(|(m, p)| { let r = xr.get(&m)? / 1200.0; Some((m, p * r / (1.0 - (1.0 + r).powi(-360)))) }).collect();
+    }
     let mut out = Vec::new();
     for i in n..xs.len() {
         let (m, m0) = (&xs[i].0, &xs[i - n].0);
@@ -2263,6 +2328,9 @@ fn with_meta(j: String, cmd: &str, path: &str, o: &HashMap<String, String>) -> S
         "flow" => "A diagram, not data: the steps, notes and highlight are given on the command line and drawn as a chain of labeled steps joined by arrows.",
         "leadlag" => "For every fall of the threshold or more in the other series (quarterly revenue) from its prior record: the highest close of the main series (stock) from lookback days before that revenue peak to 183 days after it, and its lowest close from that high until revenue set a new record; months are counted from the revenue peak (negative = before). If revenue is at a record now, an open row gives the stock's highest close since lookback days before that record and its fall since.",
         "forecasts" => "Each survey's forecast for n quarters ahead against what happened: the actual quarterly average in the survey quarter and n quarters later. A forecast called the direction right when the actual average moved the way the forecast did (ahead minus the survey's current-quarter estimate); forecasts of no change are left out of the direction count. Miss = forecast minus the actual average n quarters later, in points. The newest forecast whose outcome has not arrived is reported separately.",
+        "windows" => "For each lookback (last n years to the latest observation): lowest and highest value, median, the latest value, and the share of observations below the latest value.",
+        "shares" => "Stacked shares per year from a date,bucket,share file (one month per year, --month), buckets stacked bottom to top in the order given; the last bucket in orange.",
+        "condbars" => "Pairs from cond (change in x over n months against the percent change in the main series, or the monthly payment with --payment) grouped by the x change; each bar is the share of pairs in which the main series fell; the latest pair is not counted.",
         "diverge" => "Values given on the command line: one bar per row from a zero line, falls to the left in orange, rises to the right (the highlighted row in blue).",
         "hits" => "One dot per survey (one survey a year with --quarter): blue when the actual average moved the way the forecast did, orange when it did not, a hollow ring for a forecast of no change, a dashed ring when the outcome has not arrived; the headline counts forecasts that called a direction.",
         "hedgehog" => "Actual quarterly average as a line; each survey's forecast drawn as a short line from its current-quarter estimate to its forecast n quarters ahead; blue when the actual average then moved the way the forecast did, orange when it did not, dashed black for the newest forecast whose outcome has not arrived.",

@@ -2208,7 +2208,7 @@ pub fn diverge(rows: &[(String, f64)], highlight: &str, unit: &str, title: &str)
         let hl = name == highlight;
         let c = if *v < 0.0 { ORANGE } else if hl { BLUE } else { GRAY };
         let (a, b) = if *v < 0.0 { (x(*v), x(0.0)) } else { (x(0.0), x(*v)) };
-        let lab = format!("{}{:.0}{unit}", if *v > 0.0 { "+" } else { "" }, v);
+        let lab = format!("{}{:.0}{unit}", if *v > 0.0 && !unit.starts_with('=') { "+" } else { "" }, v).replace("%=", "%").replacen('=', "", 1);
         let (lx, anchor) = if *v < 0.0 { (a - 6.0, "end") } else { (b + 6.0, "start") };
         let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"end\" fill=\"{}\" font-size=\"14\"{}>{}</text><rect x=\"{a:.1}\" y=\"{y:.1}\" width=\"{:.1}\" height=\"16\" rx=\"2\" fill=\"{c}\"/><text x=\"{lx:.1}\" y=\"{:.1}\" text-anchor=\"{anchor}\" fill=\"{INK}\" font-size=\"13\" font-weight=\"600\">{}</text>",
             l - 8.0, y + 13.0, if hl { BLUE } else { INK }, if hl { " font-weight=\"600\"" } else { "" }, name.replace('&', "&amp;"), (b - a).max(2.0), y + 13.0, lab.replace('-', "−"));
@@ -2225,6 +2225,69 @@ mod diverge_test {
         let svg = super::diverge(&rows, "2026", "%", "t");
         assert!(svg.contains(">−48%<") && svg.contains(">+180%<") && svg.contains("#eb6834") && svg.contains("#2563eb"));
     }
+}
+
+/// 구간 범위(2026-12-01 대출 금리 역사): 줄마다 최근 n년의 최저~최고 막대, 중간값 눈금, 지금 값 점과 '몇 %의 주보다 높음'.
+pub fn windows(rows: &[(String, f64, f64, f64, f64, f64)], now_label: &str, suffix: &str, title: &str) -> String {
+    const DARK: &str = "#0f172a";
+    let lo = rows.iter().map(|r| r.1).fold(f64::MAX, f64::min).floor() - 1.0;
+    let hi = rows.iter().map(|r| r.2).fold(f64::MIN, f64::max).ceil();
+    let (l, r, t) = (110.0, 60.0, T + 40.0);
+    let rh = ((H - t - B - 20.0) / rows.len().max(1) as f64).min(56.0);
+    let x = |v: f64| l + (v - lo) / (hi - lo).max(1e-9) * (W - l - r);
+    let mut s = head(title);
+    let mut v = lo;
+    while v <= hi + 1e-9 {
+        let _ = write!(s, "<line x1=\"{:.1}\" x2=\"{:.1}\" y1=\"{:.1}\" y2=\"{:.1}\" stroke=\"#eef2f7\"/><text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"middle\" fill=\"{INK}\" font-size=\"12\">{v}{suffix}</text>", x(v), x(v), t - 10.0, t + rh * rows.len() as f64, x(v), t + rh * rows.len() as f64 + 16.0);
+        v += 1.0;
+    }
+    for (i, (name, a, b, med, now, rank)) in rows.iter().enumerate() {
+        let y = t + rh * (i as f64 + 0.5);
+        let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"end\" fill=\"{INK}\" font-size=\"13\">{}</text>", l - 10.0, y + 4.0, name.replace('&', "&amp;"));
+        let _ = write!(s, "<rect x=\"{:.1}\" y=\"{:.1}\" width=\"{:.1}\" height=\"12\" rx=\"6\" fill=\"{SHADE}\"/><line x1=\"{:.1}\" x2=\"{:.1}\" y1=\"{:.1}\" y2=\"{:.1}\" stroke=\"{GRAY}\" stroke-width=\"2\"/>", x(*a), y - 6.0, x(*b) - x(*a), x(*med), x(*med), y - 9.0, y + 9.0);
+        let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"end\" fill=\"{INK}\" font-size=\"11\">{a:.2}{suffix}</text><text x=\"{:.1}\" y=\"{:.1}\" fill=\"{INK}\" font-size=\"11\">{b:.2}{suffix}</text>", x(*a) - 4.0, y + 4.0, x(*b) + 4.0, y + 4.0);
+        let _ = write!(s, "<circle cx=\"{:.1}\" cy=\"{y:.1}\" r=\"6\" fill=\"{BLUE}\" stroke=\"#fff\" stroke-width=\"1.5\"/><text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"middle\" fill=\"{DARK}\" font-size=\"12\" font-weight=\"600\">higher than {:.0}% of weeks</text>", x(*now), x(*now), y + 22.0, rank * 100.0);
+    }
+    let ly = H - 8.0;
+    let _ = write!(s, "<circle cx=\"24\" cy=\"{:.1}\" r=\"6\" fill=\"{BLUE}\"/><text x=\"34\" y=\"{ly:.1}\" fill=\"{INK}\" font-size=\"12\">{}</text><rect x=\"150\" y=\"{:.1}\" width=\"22\" height=\"10\" rx=\"5\" fill=\"{SHADE}\"/><text x=\"178\" y=\"{ly:.1}\" fill=\"{INK}\" font-size=\"12\">Lowest to highest week</text><line x1=\"340\" x2=\"340\" y1=\"{:.1}\" y2=\"{:.1}\" stroke=\"{GRAY}\" stroke-width=\"2\"/><text x=\"346\" y=\"{ly:.1}\" fill=\"{INK}\" font-size=\"12\">Median</text>", ly - 4.0, now_label.replace('&', "&amp;"), ly - 9.0, ly - 12.0, ly + 2.0);
+    s.push_str("</svg>");
+    s
+}
+
+/// 비중 쌓은 막대(2026-12-01 FHFA 기존 대출 금리 분포): 열마다 한 시점, 아래부터 구간 순서, 마지막 구간(예: 6% 이상)은 주황, 나머지는 파랑 농도.
+pub fn shares(cols: &[(String, Vec<f64>)], names: &[String], title: &str) -> String {
+    const ORANGE: &str = "#eb6834";
+    let blues = ["#1e3a8a", "#2563eb", "#60a5fa", "#bfdbfe"];
+    let (l, r, t, b) = (40.0, 110.0, T + 24.0, 40.0);
+    let n = cols.len().max(1) as f64;
+    let bw = (W - l - r) / n;
+    let y = |v: f64| t + (1.0 - v) * (H - t - b);
+    let mut s = head(title);
+    for v in [0.0, 0.25, 0.5, 0.75, 1.0] {
+        let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"end\" fill=\"{INK}\" font-size=\"12\">{}</text>", l - 4.0, y(v) + 4.0, pct(v));
+    }
+    let k = names.len();
+    for (i, (lab, v)) in cols.iter().enumerate() {
+        let mut acc = 0.0;
+        for (j, share) in v.iter().enumerate() {
+            let c = if j + 1 == k { ORANGE } else { blues[j.min(blues.len() - 1)] };
+            let _ = write!(s, "<rect x=\"{:.1}\" y=\"{:.1}\" width=\"{:.1}\" height=\"{:.1}\" fill=\"{c}\"><title>{lab} {}: {}</title></rect>", l + i as f64 * bw + 1.0, y(acc + share), (bw - 2.0).max(1.0), y(acc) - y(acc + share), names[j].replace('&', "&amp;"), pct(*share));
+            acc += share;
+        }
+        if i == 0 || i + 1 == cols.len() || (i % 3 == 0 && cols.len() - i > 2) {
+            let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"middle\" fill=\"{INK}\" font-size=\"12\">{}</text>", l + (i as f64 + 0.5) * bw, H - b + 16.0, lab);
+        }
+    }
+    // 오른쪽 이름표: 마지막 열의 구간 가운데에, 값과 함께
+    if let Some((_, v)) = cols.last() {
+        let mut acc = 0.0;
+        for (j, share) in v.iter().enumerate() {
+            let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" fill=\"{INK}\" font-size=\"12\">{} {}</text>", W - r + 6.0, y(acc + share / 2.0) + 4.0, names[j].replace('&', "&amp;"), pct(*share));
+            acc += share;
+        }
+    }
+    s.push_str("</svg>");
+    s
 }
 
 pub fn hbars(rows: &[(String, f64)], line: Option<(f64, String)>, highlight: &str, unit: &str, title: &str) -> String {
