@@ -1,4 +1,4 @@
-# [The Binance Hack Was Repaid in Two Weeks. Bitcoin Still Fell 27%](https://mkviz.com/binance-hack/)
+# [Binance Hack and the Exchange Hacks Before It: Who Got Their Money Back](https://mkviz.com/binance-hack/)
 
 ## Research note
 
@@ -48,6 +48,10 @@
 | Binance 2026 | -27% |
 | Any 30 days since Dec. 2014 (median) | +3% |
 
+### Frozen and seized money in court
+- Bitfinex 2016: about 94,000 BTC seized Feb. 8, 2022 (DOJ); prosecutors asked the court in January 2025 to return 94,643 BTC to Bitfinex under plea agreements (Benzinga, crypto.news); transfers to Coinbase were still under way in April and Oct. 6, 2026 (Crypto Briefing). Nearly a decade from theft to a settled return.
+- Binance 2026: the Justice Department obtained authority to seize or restrain more than $1.2 billion on Nov. 12, 2026; frozen coins go through a forfeiture process where a judge decides claims.
+
 ### Limits
 - Recovery counts change as courts act; Binance's frozen money is not yet returned, and about $1.5 billion taken in bitcoin could not be frozen (reported).
 - Bitcoin's fall in November 2026 came with other news (rising odds of a Fed hike, the 10-year Treasury yield back above 5%); the 30-day move is not the hack's effect alone.
@@ -66,7 +70,7 @@ Data: [exchange-hacks-timeline.csv](exchange-hacks-timeline.csv) · settings: [e
 ![exchange-hacks-timeline](exchange-hacks-timeline.svg)
 
 ```
-./engine/target/release/mkviz-engine figure timeline data/series/fred_CPIAUCSL.csv --items '2014|Mt. Gox collapses after losing about 850,000 bitcoin|Creditors started getting coins back in July 2024, ten years later|bad;2016|Bitfinex hack, about 120,000 bitcoin|Every account took a 36% cut, repaid with tokens bought back by April 2017|mixed;2019|Binance hot-wallet hack, about 7,000 bitcoin|Covered in full from Binance'\''s own SAFU fund|good;2022|FTX collapses|Small creditors got 119% of their Nov. 2022 dollar value in Feb. 2025|mixed;2025|Bybit hack, about $1.5 billion|Bybit says it closed the gap within days|good;2026|Binance hack, about $6.3 billion|Binance says it replaced all stolen coins with its own money by Nov. 12|good' --title 'What happened to customers'\'' money after six big crypto exchange failures' --out exchange-hacks-timeline.svg
+./engine/target/release/mkviz-engine figure timeline data/series/fred_CPIAUCSL.csv --items '2014|Mt. Gox collapses after losing about 850,000 bitcoin|Creditors started getting coins back in July 2024, ten years later|bad;2016|Bitfinex hack, about 120,000 bitcoin|Every account took a 36% cut, repaid with tokens bought back by April 2017|mixed;2019|Binance hot-wallet hack, about 7,000 bitcoin|Covered in full from Binance'\''s own emergency fund|good;2022|FTX collapses|Small creditors got 119% of their Nov. 2022 dollar value in Feb. 2025|mixed;2025|Bybit hack, about $1.5 billion|Bybit says it closed the gap within days|good;2026|Binance hack, about $6.3 billion|Binance says it replaced all stolen coins with its own money by Nov. 12|good' --legend 'Paid in full, fast|Partly or late|Waited years' --title 'What happened to customers'\'' money after six big crypto exchange failures' --out exchange-hacks-timeline.svg
 ```
 
 ## exchange-hack-recovery
@@ -76,5 +80,5 @@ Data: [exchange-hack-recovery.csv](exchange-hack-recovery.csv) · settings: [exc
 ![exchange-hack-recovery](exchange-hack-recovery.svg)
 
 ```
-./engine/target/release/mkviz-engine figure hbars - --highlight 'Binance 2026, frozen' --rows 'Binance 2026, frozen:0.43;Poly Network 2021, returned:1.0;Bitfinex 2016, seized in 2022:0.79;Upbit 2025:0.06;Bybit 2025:0.05;Ronin 2022:0.05;Coincheck 2018:0;Binance 2019:0;Mt. Gox 2014:0' --title 'Share of stolen crypto frozen, seized or returned' --unit share --out exchange-hack-recovery.svg
+./engine/target/release/mkviz-engine figure hbars - --highlight 'Binance 2026 · frozen, not returned' --rows 'Poly Network 2021 · hacker returned it:1.0;Bitfinex 2016 · seized 5.5 yrs later:0.79;Binance 2026 · frozen, not returned:0.43;Upbit 2025 · frozen:0.06;Bybit 2025 · recovered or frozen:0.05;Ronin 2022 · seized:0.05;Coincheck 2018:0;Binance 2019:0;Mt. Gox 2014:0' --title 'Share of stolen crypto returned, seized or frozen' --unit share --out exchange-hack-recovery.svg
 ```

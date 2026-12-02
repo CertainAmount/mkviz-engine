@@ -1867,7 +1867,11 @@ fn figure_cmd(frame: &str, path: &str, o: &HashMap<String, String>) -> Result<St
                 Some((p.first()?.to_string(), p.get(1)?.to_string(), p.get(2)?.to_string(), p.get(3).unwrap_or(&"mixed").to_string()))
             }).collect();
             csv = format!("year,event,outcome,tone\n{}", it.iter().map(|x| format!("{},\"{}\",\"{}\",{}\n", x.0, x.1, x.2, x.3)).collect::<String>());
-            viz::timeline(&it, &title)
+            {
+                // --legend "좋음|중간|나쁨": 점 색 이름(맨 아래 한 줄)
+                let lg: Option<Vec<&str>> = o.get("legend").map(|v| v.split('|').collect());
+                match lg.as_deref() { Some([a, b, c]) => viz::timeline_with(&it, Some([a, b, c]), &title), _ => viz::timeline(&it, &title) }
+            }
         }
         _ => return Err(format!("모르는 프레임: {frame} (underwater|paths|band|dots|response|fan|cases|during|pictogram|timeline|calendar|gauge|multiples|strip|lead|board)")),
     };

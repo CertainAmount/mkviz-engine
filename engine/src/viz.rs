@@ -583,6 +583,11 @@ pub fn pictogram(groups: &[(String, usize, usize, String)], title: &str) -> Stri
 /// 세로 시간선: 사건마다 해·점·굵은 한 줄·결과 한두 줄. 점 색은 결과의 성격(좋음 초록·중간 노랑·나쁨 주황)이고 글자가 그 뜻을 함께 말한다.
 /// 사례 결말이 제각각인 이야기(거래소 사고 뒤 이용자 돈)를 표보다 순서대로 읽히게. items: (해, 사건, 결과, 성격 good|mixed|bad).
 pub fn timeline(items: &[(String, String, String, String)], title: &str) -> String {
+    timeline_with(items, None, title)
+}
+
+/// timeline에 점 색 범례(good·mixed·bad 이름)를 맨 아래 한 줄로(2026-12-02 바이낸스 독자: '점 색 뜻이 없다')
+pub fn timeline_with(items: &[(String, String, String, String)], legend: Option<[&str; 3]>, title: &str) -> String {
     fn wrap(t: &str, n: usize) -> Vec<String> {
         let mut out: Vec<String> = vec![String::new()];
         for w in t.split_whitespace() {
@@ -599,9 +604,10 @@ pub fn timeline(items: &[(String, String, String, String)], title: &str) -> Stri
     let narrow = ((xt - 92.0) / 8.0) as usize;
     let blocks: Vec<(Vec<String>, Vec<String>)> = items.iter().map(|i| (wrap(&i.1, 40 - narrow.min(12)), wrap(&i.2, 46 - narrow.min(12)))).collect();
     let hs: Vec<f64> = blocks.iter().map(|(a, b)| 12.0 + a.len() as f64 * 20.0 + b.len() as f64 * 19.0 + 14.0).collect();
-    let h = 16.0 + hs.iter().sum::<f64>();
+    let body_h = 16.0 + hs.iter().sum::<f64>();
+    let h = body_h + if legend.is_some() { 34.0 } else { 0.0 };
     let mut s = head(title).replacen(&format!("0 0 {W} {H}\" width=\"{W}\" height=\"{H}\""), &format!("0 0 {W} {h}\" width=\"{W}\" height=\"{h}\""), 1);
-    let _ = write!(s, "<line x1=\"{xd}\" x2=\"{xd}\" y1=\"20\" y2=\"{:.1}\" stroke=\"#e2e8f0\" stroke-width=\"2\"/>", h - 14.0);
+    let _ = write!(s, "<line x1=\"{xd}\" x2=\"{xd}\" y1=\"20\" y2=\"{:.1}\" stroke=\"#e2e8f0\" stroke-width=\"2\"/>", body_h - 14.0);
     let mut y = 16.0;
     for ((year, _, _, tone), ((a, b), bh)) in items.iter().zip(blocks.iter().zip(&hs)) {
         let c = match tone.as_str() { "good" => "#1baf7a", "bad" => "#eb6834", _ => "#eda100" };
@@ -612,8 +618,25 @@ pub fn timeline(items: &[(String, String, String, String)], title: &str) -> Stri
         for l in b { let _ = write!(s, "<text x=\"{xt}\" y=\"{ty:.1}\" fill=\"{INK}\" font-size=\"15\">{}</text>", l.replace('&', "&amp;")); ty += 19.0; }
         y += bh;
     }
+    if let Some(names) = legend {
+        let mut lx = xd - 6.0;
+        for (c, n) in ["#1baf7a", "#eda100", "#eb6834"].iter().zip(names.iter()) {
+            let _ = write!(s, "<circle cx=\"{:.1}\" cy=\"{:.1}\" r=\"6\" fill=\"{c}\"/><text x=\"{:.1}\" y=\"{:.1}\" fill=\"{INK}\" font-size=\"14\">{}</text>", lx + 6.0, h - 18.0, lx + 16.0, h - 13.0, n.replace('&', "&amp;"));
+            lx += 30.0 + n.chars().count() as f64 * 7.5;
+        }
+    }
     s.push_str("</svg>");
     s
+}
+
+#[cfg(test)]
+mod timeline_legend_test {
+    #[test]
+    fn legend_names_each_tone() {
+        let it = vec![("2019".to_string(), "a".to_string(), "b".to_string(), "good".to_string())];
+        let s = super::timeline_with(&it, Some(["Paid in full", "Partly or late", "Long wait"]), "t");
+        assert!(s.contains("Paid in full") && s.contains("Long wait") && !super::timeline(&it, "t").contains("Paid in full"));
+    }
 }
 
 /// 달력 열지도: 해(줄) × 달(칸), 칸 색은 그해 평균 대비(아래 파랑, 위 주황, 0 근처 회색: 발산 색은 두 색 + 회색 가운데).
