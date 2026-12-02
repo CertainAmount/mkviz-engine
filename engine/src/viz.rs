@@ -2068,6 +2068,56 @@ mod intrayear_test {
 /// 줄마다 이름 하나, 같은 축(%)에 표시 여러 개(예: 평소 1년 변화 · 올해 변화 · 연말 할인 폭). 0 세로선.
 /// '할인이 1년 추세보다 작다'를 위치로 보이려고(설계 검토 2026-11-20). 값은 비율(0.097 = 9.7%)
 /// unit: "pt"(금리 %p), "yr"(년, 0부터 오른쪽으로: 회복까지 걸린 해), 그 밖은 %
+/// 인상(또는 인하) 사이클마다 한 줄: 첫 변화부터 각 변화가 며칠째에 왔나(점), 두 번째 점까지 날 수 이름표.
+/// next: 아직 열린 사이클의 다음 회의(빈 원과 이름표). 가로축은 해(0~max_days), 휴대폰 폭에서 줄마다 34px(2026-12-02 연준 두 번째 인상 글)
+pub fn moves(rows: &[(String, Vec<f64>, Option<(f64, String)>)], max_days: f64, title: &str) -> String {
+    let (l, r, t, b) = (122.0, 24.0, T + 22.0, 40.0);
+    let hh = t + b + rows.len() as f64 * 34.0;
+    let x = |d: f64| l + d.min(max_days) / max_days * (W - l - r);
+    let mut s = head(title).replacen(&format!("viewBox=\"0 0 {W} {H}\" width=\"{W}\" height=\"{H}\""), &format!("viewBox=\"0 0 {W} {hh}\" width=\"{W}\" height=\"{hh}\""), 1);
+    let mut yr = 0.0;
+    while yr * 365.0 <= max_days + 1.0 {
+        let xv = x(yr * 365.0);
+        let _ = write!(s, "<line x1=\"{xv:.1}\" x2=\"{xv:.1}\" y1=\"{t}\" y2=\"{:.1}\" stroke=\"{}\"/><text x=\"{xv:.1}\" y=\"{:.1}\" text-anchor=\"middle\" fill=\"{INK}\" font-size=\"12\">{}</text>",
+            hh - b, if yr == 0.0 { INK } else { "#eef2f7" }, hh - b + 16.0, if yr == 0.0 { "first move".to_string() } else { format!("{yr:.0} yr") });
+        yr += 1.0;
+    }
+    for (i, (name, days, next)) in rows.iter().enumerate() {
+        let y = t + 34.0 * (i as f64 + 0.5);
+        let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"end\" fill=\"{INK}\" font-size=\"13\">{}</text>", l - 10.0, y + 4.0, name.replace('&', "&amp;"));
+        let last = days.iter().cloned().fold(0.0_f64, f64::max).min(max_days);
+        let _ = write!(s, "<line x1=\"{:.1}\" x2=\"{:.1}\" y1=\"{y:.1}\" y2=\"{y:.1}\" stroke=\"{SHADE}\" stroke-width=\"2\"/>", x(0.0), x(last));
+        for (k, d) in days.iter().enumerate() {
+            if *d > max_days { continue; }
+            let fill = if k < 2 { BLUE } else { GRAY };
+            let _ = write!(s, "<circle cx=\"{:.1}\" cy=\"{y:.1}\" r=\"5\" fill=\"{fill}\" stroke=\"#fff\" stroke-width=\"1.5\"/>", x(*d));
+        }
+        // 두 번째 변화까지 날 수(없으면 '한 번뿐'), 두 번째 점 위에
+        match (days.get(1), next) {
+            (Some(d2), _) => { let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" fill=\"{INK}\" font-size=\"11\">{:.0} days</text>", x(*d2) + 7.0, y - 7.0, d2); }
+            (None, Some((d, label))) => {
+                let _ = write!(s, "<line x1=\"{:.1}\" x2=\"{:.1}\" y1=\"{y:.1}\" y2=\"{y:.1}\" stroke=\"{BLUE}\" stroke-width=\"1.5\" stroke-dasharray=\"3 3\"/><circle cx=\"{:.1}\" cy=\"{y:.1}\" r=\"5\" fill=\"#fff\" stroke=\"{BLUE}\" stroke-width=\"2\"/><text x=\"{:.1}\" y=\"{:.1}\" fill=\"{INK}\" font-size=\"11\">{}</text>",
+                    x(0.0) + 6.0, x(*d) - 6.0, x(*d), x(*d) + 8.0, y - 7.0, label.replace('&', "&amp;"));
+            }
+            (None, None) => { let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" fill=\"{INK}\" font-size=\"11\">no second hike</text>", x(0.0) + 10.0, y - 7.0); }
+        }
+    }
+    s.push_str("</svg>");
+    s
+}
+
+#[cfg(test)]
+mod moves_test {
+    #[test]
+    fn moves_marks_second_gap_and_open_cycle() {
+        let rows = vec![("1994".to_string(), vec![0.0, 46.0, 120.0], None),
+                        ("1997".to_string(), vec![0.0], None),
+                        ("2026".to_string(), vec![0.0], Some((84.0, "Dec. 9?".to_string())))];
+        let s = super::moves(&rows, 1100.0, "t");
+        assert!(s.contains("46 days") && s.contains("no second hike") && s.contains("Dec. 9?") && s.contains("1 yr"), "{s}");
+    }
+}
+
 pub fn rowdots(rows: &[(String, Vec<f64>)], marks: &[String], unit: &str, line: Option<(f64, &str)>, title: &str) -> String {
     let points = unit == "pt";
     let years = unit == "yr";
@@ -2077,22 +2127,24 @@ pub fn rowdots(rows: &[(String, Vec<f64>)], marks: &[String], unit: &str, line: 
     let hi = all.iter().cloned().fold(0.0_f64, f64::max) * 1.1;
     let (l, r, t, b) = (118.0, 20.0, T + 22.0, 52.0);
     let x = |v: f64| l + (v - lo) / (hi - lo).max(1e-9) * (W - l - r);
-    let rh = (H - t - b) / rows.len().max(1) as f64;
-    let mut s = head(title);
+    // 줄이 많으면(24줄 IPO 표) 줄마다 22px를 지키도록 높이를 늘린다(2026-12-01: 280px에 24줄이면 이름이 겹쳤다)
+    let hh = H.max(t + b + rows.len() as f64 * 22.0);
+    let rh = (hh - t - b) / rows.len().max(1) as f64;
+    let mut s = head(title).replacen(&format!("viewBox=\"0 0 {W} {H}\" width=\"{W}\" height=\"{H}\""), &format!("viewBox=\"0 0 {W} {hh}\" width=\"{W}\" height=\"{hh}\""), 1);
     // points: 값이 %p(금리 변화)일 때 눈금을 1 pt 단위로
     let steps: &[f64] = if points { &[0.5, 1.0, 2.0] } else if years { &[1.0, 2.0, 5.0] } else { &[0.02, 0.05, 0.1] };
     let step = steps.iter().cloned().find(|st| (hi - lo) / st <= 8.0).unwrap_or(steps[steps.len() - 1]);
     let mut v = (lo / step).ceil() * step;
     while v <= hi + 1e-9 {
         let _ = write!(s, "<line x1=\"{:.1}\" x2=\"{:.1}\" y1=\"{t}\" y2=\"{:.1}\" stroke=\"{}\"/><text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"middle\" fill=\"{INK}\" font-size=\"12\">{}</text>",
-            x(v), x(v), H - b, if v.abs() < 1e-9 { INK } else { "#eef2f7" }, x(v), H - b + 14.0,
+            x(v), x(v), hh - b, if v.abs() < 1e-9 { INK } else { "#eef2f7" }, x(v), hh - b + 14.0,
             if v.abs() < 1e-9 { "0".to_string() } else if years { format!("{v} yr") } else if points { format!("{}{} pt", if v > 0.0 { "+" } else { "" }, v) } else { format!("{}{:.0}%", if v > 0.0 && unit != "level" { "+" } else { "" }, v * 100.0) });
         v += step;
     }
     // --line "값|이름": 기준선(예: 중앙값) 점선과 위쪽 이름표. 점 아래에 깔리게 먼저 그린다
     if let Some((v, name)) = line {
         let _ = write!(s, "<line x1=\"{:.1}\" x2=\"{:.1}\" y1=\"{:.1}\" y2=\"{:.1}\" stroke=\"{INK}\" stroke-dasharray=\"4 3\"/><text x=\"{:.1}\" y=\"{:.1}\" fill=\"{INK}\" font-size=\"12\">{}</text>",
-            x(v), x(v), t - 4.0, H - b, x(v) + 4.0, t - 8.0, name.replace('&', "&amp;"));
+            x(v), x(v), t - 4.0, hh - b, x(v) + 4.0, t - 8.0, name.replace('&', "&amp;"));
     }
     for (i, (name, vals)) in rows.iter().enumerate() {
         let y = t + rh * (i as f64 + 0.5);
@@ -2112,7 +2164,7 @@ pub fn rowdots(rows: &[(String, Vec<f64>)], marks: &[String], unit: &str, line: 
             let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" fill=\"{INK}\" font-size=\"12\">{:.0} yr</text>", x(mx) + 14.0, y + 4.0, mx);
         }
     }
-    let ly = H - 10.0;
+    let ly = hh - 10.0;
     let mut lx = l;
     for (k, m) in marks.iter().enumerate() {
         let (lf, ls) = if years && k == 0 { ("#fff", "#64748b") } else { (C[k % C.len()], "none") };
@@ -2306,8 +2358,10 @@ pub fn hbars(rows: &[(String, f64)], line: Option<(f64, String)>, highlight: &st
         let y = top + k as f64 * row + 8.0;
         let hl = name == highlight;
         let c = if hl { BLUE } else if line.as_ref().map_or(true, |l| *v >= l.0) { INK } else { GRAY };
-        let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"end\" fill=\"{}\" font-size=\"14\"{}>{}</text><rect x=\"{l}\" y=\"{y:.1}\" width=\"{:.1}\" height=\"14\" rx=\"2\" fill=\"{c}\"/><text x=\"{:.1}\" y=\"{:.1}\" fill=\"{}\" font-size=\"13\">+{:.2}{unit}</text>",
-                       l - 8.0, y + 12.0, if hl { BLUE } else { INK }, if hl { " font-weight=\"600\"" } else { "" }, name.replace('&', "&amp;"), (x(*v) - l).max(2.0), x(v.max(line.as_ref().map_or(0.0, |l| l.0))) + 6.0, y + 12.0, if hl { BLUE } else { INK }, v);
+        let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"end\" fill=\"{}\" font-size=\"14\"{}>{}</text><rect x=\"{l}\" y=\"{y:.1}\" width=\"{:.1}\" height=\"14\" rx=\"2\" fill=\"{c}\"/><text x=\"{:.1}\" y=\"{:.1}\" fill=\"{}\" font-size=\"13\">{}</text>",
+                       l - 8.0, y + 12.0, if hl { BLUE } else { INK }, if hl { " font-weight=\"600\"" } else { "" }, name.replace('&', "&amp;"), (x(*v) - l).max(2.0), x(v.max(line.as_ref().map_or(0.0, |l| l.0))) + 6.0, y + 12.0, if hl { BLUE } else { INK },
+                       // unit "share": 0~1 몫을 부호 없는 정수 %로(2026-12-02 해킹 회수율: '+0.43%'로 읽혔다)
+                       if unit == "share" { format!("{:.0}%", v * 100.0) } else { format!("+{v:.2}{unit}") });
     }
     s.push_str("</svg>");
     s
@@ -3359,5 +3413,14 @@ mod boomfalls_tests {
         let svg = super::boomfalls(&rows, -0.2, "A fifth below the top", "t");
         assert!(svg.contains(">1 of 2<") && svg.contains("#eb6834") && svg.contains("stroke-dasharray=\"3 2\""));
         assert!(svg.contains(">-20%<") && svg.contains(">0%<") && svg.contains(">Dot-com<") && svg.contains(">A fifth below the top<") && svg.ends_with("</svg>"));
+    }
+}
+
+#[cfg(test)]
+mod hbars_share_test {
+    #[test]
+    fn share_unit_prints_whole_percent_without_sign() {
+        let s = super::hbars(&[("a".to_string(), 0.43), ("b".to_string(), 0.0)], None, "a", "share", "t");
+        assert!(s.contains(">43%<") && s.contains(">0%<") && !s.contains("+0.43"), "{s}");
     }
 }

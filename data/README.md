@@ -3,6 +3,7 @@
 | Article | Chart | Frame | Inputs |
 |---|---|---|---|
 | [micron-technology-stock](https://mkviz.com/micron-technology-stock/) | [dram-falls](micron-technology-stock/dram-falls.csv) | diverge |  |
+| [spacex-stock](https://mkviz.com/spacex-stock/) | [spacex-lockup-schedule](spacex-stock/spacex-lockup-schedule.csv) | hbars |  |
 | [spacex-stock](https://mkviz.com/spacex-stock/) | [ipo-lockups](spacex-stock/ipo-lockups.csv) | rowdots |  |
 | [electricity-bills-data-centers](https://mkviz.com/electricity-bills-data-centers/) | [power-pjm-timing](electricity-bills-data-centers/power-pjm-timing.csv) | lines |  |
 | [ai-spending-tracker](https://mkviz.com/ai-spending-tracker/) | [ai-cash-dollar](ai-spending-tracker/ai-cash-dollar.csv) | uses | sec_big4_buybacks_ttm_bn.csv, sec_big4_capex_ttm_bn.csv, sec_big4_dividends_ttm_bn.csv, sec_big4_netborrow_ttm_bn.csv, sec_big4_ocf_ttm_bn.csv |
@@ -38,6 +39,7 @@
 | [ai-stocks](https://mkviz.com/ai-stocks/) | [ai-who-pays](ai-stocks/ai-who-pays.csv) | lines | sec_big4_borrow_share_pct.csv, sec_big4_buyback_share_pct.csv |
 | [ai-stocks](https://mkviz.com/ai-stocks/) | [ai-boom-falls](ai-stocks/ai-boom-falls.csv) | boomfalls |  |
 | [binance-hack](https://mkviz.com/binance-hack/) | [exchange-hacks-timeline](binance-hack/exchange-hacks-timeline.csv) | timeline |  |
+| [binance-hack](https://mkviz.com/binance-hack/) | [exchange-hack-recovery](binance-hack/exchange-hack-recovery.csv) | hbars |  |
 | [black-friday-deals](https://mkviz.com/black-friday-deals/) | [bf-trend-vs-sale](black-friday-deals/bf-trend-vs-sale.csv) | rowdots | bls_CUUR0000SA0.csv |
 | [black-friday-deals](https://mkviz.com/black-friday-deals/) | [holiday-price-season](black-friday-deals/holiday-price-season.csv) | season | bls_CUUR0000SA0.csv, bls_CUUR0000SAA.csv, bls_CUUR0000SEEE01.csv, bls_CUUR0000SEEE04.csv, bls_CUUR0000SEHK.csv, bls_CUUR0000SERA01.csv, bls_CUUR0000SERE01.csv |
 | [bond-funds](https://mkviz.com/bond-funds/) | [bond-fund-breakeven](bond-funds/bond-fund-breakeven.csv) | breakeven | fred_DGS10.csv |
@@ -64,6 +66,8 @@
 | [how-bond-funds-lose-money](https://mkviz.com/how-bond-funds-lose-money/) | [bond-fund-split](how-bond-funds-lose-money/bond-fund-split.csv) | split | fred_DGS7.csv |
 | [how-long-do-corrections-last](https://mkviz.com/how-long-do-corrections-last/) | [sp-intrayear](how-long-do-corrections-last/sp-intrayear.csv) | intrayear | index_gspc_long.csv |
 | [how-long-do-recessions-last](https://mkviz.com/how-long-do-recessions-last/) | [recession-aftermath](how-long-do-recessions-last/recession-aftermath.csv) | aftermath | fred_PAYEMS.csv, fred_UNRATE.csv, fred_USREC.csv |
+| [how-long-fed-pauses](https://mkviz.com/how-long-fed-pauses/) | [fed-second-hike](how-long-fed-pauses/fed-second-hike.csv) | moves | fred_DFEDTAR.csv, fred_DFEDTARU.csv |
+| [how-long-fed-pauses](https://mkviz.com/how-long-fed-pauses/) | [fed-hike-passthrough](how-long-fed-pauses/fed-hike-passthrough.csv) | hbars |  |
 | [is-inflation-going-down](https://mkviz.com/is-inflation-going-down/) | [inflation-rebound-outcomes](is-inflation-going-down/inflation-rebound-outcomes.csv) | arrows | fred_CPIAUCSL.csv |
 | [is-inflation-going-down](https://mkviz.com/is-inflation-going-down/) | [inflation-rebounds](is-inflation-going-down/inflation-rebounds.csv) | rebounds | fred_CPIAUCSL.csv, fred_CPILFESL.csv |
 | [jobs-report-revisions](https://mkviz.com/jobs-report-revisions/) | [jobs-revisions-years](jobs-report-revisions/jobs-revisions-years.csv) | years | bls_ces_first.csv, bls_ces_third.csv, fred_USREC.csv |

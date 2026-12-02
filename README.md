@@ -6,15 +6,15 @@ The calculation engine and chart data behind [MKViz](https://mkviz.com), a blog 
 
 Every number in an MKViz article that comes from our own calculation is produced by this engine, and every chart's data is published here so anyone can check it.
 
-![Waiting for Mortgage Rates to Drop: The Payment Fell Only 4 Years in 10](data/wait-for-mortgage-rates-to-drop/wait-payment.svg)
+![Will the Fed Raise Rates in December? After a Hold, Second Hikes Came Late](data/how-long-fed-pauses/fed-second-hike.svg)
 
 **Latest articles**
 
+- [Will the Fed Raise Rates in December? After a Hold, Second Hikes Came Late](https://mkviz.com/how-long-fed-pauses/) · [data](data/how-long-fed-pauses/)
 - [Waiting for Mortgage Rates to Drop: The Payment Fell Only 4 Years in 10](https://mkviz.com/wait-for-mortgage-rates-to-drop/) · [data](data/wait-for-mortgage-rates-to-drop/)
 - [Forecasts Are a Coin Flip. Will Mortgage Rates Go Down in 2027?](https://mkviz.com/will-mortgage-rates-go-down/) · [data](data/will-mortgage-rates-go-down/)
 - [How Much Is Big Tech Spending on AI? 91 Cents of Every Cash Dollar](https://mkviz.com/ai-spending-tracker/) · [data](data/ai-spending-tracker/)
 - [How High Is the Fed Funds Rate? Its History Since 1954](https://mkviz.com/fed-funds-rate-history/) · [data](data/fed-funds-rate-history/)
-- [Gas Price History Since 1990, With the Crude Inside It](https://mkviz.com/gas-prices-vs-oil/) · [data](data/gas-prices-vs-oil/)
 
 ## What's here
 

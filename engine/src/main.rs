@@ -57,7 +57,7 @@
 //!       선행 지표(유가)가 window개 점 안에서 threshold 이상 오른 날·내린 날마다, 후행 지표(휘발유)가 N일 뒤 얼마나 따라왔나.
 //!       오를 때와 내릴 때를 나눠 중앙값을 낸다(반영의 비대칭, '로켓과 깃털' 시험).
 //!   cycles <rate.csv>[,<newer.csv>] [--flag <usrec.csv> --within 730]
-//!       정책 금리 사이클(같은 방향 변화 묶음): 방향, 첫·마지막 변화일, 횟수, 몇 %p, 앞 사이클 끝에서 며칠 뒤(gap_days). --flag: 첫 변화 뒤 within일 안에 침체가 있었나.
+//!       정책 금리 사이클(같은 방향 변화 묶음): 방향, 첫·마지막 변화일, 횟수, 몇 %p, 앞 사이클 끝에서 며칠 뒤(gap_days), 첫 변화에서 두 번째까지 며칠(second_days). --flag: 첫 변화 뒤 within일 안에 침체가 있었나.
 //!       여러 파일은 이어 붙인다(DFEDTAR 1982-2008 + DFEDTARU 2008-).
 //!   events … --diff     비율 대신 수준 차이(금리: %p)로.
 //!   payment --loan 300000 --rates 6.66,7.18 [--years 30]
@@ -295,6 +295,24 @@ fn sahm_cmd(path: &str) -> Result<String, String> {
     let last = v.last().ok_or("자료 부족")?;
     Ok(format!("{{\"date\":{},\"value\":{},\"signal\":{},\"triggers\":[{}]}}", s(&last.0), num(Some(last.1)), last.1 >= 0.5,
                t.iter().map(|d| s(d)).collect::<Vec<_>>().join(",")))
+}
+
+/// around: 처음 열리는 날(보호예수 해제 등) 앞뒤 창. 기준은 첫날 직전 종가(forward::around_first).
+fn around_cmd(path: &str, o: &HashMap<String, String>) -> Result<String, String> {
+    let pts = load_with(path, o)?;
+    let dates: Vec<&str> = o.get("dates").map(|v| v.split(',').collect()).unwrap_or_default();
+    if dates.is_empty() { return Err("--dates 가 필요".into()); }
+    let before: i64 = o.get("before").and_then(|v| v.parse().ok()).unwrap_or(30);
+    let fwd: Vec<i64> = o.get("forward").map(|v| v.split(',').filter_map(|x| x.parse().ok()).collect()).unwrap_or(vec![30, 90]);
+    let mut rows = Vec::new();
+    for d in &dates {
+        let day = series::day_number(d).ok_or("날짜")?;
+        if let Some((f, pre, d1, ahead)) = forward::around_first(&pts, day, before, &fwd) {
+            let a: Vec<String> = fwd.iter().zip(&ahead).map(|(n, v)| format!("\"{}\":{}", n, num(*v))).collect();
+            rows.push(format!("{{\"date\":{},\"first_day\":{},\"before\":{},\"day1\":{},\"after\":{{{}}}}}", s(d), s(&f), num(Some(pre)), num(Some(d1)), a.join(",")));
+        }
+    }
+    Ok(format!("{{\"rows\":[{}]}}", rows.join(",")))
 }
 
 fn events_cmd(path: &str, o: &HashMap<String, String>) -> Result<String, String> {
@@ -1018,6 +1036,31 @@ fn figure_cmd(frame: &str, path: &str, o: &HashMap<String, String>) -> Result<St
             let lines: Vec<(f64, String)> = o.get("lines").map(|v| v.split(',').filter_map(|x| x.parse::<f64>().ok().map(|f| (f, format!("{f}%")))).collect()).unwrap_or(vec![(3.0, "3%".into()), (5.0, "5%".into())]);
             csv = format!("start_week,lowest_rate_within_years\n{}", lows.iter().map(|(d, v)| format!("{d},{v}\n")).collect::<String>());
             viz::falls(&rows, &lines, w.last().unwrap().rate, &title)
+        }
+        "moves" => {
+            // 정책 금리 사이클마다 첫 변화부터 각 변화의 날 수(--splice로 옛 목표 금리를 잇는다). --from 해 이후, --direction up|down(기본 up),
+            // --next "날짜|이름표": 아직 두 번째 변화가 없는 마지막 사이클의 다음 회의, --max-days 가로축 끝(기본 1100)
+            let from = o.get("from").map(String::as_str).unwrap_or("1994");
+            let up = o.get("direction").map(String::as_str) != Some("down");
+            let max_days = opt_f(o, "max-days", 1100.0);
+            let next = o.get("next").and_then(|v| v.split_once('|')).and_then(|(d, lb)| Some((series::day_number(d)?, lb.to_string())));
+            let mut rows = Vec::new();
+            csv = String::from("cycle,move,days\n");
+            let all = cycles::cycles(&pts);
+            let last_start = all.last().map(|c| c.start.clone()).unwrap_or_default();
+            for c in all.iter().filter(|c| c.up == up && c.start.as_str() >= from) {
+                let (a, e) = (series::day_number(&c.start).unwrap(), series::day_number(&c.end).unwrap());
+                let mut days = Vec::new();
+                for w in pts.windows(2) {
+                    let moved = if up { w[1].value > w[0].value } else { w[1].value < w[0].value };
+                    if moved && w[1].day >= a && w[1].day <= e { days.push((w[1].day - a) as f64); }
+                }
+                for (k, d) in days.iter().enumerate() { csv.push_str(&format!("{},{},{d}\n", &c.start[..4], k + 1)); }
+                let open = if days.len() == 1 && c.start == last_start { next.as_ref().map(|(nd, lb)| ((nd - a) as f64, lb.clone())) } else { None };
+                let name = format!("{} · {}", &c.start[..4], if c.moves == 1 { "1 hike".to_string() } else { format!("{} hikes", c.moves) });
+                rows.push((if up { name } else { name.replace("hike", "cut") }, days, open));
+            }
+            viz::moves(&rows, max_days, &title)
         }
         "strips" => {
             // 점 띠 그림: --sets "이름=d1,d2,…;이름=…" 묶음마다 날짜 뒤 --days 일 변화(--diff면 수준 차이, 아니면 비율), --ref "값|이름" 기준선
@@ -2150,7 +2193,9 @@ fn cycles_cmd(paths: &str, o: &HashMap<String, String>) -> Result<String, String
             let last_flag = flag.last().map(|f| f.day).unwrap_or(0);
             if a + within > last_flag { "null".into() } else { flag.iter().any(|f| f.day > a && f.day <= a + within && f.value >= 1.0).to_string() }
         };
-        let _ = write!(j, "{}{{\"direction\":{},\"start\":{},\"end\":{},\"moves\":{},\"second\":{},\"from\":{},\"to\":{},\"gap_days\":{gap},\"recession_within\":{rec}}}",
+        // second_days: 첫 변화에서 같은 방향 두 번째 변화까지(첫 인상 뒤 얼마 만에 또 올렸나). 두 번째가 없으면 null
+        let second_days = c.second.as_deref().and_then(series::day_number).map_or("null".to_string(), |d| (d - a).to_string());
+        let _ = write!(j, "{}{{\"direction\":{},\"start\":{},\"end\":{},\"moves\":{},\"second\":{},\"second_days\":{second_days},\"from\":{},\"to\":{},\"gap_days\":{gap},\"recession_within\":{rec}}}",
                        if k > 0 { "," } else { "" }, s(if c.up { "up" } else { "down" }), s(&c.start), s(&c.end), c.moves, c.second.as_deref().map_or("null".to_string(), s), num(Some(c.from)), num(Some(c.to)));
     }
     j.push_str("]}");
@@ -2344,6 +2389,7 @@ fn with_meta(j: String, cmd: &str, path: &str, o: &HashMap<String, String>) -> S
         "gapfill" => "A missing month is filled with the geometric mean of the months before and after it (the approximation BLS describes for missing CPI data), and, separately, with the month before it raised by one-twelfth of the prior 12-month change (Treasury's fallback rule for inflation-protected bonds); the n-month change is measured from each filled value. To test each method, every earlier same calendar month with data was treated as missing in the same way and its filled change compared with the actual one; the mean error is the method's usual bias, and its smallest and largest errors give the range.",
         "seasonal" => "Each month's average as a percent above or below that calendar year's average, for every complete year; then the median by month and the share of years each month was above its year's average. With --detrend, each month is instead divided by a centered 2x12 moving average (classical ratio-to-moving-average decomposition), which removes steady trends; --base and --ahead then give, year by year, the change from the base month to each later month net of trend, reported as the median and the share of years it fell.",
         "during" => "For every fall of the threshold or more in the other series (peak to lowest close), the change in this series over the same dates.",
+        "around" => "For each date, the first observation on or after it is the first day; every change is measured from the last observation before that day (the pivot): the window before runs from the last observation on or before the given days before the first day to the pivot; the first-day change is the first day against the pivot; each later window runs from the pivot to the last observation on or before n days after the first day.",
         "events" => "Change over each window after every event date, compared with the same-length change from all start dates (base rate).",
         _ => "Chart frame drawn from the same data.",
     };
@@ -2379,6 +2425,7 @@ fn main() {
         ("seasonal", Some(p), _) => seasonal_cmd(p, &opt).map(|j| with_meta(j, cmd, p, &opt)),
         ("during", Some(p), _) => during_cmd(p, &opt).map(|j| with_meta(j, cmd, p, &opt)),
         ("events", Some(p), _) => events_cmd(p, &opt).map(|j| with_meta(j, cmd, p, &opt)),
+        ("around", Some(p), _) => around_cmd(p, &opt).map(|j| with_meta(j, cmd, p, &opt)),
         ("spikes", Some(p), _) => spikes_cmd(p, &opt).map(|j| with_meta(j, cmd, p, &opt)),
         ("leadlag", Some(p), _) => leadlag_cmd(p, &opt).map(|j| with_meta(j, cmd, p, &opt)),
         ("forecasts", Some(p), _) => forecasts_cmd(p, &opt).map(|j| with_meta(j, cmd, p, &opt)),
@@ -2612,6 +2659,7 @@ mod real_rate_test {
         let t = w("t.csv", "date,v\n2020-01-01,3\n2020-01-15,2.5\n2020-02-01,2\n2020-05-01,2.25\n".into());
         let j = super::cycles_cmd(&t, &HashMap::new()).unwrap();
         assert!(j.contains("\"gap_days\":null") && j.contains("\"gap_days\":90"), "{j}");
+        assert!(j.contains("\"second_days\":17") && j.contains("\"second_days\":null"), "{j}"); // 1월 15일 첫 인하→2월 1일 두 번째 인하, 인상은 한 번뿐
     }
 }
 
