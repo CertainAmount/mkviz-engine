@@ -1,126 +1,80 @@
-# [First-Time Home Buyers: What Would Make a Home Affordable Again?](https://mkviz.com/first-time-home-buyers/)
+# [First-Time Home Buyers Are 40 Now. The Down Payment Isn't Why](https://mkviz.com/first-time-home-buyers/)
 
 ## Research note
 
-**Question.** Why are first-time buyers so scarce, and what would have to change for the typical home to be affordable to them again?
+**Question.** First-time buyers are a record-low share of buyers and a record-high age. Is that because the down payment got harder to save, or because the monthly payment did? And what does a first-time buyer's income buy at today's rate?
 
-**Short answer.** The price of the median new home sold is about where it was in the summer of 2021 ($393,300 vs $395,200), but the monthly principal and interest on it, with 20% down, rose about 59% as the 30-year rate went from 2.98% to 7.11%. For a buyer putting down the median first-time 9%, the payment takes 33% of median household income. A rate near 6% (29%), a price about 10% lower (30%) or about 10% more income would each bring it back to about 30%. Going from 9% to 20% down does about what a 6% rate does.
+**Short answer.** Saving 10% of median household income, a 9% down payment on the median new home takes about four years now, the same as in 2010 (4.1) and close to the median quarter since 1984 (four). The monthly payment is what changed: at 9% down it took 26% of median income on average in 2010 and 33% in the week of Nov. 25, 2026. Over the same years NAR's first-time share fell from 50% to 22% and the median first-time buyer went from about 30 to 40. At 7.21% and 9% down, a household earning $70,000 reaches 30% of income on principal and interest at about $283,000.
 
 ### Definitions
-- Payment share: monthly principal and interest on a 30-year fixed loan, divided by one-twelfth of median household income (Census, annual, the latest year carried forward). Taxes, insurance and mortgage insurance are left out unless stated.
-- Price: median sales price of new houses sold in the US (Census, quarterly; FRED MSPUS). This is the new-home median, not the existing-home median NAR publishes.
-- Rate: Freddie Mac's weekly 30-year fixed average for that quarter or week.
-- 30% line: the common rule of thumb for housing costs; not a lending rule.
-- Private mortgage insurance (PMI): required by most lenders on conventional loans with less than 20% down; Freddie Mac puts it at roughly $30 to $70 a month per $100,000 borrowed, depending on credit and down payment. FHA loans charge their own premium and are not modeled here.
-- Re-scan: every quarter from 1984 to Q3 2026 was tested against the 30% line (20% down). Three long stretches qualify (1984-92, about a year around 2006, mid-2022 to early 2025). Left out: Q4 1994, a single quarter just above 30%, not counted as a stretch.
+- Years of saving: 9% of the median new-home price divided by 10% of median household income (engine `--per` with `--scale 0.9`). A yardstick of how many years of a steady savings rate the down payment represents, not anyone's actual saving.
+- Payment share: monthly principal and interest on the rest of the price at the week's Freddie Mac 30-year rate, divided by one-twelfth of median household income (same method as the home affordability index page, here at 9% down).
+- First-time share and age: NAR Profile of Home Buyers and Sellers, a yearly survey of buyers from July to June; NAR's own long series starts in 1981. Values are as NAR reported them.
+- Most-you-can-pay price: the highest price at which principal and interest equal 30% of gross income, at 9% down (engine `payment --incomes`, added Dec. 3, 2026). Lenders judge total debt, and taxes and insurance come out of the same budget.
+- Re-scan: all quarters from 1984 to Q3 2026 measured for years of saving; NAR years used are those with a published share and age in NAR's releases (2023-2026) plus NAR's stated 2010 values; years without a confirmed figure are left out rather than read off a chart.
 
 ### Data
-- Census median sales price of houses sold (FRED: MSPUS), quarterly 1963-Q3 2026.
-- Freddie Mac PMMS 30-year fixed (FRED: MORTGAGE30US), weekly, through Nov. 12, 2026.
-- Census median household income (FRED: MEHOINUSA646N), annual through 2025.
-- S&P CoreLogic Case-Shiller U.S. National Home Price Index (FRED: CSUSHPINSA).
-- NAR 2026 Profile of Home Buyers and Sellers (July 2025-June 2026 purchases).
-- NAHB analysis of Census ACS property taxes (2024); Insurify homeowners insurance premiums (first half of 2026).
-- Freddie Mac, Breaking down PMI.
+- Census median sales price of new houses sold (FRED MSPUS), through Q3 2026.
+- Census median household income (FRED MEHOINUSA646N), through 2025.
+- Freddie Mac 30-year fixed (FRED MORTGAGE30US), through Nov. 25, 2026.
+- NAR Profile of Home Buyers and Sellers, 2023-2026 releases and 2026 takeaways.
+- NAHB (property tax, 2024) and Insurify (insurance, mid-2026) national averages.
 
 ### Method
 
 ```
-./engine/target/release/mkviz-engine afford data/macro/fred_MSPUS.csv --rate data/macro/fred_MORTGAGE30US.csv --income data/macro/fred_MEHOINUSA646N.csv --down 0.2
-./engine/target/release/mkviz-engine figure grid data/macro/fred_MSPUS.csv --down 0.09 --line 0.30 --now-rate 7.11 --rate-income data/macro/fred_MEHOINUSA646N.csv --rates 5.5,6,6.5,7.11 --changes "-0.15,-0.1,-0.05,0,0.05" --out home-payment-grid.svg
-./engine/target/release/mkviz-engine figure spells data/macro/fred_MSPUS.csv --afford data/macro/fred_MORTGAGE30US.csv,data/macro/fred_MEHOINUSA646N.csv --now 0.290 --threshold 0.30 --out home-payment-spells.svg
-./engine/target/release/mkviz-engine payment --loan <price x (1 - down)> --rates 7.11
+./engine/target/release/mkviz-engine position data/macro/fred_MSPUS.csv --per data/macro/fred_MEHOINUSA646N.csv --scale 0.9 --from 1984-01-01
+./engine/target/release/mkviz-engine figure tracker data/macro/fred_MSPUS.csv --per data/macro/fred_MEHOINUSA646N.csv --scale 0.9 --from 1984-01-01 --years 1995,2010,2022 --suffix " yrs" --out first-time-saving-years.svg
+./engine/target/release/mkviz-engine yearly data/macro/fred_MSPUS.csv --afford data/macro/fred_MORTGAGE30US.csv,data/macro/fred_MEHOINUSA646N.csv --down 0.09 --on-rate
+./engine/target/release/mkviz-engine payment --incomes 50000,70000,100000,150000 --rates 7.21,6.21 --share 0.3 --down 0.09 [--other 607]
 ```
 
 ### Results
 
-Same house, then and now (20% down):
+| Year (NAR survey) | First-time share | Median first-time age | Payment share at 9% down |
+|---|---|---|---|
+| 2010 | 50% | 30 | 26% |
+| 2023 | 32% | 35 | 38% |
+| 2024 | 24% | 38 | |
+| 2025 | 21% | 40 | |
+| 2026 | 22% | 40 | 33% |
 
-| | Q3 2021 | Now |
-|---|---|---|
-| Median new-home price | $395,200 | $393,300 |
-| 30-year rate | 2.98% | 7.11% |
-| Principal and interest | $1,330 | $2,117 |
-| Share of median income | 23% | 29% |
-
-Median household income rose 24% from 2021 to 2025 (about 5% a year).
-
-Grid, 9% down, share of median income:
-
-| Rate | Price -15% | -10% | -5% | Today | +5% |
-|---|---|---|---|---|---|
-| 5.5% | 23.7% | 25.1% | 26.5% | 27.9% | 29.3% |
-| 6% | 25.0% | 26.5% | 28.0% | 29.4% | 30.9% |
-| 6.5% | 26.4% | 27.9% | 29.5% | 31.0% | 32.6% |
-| 7.11% | 28.1% | 29.7% | 31.4% | 33.0% | 34.7% |
-
-Down payment ladder on $393,300 at 7.11%:
-
-| Down | Cash | Principal and interest | PMI (Freddie Mac range) | P&I share of income |
-|---|---|---|---|---|
-| 5% | $19,665 | $2,513 | $112-$262 | 35% |
-| 9% | $35,397 | $2,408 | $107-$251 | 33% |
-| 20% | $78,660 | $2,117 | none | 29% |
-
-Going from 9% to 20% down takes about $43,300 more cash and brings the share to about 29%, close to a 6% rate at 9% down (29%), and it removes PMI.
-
-Stretches above 30% since 1984 (20% down): most of 1984-92 (peak 43% in 1984, after the 18.63% rate peak of 1981), about a year around 2006, and mid-2022 to early 2025 (peak 37%). Only after 2006 did national prices fall hard (27%, July 2006 to Feb. 2012, Case-Shiller).
-
-Other monthly costs, national averages: property tax $4,271 a year, insurance $3,012 a year, together $607 a month or 8% of median income; all-in at 9% down about 41%.
+| Income | Most you can pay at 7.21% |
+|---|---|
+| $50,000 | $202,000 |
+| $70,000 | $283,000 (after average tax and insurance $185,000; at 6.21% $314,000) |
+| $100,000 | $404,000 |
+| $150,000 | $606,000 |
 
 ### Limits
-- New-home median price; existing homes, which most first-time buyers buy, have a different median.
-- National medians and averages; local prices, taxes and insurance vary widely.
-- Income is household income for all households, not first-time buyers' own income.
-- PMI is a range from Freddie Mac, not a quote; FHA loans not modeled.
+- NAR survey years run July to June and the payment share uses calendar years; the pairing is loose.
+- New-home median price; existing homes, which most first-time buyers buy, had a higher median in 2026.
+- Median household income is for all households, not for renters or first-time buyers, whose incomes are lower.
+- A flat national tax and insurance figure in the $70,000 example; both vary by place and price.
 
-### Sources
-- Census via FRED, MSPUS: https://fred.stlouisfed.org/series/MSPUS
-- Freddie Mac via FRED, MORTGAGE30US: https://fred.stlouisfed.org/series/MORTGAGE30US
-- Census via FRED, MEHOINUSA646N: https://fred.stlouisfed.org/series/MEHOINUSA646N
-- S&P CoreLogic Case-Shiller via FRED, CSUSHPINSA: https://fred.stlouisfed.org/series/CSUSHPINSA
-- NAR, 2026 Profile of Home Buyers and Sellers: https://www.nar.realtor/newsroom/first-time-home-buyer-share-inches-up-to-22-median-age-remains-at-record-high-of-40
-- NAHB, Property taxes on homes, 2024: https://www.nahb.org/blog/2025/12/property-taxes-2024-residential
-- Insurify, Home insurance rates in the first half of 2026: https://insurify.com/homeowners-insurance/insights/rates-increase-first-half-2026
-- Freddie Mac, Breaking down PMI: https://myhome.freddiemac.com/buying/breaking-down-pmi
-
-### Builds on and leads to
-- Builds on [the mortgage rates history page](https://mkviz.com/mortgage-rates-history/) and [How do Fed rate cuts affect mortgage rates?](https://mkviz.com/fed-rate-cut-mortgage-rates/).
-- Open: the same grid on the existing-home median and on state-level taxes and insurance.
-
-### Cite
-MKViz (2026). *First-time home buyers: what would make a home affordable again?* https://mkviz.com/first-time-home-buyers/ ; code and data: https://github.com/CertainAmount/mkviz-engine/tree/main/data/first-time-home-buyers
+### Cite as
+MKViz, "First-time buyers: down payment saving years, payment share and price by income, 1984-2026," research note, Dec. 3, 2026.
 
 ## Charts
 
 Run from the repository root after `cd engine && cargo build --release && cd ..`.
 
-## home-first-time-pictogram
+## first-time-saving-years
 
-Data: [home-first-time-pictogram.csv](home-first-time-pictogram.csv) · settings: [home-first-time-pictogram.json](home-first-time-pictogram.json)
+Data: [first-time-saving-years.csv](first-time-saving-years.csv) · settings: [first-time-saving-years.json](first-time-saving-years.json)
 
-![home-first-time-pictogram](home-first-time-pictogram.svg)
-
-```
-./engine/target/release/mkviz-engine figure pictogram data/series/fred_CPIAUCSL.csv --groups 'Paid all cash:10:100:10,Got family money:25:100:25' --title 'Out of every 100 first-time home buyers, July 2025 to June 2026' --out home-first-time-pictogram.svg
-```
-
-## home-payment-grid
-
-Data: [home-payment-grid.csv](home-payment-grid.csv) · settings: [home-payment-grid.json](home-payment-grid.json)
-
-![home-payment-grid](home-payment-grid.svg)
+![first-time-saving-years](first-time-saving-years.svg)
 
 ```
-./engine/target/release/mkviz-engine figure grid data/series/fred_MSPUS.csv --changes -0.15,-0.1,-0.05,0 --down 0.09 --line 0.30 --now-rate 7.11 --rate-income data/series/fred_MEHOINUSA646N.csv --rates 7.11,6.5,6,5.5 --title 'Share of median household income for the monthly payment on a median-priced new home with 9% down, by mortgage rate and price' --out home-payment-grid.svg
+./engine/target/release/mkviz-engine figure tracker data/series/fred_MSPUS.csv --from 1984-01-01 --now 'Q3 2026' --per data/series/fred_MEHOINUSA646N.csv --scale 0.9 --suffix ' yrs' --title 'Years of saving 10% of income for a 9% down payment, since 1984' --years 1995,2010,2022 --out first-time-saving-years.svg
 ```
 
-## home-payment-spells
+## first-time-2010-vs-now
 
-Data: [home-payment-spells.csv](home-payment-spells.csv) · settings: [home-payment-spells.json](home-payment-spells.json)
+Data: [first-time-2010-vs-now.csv](first-time-2010-vs-now.csv) · settings: [first-time-2010-vs-now.json](first-time-2010-vs-now.json)
 
-![home-payment-spells](home-payment-spells.svg)
+![first-time-2010-vs-now](first-time-2010-vs-now.svg)
 
 ```
-./engine/target/release/mkviz-engine figure spells data/series/fred_MSPUS.csv --afford data/series/fred_MORTGAGE30US.csv,data/series/fred_MEHOINUSA646N.csv --now 0.290 --now-label 'At this week'\''s rate' --threshold 0.30 --title 'Monthly mortgage payment on a median-priced home as a share of median household income, 1984-2026; shaded when above 30%' --out home-payment-spells.svg
+./engine/target/release/mkviz-engine figure arrows - --names 'Lower now,Higher now' --rows 'Mortgage rate:0.0469,0.0721;Down payment:0.4067,0.4047;Monthly payment:0.2557,0.3337' --title '2010 vs now, typical first-time buyer, 9% down' --out first-time-2010-vs-now.svg
 ```

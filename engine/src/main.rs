@@ -2224,6 +2224,23 @@ pub fn monthly_payment(loan: f64, annual_pct: f64, years: f64) -> f64 {
     if r == 0.0 { loan / n } else { loan * r / (1.0 - (1.0 + r).powf(-n)) }
 }
 
+/// 월 상환액 pay로 갚을 수 있는 최대 대출(monthly_payment의 역)
+fn max_loan(pay: f64, rate: f64, years: f64) -> f64 {
+    let r = rate / 1200.0;
+    let n = years * 12.0;
+    if r == 0.0 { pay * n } else { pay * (1.0 - (1.0 + r).powf(-n)) / r }
+}
+
+#[cfg(test)]
+mod max_loan_test {
+    #[test]
+    fn max_loan_inverts_payment() {
+        let l = super::max_loan(2137.87, 7.21, 30.0);
+        assert!((l - 314640.0).abs() < 5.0);
+        assert!((super::monthly_payment(l, 7.21, 30.0) - 2137.87).abs() < 0.01);
+    }
+}
+
 fn payment_cmd(o: &HashMap<String, String>) -> Result<String, String> {
     let loan = opt_f(o, "loan", 300000.0);
     let years = opt_f(o, "years", 30.0);
@@ -2232,6 +2249,16 @@ fn payment_cmd(o: &HashMap<String, String>) -> Result<String, String> {
     if o.contains_key("interest-only") {
         let p: Vec<String> = rates.iter().map(|r| format!("{{\"rate\":{r},\"monthly_interest\":{}}}", num(Some((loan * r / 100.0 / 12.0 * 100.0).round() / 100.0)))).collect();
         return Ok(format!("{{\"balance\":{loan},\"payments\":[{}],\"method\":\"Interest-only monthly cost: balance x annual rate / 12.\"}}", p.join(",")));
+    }
+    // --incomes 50000,70000 [--share 0.3 --down 0.09]: 연 소득마다 원리금이 소득의 share가 되는 최대 대출·집값(계산기 반대 방향, 2026-12-03 첫 구매자 '연봉 7만 달러로 얼마짜리 집')
+    if let Some(inc) = o.get("incomes") {
+        // --other m: 세금·보험처럼 같은 몫에서 먼저 나가는 달 비용(원리금에 쓸 돈이 그만큼 준다)
+        let (share, down, other) = (opt_f(o, "share", 0.3), opt_f(o, "down", 0.2), opt_f(o, "other", 0.0));
+        let rows: Vec<String> = inc.split(',').filter_map(|x| x.trim().parse::<f64>().ok()).flat_map(|i| rates.iter().map(move |r| (i, *r))).map(|(i, r)| {
+            let l = max_loan((i / 12.0 * share - other).max(0.0), r, years);
+            format!("{{\"income\":{i},\"rate\":{r},\"payment\":{},\"loan\":{},\"price\":{}}}", (i / 12.0 * share - other).max(0.0).round(), l.round(), (l / (1.0 - down)).round())
+        }).collect();
+        return Ok(format!("{{\"share\":{share},\"down\":{down},\"years\":{years},\"rows\":[{}],\"method\":\"Largest loan whose fixed monthly payment equals share x income / 12: payment x (1 - (1 + r)^-n) / r; price = loan / (1 - down). Principal and interest only.\"}}", rows.join(",")));
     }
     let p: Vec<String> = rates.iter().map(|r| format!("{{\"rate\":{r},\"monthly\":{}}}", num(Some((monthly_payment(loan, *r, years) * 100.0).round() / 100.0)))).collect();
     Ok(format!("{{\"loan\":{loan},\"years\":{years},\"payments\":[{}],\"method\":\"Fixed-rate monthly payment: loan x r / (1 - (1 + r)^-n), r = annual rate / 12, n = months.\"}}", p.join(",")))
