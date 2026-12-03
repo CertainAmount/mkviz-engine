@@ -3447,3 +3447,60 @@ mod hbars_share_test {
         assert!(s.contains(">43%<") && s.contains(">0%<") && !s.contains("+0.43"), "{s}");
     }
 }
+
+/// 주 타일 지도의 칸(행, 열): 지도에서의 대략 위치를 12열 8행 격자에 둔다(NPR식 타일 지도).
+pub fn tile_pos(st: &str) -> Option<(usize, usize)> {
+    const P: [(&str, usize, usize); 51] = [
+        ("AK", 0, 0), ("ME", 0, 11), ("VT", 1, 10), ("NH", 1, 11),
+        ("WA", 2, 1), ("ID", 2, 2), ("MT", 2, 3), ("ND", 2, 4), ("MN", 2, 5), ("IL", 2, 6), ("WI", 2, 7), ("MI", 2, 8), ("NY", 2, 9), ("RI", 2, 10), ("MA", 2, 11),
+        ("OR", 3, 1), ("NV", 3, 2), ("WY", 3, 3), ("SD", 3, 4), ("IA", 3, 5), ("IN", 3, 6), ("OH", 3, 7), ("PA", 3, 8), ("NJ", 3, 9), ("CT", 3, 10),
+        ("CA", 4, 1), ("UT", 4, 2), ("CO", 4, 3), ("NE", 4, 4), ("MO", 4, 5), ("KY", 4, 6), ("WV", 4, 7), ("VA", 4, 8), ("MD", 4, 9), ("DE", 4, 10),
+        ("AZ", 5, 2), ("NM", 5, 3), ("KS", 5, 4), ("AR", 5, 5), ("TN", 5, 6), ("NC", 5, 7), ("SC", 5, 8), ("DC", 5, 9),
+        ("OK", 6, 4), ("LA", 6, 5), ("MS", 6, 6), ("AL", 6, 7), ("GA", 6, 8),
+        ("HI", 7, 0), ("TX", 7, 4), ("FL", 7, 9),
+    ];
+    P.iter().find(|p| p.0 == st).map(|p| (p.1, p.2))
+}
+
+/// 주 타일 지도: 주마다 같은 크기 네모 하나(면적이 큰 주가 눈을 끌지 않게), 값 구간마다 한 색상의 밝기(연한→진한),
+/// 네모 안에 주 약자와 값. 맨 위 범례 한 줄. "주별로 어디가 가장 부담이 큰가"를 한눈에(2026-12-03 구매 부담 지수).
+pub fn tiles(rows: &[(String, f64)], breaks: &[f64], unit: &str, title: &str) -> String {
+    const RAMP: [&str; 6] = ["#dbeafe", "#bfdbfe", "#93c5fd", "#60a5fa", "#2563eb", "#1e3a8a"];
+    let n = (breaks.len() + 1).min(RAMP.len());
+    let ramp = &RAMP[RAMP.len() - n..];
+    let band = |v: f64| breaks.iter().take(n - 1).filter(|b| v >= **b).count();
+    let fmt = |v: f64| if unit == "share" { format!("{:.0}%", v * 100.0) } else { format!("{v:.1}{unit}") };
+    let (gap, size) = (3.0, (W - 8.0 - 11.0 * 3.0) / 12.0);
+    let top = T + 40.0;
+    let h = top + 8.0 * (size + gap) + 8.0;
+    let mut s = head(title).replacen(&format!("0 0 {W} {H}\" width=\"{W}\" height=\"{H}\""), &format!("0 0 {W} {h}\" width=\"{W}\" height=\"{h}\""), 1);
+    // 범례: 구간마다 작은 네모와 범위
+    let mut lx = 4.0;
+    for k in 0..n {
+        let lab = match k { 0 => format!("under {}", fmt(breaks[0])), k if k == n - 1 => format!("{}+", fmt(breaks[k - 1])), k => format!("{}-{}", fmt(breaks[k - 1]), fmt(breaks[k])) };
+        let _ = write!(s, "<rect x=\"{lx:.1}\" y=\"{:.1}\" width=\"12\" height=\"12\" rx=\"2\" fill=\"{}\"/><text x=\"{:.1}\" y=\"{:.1}\" fill=\"{INK}\" font-size=\"12\">{lab}</text>", T + 4.0, ramp[k], lx + 16.0, T + 14.0);
+        lx += 26.0 + lab.chars().count() as f64 * 7.0;
+    }
+    for (st, v) in rows {
+        let Some((r, c)) = tile_pos(st) else { continue };
+        let (x, y) = (4.0 + c as f64 * (size + gap), top + r as f64 * (size + gap));
+        let b = band(*v);
+        let ink = if b * 2 >= n { "#ffffff" } else { "#1e293b" };
+        let _ = write!(s, "<rect x=\"{x:.1}\" y=\"{y:.1}\" width=\"{size:.1}\" height=\"{size:.1}\" rx=\"3\" fill=\"{}\"><title>{st} {}</title></rect><text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"middle\" fill=\"{ink}\" font-size=\"11\" font-weight=\"600\">{st}</text><text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"middle\" fill=\"{ink}\" font-size=\"11\">{}</text>",
+                       ramp[b], fmt(*v), x + size / 2.0, y + size / 2.0 - 2.0, x + size / 2.0, y + size / 2.0 + 11.0, fmt(*v));
+    }
+    s.push_str("</svg>");
+    s
+}
+
+#[cfg(test)]
+mod tiles_test {
+    #[test]
+    fn tiles_bands_and_positions() {
+        let rows = vec![("TX".to_string(), 0.28), ("CA".to_string(), 0.62), ("OH".to_string(), 0.19)];
+        let svg = super::tiles(&rows, &[0.25, 0.3, 0.4, 0.5], "share", "t");
+        assert!(svg.contains(">TX<") && svg.contains(">62%<") && svg.contains("under 25%") && svg.contains("50%+"));
+        assert!(svg.contains("fill=\"#1e3a8a\"") && svg.contains("fill=\"#bfdbfe\"")); // CA 가장 진함, TX 둘째 구간
+        assert!(super::tile_pos("ZZ").is_none() && super::tile_pos("DC").is_some());
+    }
+}

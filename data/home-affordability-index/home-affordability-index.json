@@ -1,0 +1,1 @@
+{"frame":"tracker","input":"data/series/fred_MSPUS.csv","params":{"afford":"data/series/fred_MORTGAGE30US.csv,data/series/fred_MEHOINUSA646N.csv","down":"0.2","from":"1984-01-01","now":"Nov. 25","on-rate":"","scale":"100","suffix":"%","title":"Mortgage payment as a share of income, since 1984","years":"1984,low:2020,2022"}}

@@ -6,15 +6,15 @@ The calculation engine and chart data behind [MKViz](https://mkviz.com), a blog 
 
 Every number in an MKViz article that comes from our own calculation is produced by this engine, and every chart's data is published here so anyone can check it.
 
-![Will the Fed Raise Rates in December? After a Hold, Second Hikes Came Late](data/how-long-fed-pauses/fed-second-hike.svg)
+![Home Affordability Index by Year and State, 1984 to 2026](data/home-affordability-index/home-affordability-index.svg)
 
 **Latest articles**
 
+- [Home Affordability Index by Year and State, 1984 to 2026](https://mkviz.com/home-affordability-index/) · [data](data/home-affordability-index/)
 - [Will the Fed Raise Rates in December? After a Hold, Second Hikes Came Late](https://mkviz.com/how-long-fed-pauses/) · [data](data/how-long-fed-pauses/)
 - [Waiting for Mortgage Rates to Drop: The Payment Fell Only 4 Years in 10](https://mkviz.com/wait-for-mortgage-rates-to-drop/) · [data](data/wait-for-mortgage-rates-to-drop/)
 - [Forecasts Are a Coin Flip. Will Mortgage Rates Go Down in 2027?](https://mkviz.com/will-mortgage-rates-go-down/) · [data](data/will-mortgage-rates-go-down/)
 - [How Much Is Big Tech Spending on AI? 91 Cents of Every Cash Dollar](https://mkviz.com/ai-spending-tracker/) · [data](data/ai-spending-tracker/)
-- [How High Is the Fed Funds Rate? Its History Since 1954](https://mkviz.com/fed-funds-rate-history/) · [data](data/fed-funds-rate-history/)
 
 ## What's here
 

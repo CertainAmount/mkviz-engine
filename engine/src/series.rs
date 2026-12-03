@@ -106,6 +106,19 @@ pub fn afford(price: &[Point], rate: &[Point], income: &[Point], down: f64, year
     }).collect()
 }
 
+/// 금리 조사 주마다 잰 몫(afford와 같은 계산, 날짜는 금리 계열): 그 주까지 나온 가장 가까운 분기 집값과 연 소득을 쓴다.
+/// 분기 첫날 금리 하나로 재면 분기 안 금리 움직임이 빠지고 지금 값이 석 달 늦다(2026-12-03 구매 부담 지수 페이지).
+pub fn afford_on_rate(price: &[Point], rate: &[Point], income: &[Point], down: f64, years: f64) -> Vec<Point> {
+    let at = |s: &[Point], d: i64| s.iter().filter(|p| p.day <= d).last().map(|p| p.value);
+    rate.iter().filter_map(|r| {
+        let (pr, inc) = (at(price, r.day)?, at(income, r.day)?);
+        let m = r.value / 1200.0;
+        let loan = pr * (1.0 - down);
+        let pay = if m == 0.0 { loan / (years * 12.0) } else { loan * m / (1.0 - (1.0 + m).powf(-years * 12.0)) };
+        Some(Point { value: pay / (inc / 12.0), ..r.clone() })
+    }).collect()
+}
+
 /// 다른 계열을 뺀 차이(그날 이전 가장 가까운 값). 예: 30년 모기지 금리 - 10년 국채 금리 = 대출자가 국채 위에 더 내는 몫(%p).
 pub fn minus(pts: &[Point], by: &[Point]) -> Vec<Point> {
     pts.iter().filter_map(|p| {
@@ -248,6 +261,17 @@ mod tests {
         let a = afford(&p, &r, &i, 0.2, 30.0);
         assert!((a[0].value - 0.1).abs() < 1e-3);
         assert!(afford(&p, &r, &parse("d,v\n2021-01-01,1\n2022-01-01,1\n"), 0.2, 30.0).is_empty());
+    }
+
+    #[test]
+    fn afford_on_rate_uses_rate_dates() {
+        // 금리 두 주: 집값이 나오기 전 주는 빠지고, 뒤 주는 그때까지의 집값·소득으로 10%
+        let p = parse("d,v\n2020-04-01,125000\n");
+        let r = parse("d,v\n2020-03-05,6\n2020-04-09,6\n");
+        let i = parse("d,v\n2020-01-01,71946\n");
+        let a = afford_on_rate(&p, &r, &i, 0.2, 30.0);
+        assert_eq!(a.len(), 1);
+        assert!((a[0].value - 0.1).abs() < 1e-3);
     }
 
     #[test]

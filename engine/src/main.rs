@@ -75,7 +75,8 @@
 //!       절약 곡선: 금리가 내릴수록 같은 대출의 월 상환액이 얼마나 주나, 이름 붙은 하락폭에 점.
 //!   figure grid <price.csv> --rate-income <income.csv> --rates 5,6,7 --changes -0.2,0,0.1 --out <svg> [--line 0.3 --now-rate 7.18 --down 0.2]
 //!       격자: 금리(줄) × 집값 변화(칸)마다 마지막 집값의 월 상환액이 월 소득에서 차지하는 몫. line 넘으면 주황, 아래면 파랑, 지금 칸 테두리.
-//!   (공통) --afford <rate.csv>,<income.csv> [--down 0.2 --years 30]: 집값 계열을 월 상환액 / 월 소득으로 바꾼다.
+//!   (공통) --afford <rate.csv>,<income.csv> [--down 0.2 --years 30 --on-rate]: 집값 계열을 월 상환액 / 월 소득으로 바꾼다(--on-rate: 금리 조사 주마다). --scale k: 값에 k를 곱한다.
+//!   figure tiles - --rows "TX:0.27;…" --breaks 0.25,0.3,0.4 [--unit share]   주 타일 지도(구간 색, 칸에 값)
 //!   export <csv> --out <json> [--from YYYY]
 //!       독자 도구(계산기)용 월간 데이터: {"start":"YYYY-MM","v":[달마다 마지막 값...]}. 빈 달은 직전 값.
 //! 모든 결과 JSON에는 method(방법 한 줄과 출처)와 provenance(엔진 버전, 입력 파일, 행 수, 기간, 옵션)가 붙는다(METHODS.md B1).
@@ -216,7 +217,9 @@ fn load_with(path: &str, o: &HashMap<String, String>) -> Result<Vec<series::Poin
         Some(v) => {
             let (r, i) = v.split_once(',').ok_or("--afford 는 금리csv,소득csv")?;
             let num = |k: &str, d: f64| o.get(k).and_then(|x| x.parse().ok()).unwrap_or(d);
-            series::afford(&pts, &series::load(r)?, &series::load(i)?, num("down", 0.2), num("years", 30.0))
+            // --on-rate: 금리 조사 주마다(분기 집값·연 소득은 그때까지 나온 값), 아니면 집값 날짜마다
+            let f = if o.contains_key("on-rate") { series::afford_on_rate } else { series::afford };
+            f(&pts, &series::load(r)?, &series::load(i)?, num("down", 0.2), num("years", 30.0))
         }
         None => pts,
     };
@@ -226,10 +229,12 @@ fn load_with(path: &str, o: &HashMap<String, String>) -> Result<Vec<series::Poin
     // --from-low n: 직전 n개 중 최저 대비 상승률(평균 뒤에 적용: 청구 4주 평균의 1년 저점 대비)
     let pts = match o.get("from-low").and_then(|v| v.parse().ok()) { Some(n) => series::from_low(&pts, n), None => pts };
     // --pct-change n: 달력상 n달 전 대비 변화율을 % 단위로(물가지수 -> 연간 물가 상승률 3.9, 그림·spells에서. position --change는 비율 그대로)
-    Ok(match o.get("pct-change").and_then(|v| v.parse().ok()) {
+    let pts: Vec<series::Point> = match o.get("pct-change").and_then(|v| v.parse().ok()) {
         Some(n) => series::change_over(&pts, n).into_iter().map(|p| series::Point { value: p.value * 100.0, ..p }).collect(),
         None => pts,
-    })
+    };
+    // --scale k: 값에 k를 곱한다(그림에서 0.29 몫을 29%로 읽히게, --scale 100 --suffix %; 2026-12-03 구매 부담 지수)
+    Ok(match o.get("scale").and_then(|v| v.parse::<f64>().ok()) { Some(k) => pts.into_iter().map(|p| series::Point { value: p.value * k, ..p }).collect(), None => pts })
 }
 
 fn position(path: &str, o: &HashMap<String, String>) -> Result<String, String> {
@@ -1848,6 +1853,14 @@ fn figure_cmd(frame: &str, path: &str, o: &HashMap<String, String>) -> Result<St
             csv = format!("row,value\n{}", rows.iter().map(|(n, v)| format!("{n},{v}\n")).collect::<String>());
             viz::hbars(&rows, line, o.get("highlight").map_or("", String::as_str), o.get("unit").map_or("", String::as_str), &title)
         }
+        "tiles" => {
+            // 주 타일 지도: --rows "TX:0.31;CA:0.62;…" --breaks "0.25,0.3,0.4,0.5" [--unit share] (입력 csv는 쓰지 않는다)
+            let rows: Vec<(String, f64)> = o.get("rows").ok_or("--rows 가 필요")?.split(';').filter_map(|r| r.split_once(':')).filter_map(|(n, v)| Some((n.trim().to_string(), v.trim().parse().ok()?))).collect();
+            let breaks: Vec<f64> = o.get("breaks").ok_or("--breaks 가 필요")?.split(',').filter_map(|v| v.trim().parse().ok()).collect();
+            if let Some((n, _)) = rows.iter().find(|r| viz::tile_pos(&r.0).is_none()) { return Err(format!("tiles: 모르는 주 {n}")); }
+            csv = format!("state,value\n{}", rows.iter().map(|(n, v)| format!("{n},{v}\n")).collect::<String>());
+            viz::tiles(&rows, &breaks, o.get("unit").map_or("", String::as_str), &title)
+        }
         "flow" => {
             // 흐름 도식(차트가 아닌 그림): --rows "단계 이름:짧은 설명;…"(2~6단계, 설명은 없어도 된다), --notes "화살표 메모;…"(단계 사이, 빈칸 가능), --highlight 단계 이름, --vertical(4단계 이상은 저절로). 입력 csv는 쓰지 않는다(- 또는 생략)
             let nodes: Vec<(String, String)> = o.get("rows").ok_or("--rows 가 필요")?.split(';').map(str::trim).filter(|r| !r.is_empty())
@@ -2283,7 +2296,8 @@ fn rebounds_cmd(path: &str, o: &HashMap<String, String>) -> Result<String, Strin
 }
 
 fn yearly_cmd(path: &str, o: &HashMap<String, String>) -> Result<String, String> {
-    let pts = series::load(path)?;
+    // --afford면 몫 계열로 해마다(구매 부담 지수 연도 표, 2026-12-03)
+    let pts = if o.contains_key("afford") { load_with(path, o)? } else { series::load(path)? };
     let gap = match o.get("minus") {
         Some(c) => {
             // --minus-scale k: 빼는 계열에 k를 곱한다(휘발유 - 원유/42)
@@ -2374,6 +2388,7 @@ fn with_meta(j: String, cmd: &str, path: &str, o: &HashMap<String, String>) -> S
         "eras" => "Each era is the series from its start date for the given number of years, drawn as a level (not a change) against years since its start, so two booms sit on one clock; the earlier era's highest point and the latest value are marked.",
         "uses" => "For each date, two stacked bars from the same four-quarter totals: money in (cash from operations, plus net borrowing when positive) and money out (capital spending, buybacks, dividends, plus net debt repaid when borrowing is negative). The gap between the bars is cash left over or drawn from savings.",
         "arrows" => "Values given on the command line, one row per item: an arrow from the first value to the second on one percentage axis, blue when the second is lower, orange when higher, gray dashed for rows still under way.",
+        "tiles" => "Values given on the command line, one square per state in a grid that keeps each state near its place on the map; the shade of blue is the value's band (legend), and the value is printed in the square.",
         "flow" => "A diagram, not data: the steps, notes and highlight are given on the command line and drawn as a chain of labeled steps joined by arrows.",
         "leadlag" => "For every fall of the threshold or more in the other series (quarterly revenue) from its prior record: the highest close of the main series (stock) from lookback days before that revenue peak to 183 days after it, and its lowest close from that high until revenue set a new record; months are counted from the revenue peak (negative = before). If revenue is at a record now, an open row gives the stock's highest close since lookback days before that record and its fall since.",
         "forecasts" => "Each survey's forecast for n quarters ahead against what happened: the actual quarterly average in the survey quarter and n quarters later. A forecast called the direction right when the actual average moved the way the forecast did (ahead minus the survey's current-quarter estimate); forecasts of no change are left out of the direction count. Miss = forecast minus the actual average n quarters later, in points. The newest forecast whose outcome has not arrived is reported separately.",
