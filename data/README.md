@@ -18,8 +18,8 @@
 | [gas-prices-vs-oil](https://mkviz.com/gas-prices-vs-oil/) | [gas-real-tracker](gas-prices-vs-oil/gas-real-tracker.csv) | tracker | fred_CPIAUCSL.csv, fred_GASREGW.csv |
 | [gas-prices-vs-oil](https://mkviz.com/gas-prices-vs-oil/) | [gas-gap-tracker](gas-prices-vs-oil/gas-gap-tracker.csv) | tracker | fred_DCOILWTICO.csv, fred_GASREGW.csv |
 | [gold-price-history](https://mkviz.com/gold-price-history/) | [gold-price-history](gold-price-history/gold-price-history.csv) | tracker |  |
-| [gold-price-history](https://mkviz.com/gold-price-history/) | [gold-real-history](gold-price-history/gold-real-history.csv) | tracker |  |
-| [gold-price-history](https://mkviz.com/gold-price-history/) | [gold-vs-stocks](gold-price-history/gold-vs-stocks.csv) | tracker |  |
+| [gold-price-history](https://mkviz.com/gold-price-history/) | [gold-real-history](gold-price-history/gold-real-history.csv) | tracker | fred_CPIAUCSL.csv |
+| [gold-price-history](https://mkviz.com/gold-price-history/) | [gold-vs-stocks](gold-price-history/gold-vs-stocks.csv) | tracker | index_gspc_long.csv |
 | [gold-price-history](https://mkviz.com/gold-price-history/) | [gold-real-yield](gold-price-history/gold-real-yield.csv) | quad |  |
 | [home-affordability-index](https://mkviz.com/home-affordability-index/) | [home-affordability-index](home-affordability-index/home-affordability-index.csv) | tracker | fred_MEHOINUSA646N.csv, fred_MORTGAGE30US.csv, fred_MSPUS.csv |
 | [home-affordability-index](https://mkviz.com/home-affordability-index/) | [home-affordability-states](home-affordability-index/home-affordability-states.csv) | tiles |  |

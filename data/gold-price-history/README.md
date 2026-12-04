@@ -4,11 +4,11 @@
 
 **Question.** Where does today's gold price sit among every month since the fixed gold price ended in 1971, before and after inflation, and what did each year and each fall of 20% or more look like?
 
-**Short answer.** Gold futures closed at $3,543 on Nov. 24, 2026, 33% below the Jan. 29, 2026 record close. In monthly averages adjusted to October 2026 dollars with the CPI, November's average so far is higher than 98% of months since August 1971; the median month is about $1,134. The January 1980 monthly average ($2,920 in today's dollars) was first topped in Feb. 1, 2025.
+**Short answer.** Gold futures closed at $3,730 on Dec. 3, 2026, 30% below the Jan. 29, 2026 record close. In monthly averages adjusted to October 2026 dollars with the CPI, November's average so far is higher than 98% of months since August 1971; the median month is about $1,134. The January 1980 monthly average ($2,920 in today's dollars) was first topped in Feb. 1, 2025.
 
 ### Definitions
-- Gold price, long history: the World Bank's monthly average (Pink Sheet, US dollars per troy ounce), August 1971 to October 2026. November 2026 is the average of COMEX front-month futures closes (Yahoo Finance GC=F) from Nov. 2 to Nov. 24 ($3,879), because the World Bank's November value is not out yet.
-- Gold price, this year: COMEX front-month futures daily closes. The record close is $5,318 on Jan. 29, 2026; the record monthly average is $5,020 (February 2026). Daily figures run further from the record than monthly ones (33% against 23%) because averaging smooths spikes; the page names the basis wherever it gives a number.
+- Gold price, long history: the World Bank's monthly average (Pink Sheet, US dollars per troy ounce), August 1971 to October 2026. November 2026 is the average of COMEX front-month futures closes (Yahoo Finance GC=F) from Nov. 2 to Nov. 24 ($3,821), because the World Bank's November value is not out yet.
+- Gold price, this year: COMEX front-month futures daily closes. The record close is $5,318 on Jan. 29, 2026; the record monthly average is $5,020 (February 2026). Daily figures run further from the record than monthly ones (30% against 24%) because averaging smooths spikes; the page names the basis wherever it gives a number.
 - After inflation: each month's value times CPI (CPIAUCSL) for October 2026 over CPI for that month; November uses October's CPI.
 - Other definitions: the London fix is the benchmark most often quoted for the 1980 peak ($850 on Jan. 21, 1980, afternoon fix); New York's intraday high that day was higher. The page compares that daily figure only with daily futures closes, never with monthly averages.
 - Re-scan: with the monthly definition, every fall of 20% or more from a prior record monthly average since August 1971 was kept: five finished (1973, 1974, 1980, 2008, 2011) and the one under way since February 2026. None was dropped. The same five as in the slump note (gold-price.md).
@@ -38,10 +38,10 @@ Stock-down days: every trading day from Oct. 7 to Nov. 23, 2026 with both closes
 
 | Measure | Value |
 |---|---|
-| Latest futures close (Nov. 24) | $3,543 |
-| Below the Jan. 29 record close | 33% |
-| November average so far | $3,879 |
-| Below the February record month | 23% |
+| Latest futures close (Nov. 24) | $3,730 |
+| Below the Jan. 29 record close | 30% |
+| November average so far | $3,821 |
+| Below the February record month | 24% |
 | Median month since 1971, October 2026 dollars | $1,134 |
 | Share of months below November, after inflation | 98% |
 | Jan. 1980 month, October 2026 dollars | $2,920 |
@@ -50,15 +50,15 @@ Stock-down days: every trading day from Oct. 7 to Nov. 23, 2026 with both closes
 
 Yearly: the largest rises in the yearly average were 1980 (+98%), 1973, 1974, 1979 and 2025 (+44%); the yearly average fell in 16 of the 54 full-year changes from 1972 to 2025, most in 1981.
 
-Falls of 20% or more (monthly averages, record to lowest month, months from the record to the first month back at or above it): July 1973 -20.8%, six; December 1974 -40.2%, 39; January 1980 -62.1%, 316; March 2008 -21.4%, 18; September 2011 -39.3%, 106; February 2026 -22.7% so far.
+Falls of 20% or more (monthly averages, record to lowest month, months from the record to the first month back at or above it): July 1973 -20.8%, six; December 1974 -40.2%, 39; January 1980 -62.1%, 316; March 2008 -21.4%, 18; September 2011 -39.3%, 106; February 2026 -23.9% so far.
 
 Stock-down days, Oct. 7 to Nov. 23, 2026: the S&P 500 fell on 20 days; gold futures rose on six of them. Of the 9 days the S&P 500 fell 1% or more, gold rose on 3. On the worst, Nov. 5 (-4.4%), gold rose 1.0%; on Nov. 20 (S&P 500 -3.7%) gold fell 4.6%.
 
 ### Added Nov. 25, 2026 (after cold reads asked why gold fell, whether it's cheap next to stocks, and what happened after falls like this)
 
-**What moved with gold (real yields).** `cond gold-monthly-input.csv --x fred_DFII10.csv --months 12 --at 1.0`; drawn with `figure quad` (same pairs, one dot per month since January 2004, the first month with a 12-month TIPS change). Both series are monthly averages. Of 22 months whose 10-year real yield was 1 point or more lower than a year earlier, gold was higher than a year earlier in all 22 (median +27.0%). Of 28 months with the real yield 1 point or more higher, gold was higher in nine (median -4.7%). Correlation of the two 12-month changes, 274 months: -0.42. November 2026: real yield 0.94 points higher than a year earlier, gold -5.1%. From the Jan. 29 record to Nov. 23 the 10-year real yield went from 1.89% to 2.79%, and the broad dollar index (DTWEXBGS) rose +5.2% to Nov. 20. Months overlap (each 12-month window shares 11 months with the next), so the counts are not independent cases.
+**What moved with gold (real yields).** `cond gold-monthly-input.csv --x fred_DFII10.csv --months 12 --at 1.0`; drawn with `figure quad` (same pairs, one dot per month since January 2004, the first month with a 12-month TIPS change). Both series are monthly averages. Of 22 months whose 10-year real yield was 1 point or more lower than a year earlier, gold was higher than a year earlier in all 22 (median +27.0%). Of 28 months with the real yield 1 point or more higher, gold was higher in nine (median -4.7%). Correlation of the two 12-month changes, 274 months: -0.42. November 2026: real yield 0.94 points higher than a year earlier, gold -6.5%. From the Jan. 29 record to Nov. 23 the 10-year real yield went from 1.89% to 2.79%, and the broad dollar index (DTWEXBGS) rose +5.2% to Nov. 20. Months overlap (each 12-month window shares 11 months with the next), so the counts are not independent cases.
 
-**Against stocks.** `position gold-monthly-input.csv --per index_gspc_long.csv` and `figure tracker … --per …`: each month's gold average divided by the S&P 500 close on the last trading day before that month (price index, no dividends). November 2026: 0.51, with 33% of months since August 1971 lower; median 0.72; highest 6.25 (January 1980), lowest 0.18 (September 2000).
+**Against stocks.** `position gold-monthly-input.csv --per index_gspc_long.csv` and `figure tracker … --per …`: each month's gold average divided by the S&P 500 close on the last trading day before that month (price index, no dividends). November 2026: 0.5, with 32% of months since August 1971 lower; median 0.72; highest 6.25 (January 1980), lowest 0.18 (September 2000).
 
 **After the first month 20% below the record.** `drawdowns gold-monthly-input.csv --threshold 0.20 --forward 365,1095,1826` (change from the first month at least 20% below the record to the month one, three and five years later):
 
@@ -106,7 +106,7 @@ Data: [gold-price-history.csv](gold-price-history.csv) · settings: [gold-price-
 ![gold-price-history](gold-price-history.svg)
 
 ```
-./engine/target/release/mkviz-engine figure tracker gold-monthly-input.csv --mid 0.8 --now 'Nov. avg' --suffix '$' --title 'Gold, monthly average (dollars per ounce)' --years 1980,2011 --out gold-price-history.svg
+./engine/target/release/mkviz-engine figure tracker data/content/figures/gold-monthly-input.csv --mid 0.8 --now 'Dec. so far' --suffix '$' --title 'Gold, monthly average (dollars per ounce)' --years 1980,2011 --out gold-price-history.svg
 ```
 
 ## gold-real-history
@@ -116,7 +116,7 @@ Data: [gold-real-history.csv](gold-real-history.csv) · settings: [gold-real-his
 ![gold-real-history](gold-real-history.svg)
 
 ```
-./engine/target/release/mkviz-engine figure tracker gold-monthly-input.csv --deflate ../../macro/fred_CPIAUCSL.csv --mid 0.8 --now 'Nov. avg' --suffix '$' --title 'Gold, monthly average in October 2026 dollars' --years 1980,2011 --out gold-real-history.svg
+./engine/target/release/mkviz-engine figure tracker data/content/figures/gold-monthly-input.csv --deflate data/series/fred_CPIAUCSL.csv --mid 0.8 --now 'Dec. so far' --suffix '$' --title 'Gold, monthly average in October 2026 dollars' --years 1980,2011 --out gold-real-history.svg
 ```
 
 ## gold-vs-stocks
@@ -125,9 +125,7 @@ Data: [gold-vs-stocks.csv](gold-vs-stocks.csv) · settings: [gold-vs-stocks.json
 
 ![gold-vs-stocks](gold-vs-stocks.svg)
 
-```
-./engine/target/release/mkviz-engine figure tracker gold-monthly-input.csv --mid 0.8 --now Nov. --per ../../macro/index_gspc_long.csv --title 'Gold price divided by the S&P 500, monthly since 1971' --years 1980,2011 --out gold-vs-stocks.svg
-```
+Drawn from market prices we don't redistribute; the chart data is in the CSV.
 
 ## gold-real-yield
 
