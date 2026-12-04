@@ -4,7 +4,7 @@
 
 **Question.** Where does this week's 30-year mortgage rate sit in its history since 1971, and where does its gap over the 10-year Treasury sit?
 
-**Short answer.** The rate, 7.21%, is close to its median week since April 1971 (7.22%), but higher than 95% of weeks since 2000 (median 5.26%): the long-run middle is pulled up by the 1980s. The gap over the 10-year Treasury, 2.24 points points, is wider than in 85% of weeks, and the 2020s have had the widest median gap of any decade in the data.
+**Short answer.** The rate, 7.21%, is close to its median week since April 1971 (7.22%), but higher than 95% of weeks since 2000 (median 5.26%): the long-run middle is pulled up by the 1980s. The gap over the 10-year Treasury, 2.21 points points, is wider than in 85% of weeks, and the 2020s have had the widest median gap of any decade in the data.
 
 ### Data
 - Freddie Mac Primary Mortgage Market Survey, 30-year fixed, weekly since April 2, 1971 (FRED: MORTGAGE30US), through Nov. 12, 2026.
@@ -31,7 +31,7 @@
 | Measure | This week | Median since 1971 | Middle 80% of weeks |
 |---|---|---|---|
 | 30-year mortgage rate | 7.21% | 7.22% | — |
-| Gap over the 10-year Treasury | 2.24 points | 1.67 points | 1.24 points to 2.45 points |
+| Gap over the 10-year Treasury | 2.21 points | 1.67 points | 1.24 points to 2.45 points |
 
 Share of weeks below this week: rate 50% since 1971 and 95% since 2000; gap 85% since 1971 and 80% since 2000.
 
@@ -90,6 +90,16 @@ Data: [mortgage-rate-history.csv](mortgage-rate-history.csv) · settings: [mortg
 
 ```
 ./engine/target/release/mkviz-engine figure tracker data/series/fred_MORTGAGE30US.csv --mid 0.5 --suffix '%' --title '30-year mortgage rate since 1971' --years 1981,low:2021 --out mortgage-rate-history.svg
+```
+
+## mortgage-last-10-years
+
+Data: [mortgage-last-10-years.csv](mortgage-last-10-years.csv) · settings: [mortgage-last-10-years.json](mortgage-last-10-years.json)
+
+![mortgage-last-10-years](mortgage-last-10-years.svg)
+
+```
+./engine/target/release/mkviz-engine figure recent data/series/fred_MORTGAGE30US.csv --decimals 2 --suffix '%' --title '30-year fixed mortgage rate, every week of the last ten years' --weeks 522 --out mortgage-last-10-years.svg
 ```
 
 ## mortgage-windows
