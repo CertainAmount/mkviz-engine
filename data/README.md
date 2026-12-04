@@ -11,6 +11,8 @@
 | [bond-fund-calculator](https://mkviz.com/bond-fund-calculator/) | [bond-yield-recent](bond-fund-calculator/bond-yield-recent.csv) | recent | fred_DGS7.csv |
 | [bond-fund-calculator](https://mkviz.com/bond-fund-calculator/) | [bond-fund-underwater](bond-fund-calculator/bond-fund-underwater.csv) | underwater | fred_DGS7.csv |
 | [bond-fund-calculator](https://mkviz.com/bond-fund-calculator/) | [bond-fund-recovery](bond-fund-calculator/bond-fund-recovery.csv) | recover | fred_DGS7.csv |
+| [crypto-crash-history](https://mkviz.com/crypto-crash-history/) | [bitcoin-underwater](crypto-crash-history/bitcoin-underwater.csv) | underwater | fred_CBBTCUSD.csv |
+| [crypto-crash-history](https://mkviz.com/crypto-crash-history/) | [bitcoin-bear-paths](crypto-crash-history/bitcoin-bear-paths.csv) | paths | fred_CBBTCUSD.csv |
 | [fed-funds-rate-history](https://mkviz.com/fed-funds-rate-history/) | [fed-funds-tracker](fed-funds-rate-history/fed-funds-tracker.csv) | tracker | fred_DFF.csv |
 | [fed-funds-rate-history](https://mkviz.com/fed-funds-rate-history/) | [fed-real-rate-tracker](fed-funds-rate-history/fed-real-rate-tracker.csv) | tracker | fred_CPIAUCSL.csv, fred_FEDFUNDS.csv |
 | [fed-funds-rate-history](https://mkviz.com/fed-funds-rate-history/) | [fed-cycles-arrows](fed-funds-rate-history/fed-cycles-arrows.csv) | arrows | fred_DFF.csv |

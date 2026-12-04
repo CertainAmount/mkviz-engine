@@ -30,9 +30,11 @@
 ```
 (The `yearly` command and the `$` label format of `recent` and `tracker` were added to the engine on Nov. 25, 2026.)
 
-Yearly figures: the mean, lowest and highest of each year's monthly averages; 1971 runs August to December and 2026 January to November (November partial). Change = this year's mean over last year's mean, minus one.
+Yearly figures: the mean, lowest and highest of each year's monthly averages; 1971 runs August to December and 2026 January to December (December so far; November is the World Bank's official average since Dec. 3, 2026). Change = this year's mean over last year's mean, minus one.
 
 Stock-down days: every trading day from Oct. 7 to Nov. 23, 2026 with both closes; S&P 500 close below the prior close, and whether gold futures closed above their prior close the same day.
+
+Monthly falls: `position gold-monthly-input.csv --change 1` ranks November 2026's change in the monthly average (-6.9%) among all months since September 1971: 16 months fell that much or more, two of them in 2026 (June and November); the last year with two was 1981 (February and July).
 
 ### Results
 
