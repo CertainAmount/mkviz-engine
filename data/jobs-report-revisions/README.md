@@ -4,7 +4,7 @@
 
 **Question.** How much does the first monthly jobs number change after it is published, and when revisions keep leaning down, does a recession follow?
 
-**Short answer.** From January 1979 to August 2026 (571 months), the change from the first to the third estimate of monthly payroll growth had a median size of 41,000 jobs; eight in ten fell between 69,000 down and 97,000 up, and the sign flipped 31 times. The 12-month average revision dropped below zero in 11 separate stretches; a recession began within 12 months of the start of three of them (1979, 1980 and 2019, the last before the 2020 pandemic recession). The 1990 and 2001 recessions began with no such stretch in the year before. The stretch that began in December 2022 has run 44 months through August 2026, the longest in the record (the next longest, March 1985 to December 1987, ran 33 months and was not followed by a recession until 1990).
+**Short answer.** From January 1979 to August 2026 (571 months), the change from the first to the third estimate of monthly payroll growth had a median size of 41,000 jobs; eight in ten fell between 69,000 down and 97,000 up, and the sign flipped 31 times. The 12-month average revision dropped below zero in 11 separate stretches; a recession began within 12 months of the start of three of them (1979, 1980 and 2019, the last before the 2020 pandemic recession). The 1990 and 2001 recessions began with no such stretch in the year before. The stretch that began in December 2022 has run 45 months through August 2026, the longest in the record (the next longest, March 1985 to December 1987, ran 33 months and was not followed by a recession until 1990).
 
 ### Definitions
 - First and third estimates: BLS publishes a month's payroll change in the jobs report for that month, then revises it in each of the next two reports as late survey responses arrive ("final sample-based estimates are published 2 months after the initial release"). Revision here = third estimate minus first, in thousands of jobs, from the BLS revisions table.
@@ -32,7 +32,7 @@ python -m msci.cli bls --revisions
 
 Size of revisions, first to third estimate, 1979-2026: median 41,000; 10th to 90th percentile 69,000 down to 97,000 up. Applied to October 2026's first estimate of 165,000: 96,000 to 262,000. BLS's own 90% sampling interval is about ±122,000.
 
-Years with the most negative average revision: 2008 (73,000 down a month, recession), 2020 (60,000, recession), 2025 (58,000, no recession). 2022 to 2025 were four downward years in a row; January to August 2026 averaged 8,000 down.
+Years with the most negative average revision: 2008 (73,000 down a month, recession), 2020 (60,000, recession), 2025 (58,000, no recession). 2022 to 2025 were four downward years in a row; January to August 2026 averaged 10,000 down.
 
 Downward-lean stretches (12-month average revision below zero):
 
@@ -68,6 +68,20 @@ Jobless claims for comparison (initial claims, 4-week average, 20% or more above
 - The 12-month average and the 12-month window are our choices; a 6-month average gives more, shorter stretches.
 - The annual benchmark, which made the largest cuts in 2024 and 2025, is not in these monthly revisions.
 - Why revisions have leaned down since 2022 is not settled: BLS points to late responses and the birth-death model for new and closing businesses; others point to immigration estimates. This note does not test the cause.
+
+### Update, Dec. 5, 2026: November's first estimate and the 2026 revisions
+
+**Method.** Same first, second and third estimates (BLS revisions table), now through September 2026 (third) and October (second). Flip test: share of months whose third estimate was more than 6,000 jobs above the first, January 1979 on and January 2023 on. November's range: first estimate plus the 10th and 90th percentile revisions since 1979.
+
+**Results.**
+- November 2026 first estimate: about 6,000 jobs lost; September and October cut 78,000 combined. September: 29,000 first, 60,000 second, 3,000 third. October: 165,000 first, 144,000 second, inside last month's range of 96,000 to 262,000.
+- November likely range from past revisions: a loss of 75,000 to a gain of 91,000; BLS sampling margin -128,000 to 116,000.
+- Revised up by more than 6,000: 52% of months since 1979, 27% since 2023.
+- 2026 so far (Jan.-Sept.): average revision down about 10,000, four of nine months down; 2025: down about 58,000.
+- Downward run now 45 months (Dec. 2022 to Sept. 2026), 31 revised down.
+- Claims 4-week average 194,000 (Nov. 28), warning line 233,000.
+
+**Limits.** November's range is past behavior, not a forecast. The 2023-26 flip rate rests on under four years.
 
 ### Sources
 - BLS, CES revisions between over-the-month estimates: https://www.bls.gov/web/empsit/cesnaicsrev.htm

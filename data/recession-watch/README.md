@@ -1,10 +1,10 @@
-# [Is a Recession Coming? Not Yet, Say Our 3 Warning Lights](https://mkviz.com/recession-watch/)
+# [Is a Recession Coming? Jobs Fell in November, but the Warning Lights Are Off](https://mkviz.com/recession-watch/)
 
 ## Research note
 
 **Question.** Do three early recession warnings (the Sahm rule, a 20% rise in the 4-week average of jobless claims from its one-year low, an inverted 10-year minus 3-month yield curve) say a recession is coming, how often has each been right, and do two lit together mean more?
 
-**Short answer.** As of mid-November 2026 none is on: Sahm zero, claims average 195,250 near its low, model 9%. Since 1968 the claims warning lit 17 times and a recession began within a year five times. Since 1982, outside recessions and the year after each, two of the three were on together four times; two came before a recession, and the yield curve was in every pair. Claims and the Sahm rule were never on together outside that aftermath since 1968.
+**Short answer.** As of mid-November 2026 none is on: Sahm -0.03, claims average 194,000 near its low, model 9%. Since 1968 the claims warning lit 17 times and a recession began within a year five times. Since 1982, outside recessions and the year after each, two of the three were on together four times; two came before a recession, and the yield curve was in every pair. Claims and the Sahm rule were never on together outside that aftermath since 1968.
 
 ### Data
 FRED: SAHMREALTIME, ICSA (weekly), T10Y3M (daily), UNRATE, USREC (NBER recession months).
@@ -35,6 +35,29 @@ A signal is on in a month if any reading that month crossed its line (Sahm 0.5 o
 - Revised data, not what was known at the time (except the real-time Sahm series).
 - The month rule ("any reading that month") turns daily and weekly series on more easily than a monthly average would. With monthly averages the four pairs stay the same, but the 1989 pair starts in December (8 months before the recession, not 10).
 
+### Update, Dec. 5, 2026: months of job losses and a shrinking labor force
+
+**Question.** Payrolls fell about 6,000 in November 2026 while unemployment fell to 4.0%. How often has a month of job losses outside a recession come before one, and why is the jobless rate falling?
+
+**Method.** A losing month is a fall in total nonfarm payrolls (PAYEMS, today's revised data) from the month before. Months inside an NBER recession (USREC) and in the 12 months after one ended are dropped. For each remaining month, months to the next recession start. Stretches: any 12-month span outside a recession and the year after one with four or more losing months. Labor force: CLF16OV, change over 12 months.
+
+```
+# rw-lossyears-input.csv: 12 in each month PAYEMS fell (11 in 2026, which has 11 months so far), else 0; zero.csv: the same dates with 0
+./engine/target/release/mkviz-engine figure years zero.csv --final rw-lossyears-input.csv --flag data/macro/fred_USREC.csv --marks 0 --out rw-lossyears.svg   # bar = months of job losses that year
+```
+Counts of losing months and leads were tallied from the same two files (one pass over PAYEMS and USREC).
+
+**Results.**
+- 1948-2024: 51 losing months outside recessions and the year after; a recession began within 12 months after 22. Since 1983: six of 20.
+- Since January 2025: eight losing months (Jan., June, Aug., Oct. and Dec. 2025; Feb., July and Nov. 2026), no recession so far; four in the latest 12 months.
+- Stretches of four or more losing months in a year outside recessions: 1948 (recession Nov. 1948), 1951-53 (recession Aug. 1953), 1957 (Sept. 1957), 2003-04 (none until the end of 2007), 2025-26: three of the four earlier stretches ended in a recession.
+- Payrolls rose 760,000 (0.5%) in the 12 months to November 2026; outside recessions and the two years after one, 12-month growth this slow came only in 1952 and 2003-04.
+- The labor force fell 1 million over the same 12 months while unemployment fell from 4.5% to 4.0%. Twelve-month labor-force declines outside recessions: early 1950s, 1957, 1962, 2010-11, 2013-14.
+- New York Fed yield-curve model (Prob_Rec.pdf, October 2026 spread): 12% chance of a recession in October 2027; ours 9%.
+- Initial claims in the week of Nov. 28, 2026 (181,000) were above only seven weeks since 1967, all in 1968-69.
+
+**Limits.** Revised payroll data, not first estimates: a month counted as a loss today may have first been reported as a gain, and November 2026 will be revised twice. Four earlier stretches is too few for odds.
+
 ### Sources
 - FRED series above: https://fred.stlouisfed.org/
 - Claudia Sahm's rule, FRED SAHMREALTIME: https://fred.stlouisfed.org/series/SAHMREALTIME
@@ -56,25 +79,15 @@ Data: [rw-board.csv](rw-board.csv) · settings: [rw-board.json](rw-board.json)
 ![rw-board](rw-board.svg)
 
 ```
-./engine/target/release/mkviz-engine figure board data/series/fred_UNRATE.csv --rows 'Sahm rule (unemployment):0.0:0.5:1.0:Zero · lights at 0.5;Jobless claims vs. 1-year low:0.0:0.2:0.4:At the low · lights at +20%;Chance of recession within a year:0.09:0.2:0.6:9% · lights at 20-30%' --title 'Three recession warning lights, as of early November 2026' --out rw-board.svg
+./engine/target/release/mkviz-engine figure board ../../macro/fred_UNRATE.csv --rows 'Sahm rule (unemployment):0.0:0.5:1.0:Below zero · lights at 0.5;Jobless claims vs. 1-year low:0.0:0.2:0.4:At the low · lights at +20%;Chance of recession within a year:0.09:0.2:0.6:9% · lights at 20-30%' --title 'Three recession warning lights, as of early December 2026' --out rw-board.svg
 ```
 
-## rw-claims
+## rw-lossyears
 
-Data: [rw-claims.csv](rw-claims.csv) · settings: [rw-claims.json](rw-claims.json)
+Data: [rw-lossyears.csv](rw-lossyears.csv) · settings: [rw-lossyears.json](rw-lossyears.json)
 
-![rw-claims](rw-claims.svg)
-
-```
-./engine/target/release/mkviz-engine figure lead data/series/fred_ICSA.csv --avg 4 --axis 'Time from the jump to the next recession start (orange: within a year)' --event data/series/fred_USREC.csv --from-low 52 --mark 12 --threshold 0.2 --title 'Each jump in jobless claims since 1968: months until the next recession began' --zero-label 'same month' --out rw-claims.svg
-```
-
-## rw-lights
-
-Data: [rw-lights.csv](rw-lights.csv) · settings: [rw-lights.json](rw-lights.json)
-
-![rw-lights](rw-lights.svg)
+![rw-lossyears](rw-lossyears.svg)
 
 ```
-./engine/target/release/mkviz-engine figure lights data/series/fred_USREC.csv --from 1982-01 --labels 'Jobless claims up 20% from their low,Sahm rule at 0.5 or more,Yield curve inverted' --signals 'data/series/fred_ICSA.csv threshold=0.2 avg=4 from-low=52;data/series/fred_SAHMREALTIME.csv threshold=0.5;data/series/fred_T10Y3M.csv threshold=0 below' --title 'When each warning light was on, 1982-2026' --out rw-lights.svg
+./engine/target/release/mkviz-engine figure years /tmp/claude-1000/s/271762901062/scratchpad/zero.csv --final rw-lossyears-input.csv --flag ../../macro/fred_USREC.csv --marks 0 --title 'Months each year when US payroll jobs fell, 1948-2026' --out rw-lossyears.svg
 ```

@@ -35,11 +35,11 @@ For every month in which all six series have a value, each series is compared wi
 
 Months outside recessions since 1967 with at least k of the six turned down: one or more 45%; two or more 18%; three or more 4%; four or more 2%.
 
-Each series against its six-month high, latest month: payroll jobs 0.0% (October), household employment 0.0% (October), real income less transfers -0.3% (September), real consumer spending 0.0% (September), real manufacturing and trade sales 0.0% (August), industrial production 0.0% (September).
+Each series against its six-month high, latest month: payroll jobs -0.0% (October), household employment 0.0% (October), real income less transfers 0.0% (September), real consumer spending 0.0% (September), real manufacturing and trade sales -0.3% (August), industrial production -0.4% (September).
 
 ### Early warnings, November 2026
-- Sahm rule, real time: zero in October (signals at 0.5); unemployment 4.1%.
-- Initial jobless claims, 4-week average: 195,250 in the week to Nov. 7, 0% above its low of the past year (our warning line is 20%).
+- Sahm rule, real time: -0.03 in October (signals at 0.5); unemployment 4.1%.
+- Initial jobless claims, 4-week average: 194,000 in the week to Nov. 7, 0% above its low of the past year (our warning line is 20%).
 - Yield-curve model: a 9% chance of recession within 12 months, from a probit on the monthly 10-year minus 3-month spread fitted on 1982-2025 (`recession-prob`, spread 0.71 points so far in November).
 - How often each warning has been right before: see the [Recession Watch note](https://mkviz.com/recession-watch/).
 
@@ -64,6 +64,18 @@ Down by the start month: sales seven of 8, payroll jobs one (2020). Medians: sal
 - Eight recessions is a small sample, and 2020 was a sudden shutdown, not a typical slide.
 - The NBER weighs these series by judgment and also looks at quarterly GDP and other data; this count is not its method, only a way to see what it sees.
 
+### Update, Dec. 5, 2026: which part of industrial production is down
+
+**Question.** Industrial production was the closest of the six to our turn line in October 2026. Is the dip in factories?
+
+**Method.** Same gap as the main table (latest value vs its high of the prior six months) for the three market groups of industrial production: manufacturing (IPMAN), mining (IPMINE), utilities (IPUTIL). Factory workweek (AWHMAN) and overtime (AWOTMAN), November 2026 vs November 2025.
+
+**Results.**
+- Total -0.4% vs its six-month high; manufacturing at its high; mining -1.0%; utilities -4.3% (after a September jump).
+- Factory workweek 41.3 to 41.9 hours; overtime 3.9 to 4.1 hours.
+
+**Limits.** Utility output swings with weather; one month. Hours are first estimates and are revised with payrolls.
+
 ### Sources
 - NBER, Business Cycle Dating Procedure: Frequently Asked Questions: https://www.nber.org/research/business-cycle-dating/business-cycle-dating-procedure-frequently-asked-questions
 - NBER, Business Cycle Dating Committee Announcements (announcement lags): https://www.nber.org/research/business-cycle-dating/business-cycle-dating-committee-announcements
@@ -87,5 +99,5 @@ Data: [recession-breadth.csv](recession-breadth.csv) · settings: [recession-bre
 ![recession-breadth](recession-breadth.svg)
 
 ```
-./engine/target/release/mkviz-engine figure breadth data/series/fred_USREC.csv --drop 0.005 --legend 'Turned at the start,By three months in' --names 'Payroll jobs,Household employment,Real income less transfers,Real consumer spending,Real factory and trade sales,Industrial production' --now 'Aug 2026' --series data/series/fred_PAYEMS.csv,data/series/fred_CE16OV.csv,data/series/fred_W875RX1.csv,data/series/fred_DPCERA3M086SBEA.csv,data/series/fred_CMRMTSPL.csv,data/series/fred_INDPRO.csv --title 'How many of the six had turned down' --window 6 --out recession-breadth.svg
+./engine/target/release/mkviz-engine figure breadth ../../macro/fred_USREC.csv --drop 0.005 --legend 'Turned at the start,By three months in' --names 'Payroll jobs,Household employment,Real income less transfers,Real consumer spending,Real factory and trade sales,Industrial production' --now 'Sep 2026' --series ../../macro/fred_PAYEMS.csv,../../macro/fred_CE16OV.csv,../../macro/fred_W875RX1.csv,../../macro/fred_DPCERA3M086SBEA.csv,../../macro/fred_CMRMTSPL.csv,../../macro/fred_INDPRO.csv --title 'How many of the six had turned down' --window 6 --out recession-breadth.svg
 ```

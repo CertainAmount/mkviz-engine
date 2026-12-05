@@ -1129,14 +1129,18 @@ pub fn years(rows: &[(i32, f64, bool)], suffix: &str, marks: usize, title: &str)
     let bw = (W - lw - R) / n;
     let x = |i: usize| lw + i as f64 * bw;
     let y = |v: f64| T + 16.0 + (hi - v) / (hi - lo).max(1e-9) * (H - T - B - 16.0);
+    let plus = if lo < 0.0 { "+" } else { "" }; // 모두 0 이상(횟수)이면 부호가 뜻이 없다: '+12'로 읽혔다(2026-12-05 recession-watch)
     let mut s = head(title);
+    if rows.iter().any(|r| r.2) {
+        let _ = write!(s, "<rect x=\"{lw:.1}\" y=\"{}\" width=\"12\" height=\"12\" fill=\"{SHADE}\"/><text x=\"{:.1}\" y=\"{}\" fill=\"{INK}\" font-size=\"13\">Shaded: recession years</text>", T - 8.0, lw + 18.0, T + 2.0);
+    }
     for (i, r) in rows.iter().enumerate().filter(|(_, r)| r.2) {
         let _ = write!(s, "<rect x=\"{:.1}\" y=\"{}\" width=\"{:.1}\" height=\"{:.1}\" fill=\"{SHADE}\" opacity=\"0.7\"><title>{} recession</title></rect>", x(i), T + 16.0, bw, H - T - B - 16.0, r.0);
     }
     let mut v = lo;
     while v <= hi + 1e-9 {
         let _ = write!(s, "<line x1=\"{lw:.1}\" x2=\"{:.1}\" y1=\"{:.1}\" y2=\"{:.1}\" stroke=\"{}\"/><text x=\"{}\" y=\"{:.1}\" text-anchor=\"end\" fill=\"{INK}\" font-size=\"13\">{}{v}{suffix}</text>",
-                       W - R, y(v), y(v), if v == 0.0 { INK } else { "#eef2f7" }, lw - 6.0, y(v) + 4.0, if v > 0.0 { "+" } else { "" });
+                       W - R, y(v), y(v), if v == 0.0 { INK } else { "#eef2f7" }, lw - 6.0, y(v) + 4.0, if v > 0.0 { plus } else { "" });
         v += step;
     }
     for (i, r) in rows.iter().enumerate() {
@@ -1161,7 +1165,7 @@ pub fn years(rows: &[(i32, f64, bool)], suffix: &str, marks: usize, title: &str)
     if let Some(i) = (0..rows.len()).filter(|&i| rows[i].1.is_finite() && rows[i].1 > 0.0).max_by(|&a, &b| rows[a].1.partial_cmp(&rows[b].1).unwrap()) {
         if rows[i].1 > -lo.min(0.0) {
             let anchor = if x(i) > W - 70.0 { "end" } else { "middle" };
-            let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"{anchor}\" fill=\"{INK}\" font-size=\"13\" font-weight=\"600\">{} +{:.0}{suffix}</text>", if anchor == "end" { x(i) + bw } else { x(i) + bw / 2.0 }, y(rows[i].1) - 6.0, rows[i].0, rows[i].1);
+            let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"{anchor}\" fill=\"{INK}\" font-size=\"13\" font-weight=\"600\">{} {plus}{:.0}{suffix}</text>", if anchor == "end" { x(i) + bw } else { x(i) + bw / 2.0 }, y(rows[i].1) - 6.0, rows[i].0, rows[i].1);
         }
     }
     let (first, last) = (rows[0].0, rows.last().unwrap().0);
