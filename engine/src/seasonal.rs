@@ -78,6 +78,14 @@ pub fn profile(d: &[(i64, f64)]) -> (Vec<(f64, f64)>, usize) {
     }).collect(), n)
 }
 
+/// 달마다 추세 아래였던 해의 비율(세일 달이 해마다 믿을 만한가: 중앙값이 낮아도 몇 해가 끌었을 수 있다)
+pub fn share_below(d: &[(i64, f64)]) -> Vec<f64> {
+    (0..12).map(|m| {
+        let v: Vec<f64> = d.iter().filter(|(k, _)| k.rem_euclid(12) as usize == m).map(|p| p.1).collect();
+        v.iter().filter(|x| **x < 0.0).count() as f64 / v.len().max(1) as f64
+    }).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -123,5 +131,7 @@ mod tests {
         let lo = (0..12).min_by(|a, b| p[*a].0.partial_cmp(&p[*b].0).unwrap()).unwrap();
         assert_eq!(lo, 11);
         assert!(p[11].1 == 1.0);
+        let b = share_below(&detrended(&m));
+        assert!(b[11] == 1.0 && b[0] == 0.0);
     }
 }

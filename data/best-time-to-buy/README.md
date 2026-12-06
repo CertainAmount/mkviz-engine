@@ -50,6 +50,24 @@ Gasoline test (does one crash carry December?): the deepest December was 2008 (-
 
 TVs vs their trend: from 2016 to 2025 the TV index fell about 10.7% a year, about 0.9% a month, about the size of the December effect itself. Phones similar; computers fell only about 0.2% a month, so for them the month (November) matters more than the wait.
 
+### Holiday sale months (added Dec. 6, 2026)
+
+Readers asked whether the named sales (Presidents' Day mattresses, Memorial Day and Labor Day appliances, Labor Day cars, Black Friday TVs) show up in prices. Method: the same detrended monthly series; for each sale month, the median vs trend and the share of years that month was below its trend (engine `seasonal --detrend --profile` now reports `share_below` per month, added for this question). Bedroom furniture includes mattresses and foundations (CPI entry level item HJ011, https://www.bls.gov/cpi/additional-resources/entry-level-item-descriptions.htm).
+
+| Sale month | Item | vs trend (median) | Years below trend |
+|---|---|---|---|
+| February | Bedroom furniture incl. mattresses | -0.2% | 77% |
+| May | Major appliances | +0.3% | 42% |
+| July | Apparel | -2.9% | 100% |
+| September | New vehicles | -0.7% | 87% |
+| September | Major appliances | +0.2% | 41% |
+| November | Major appliances | -1.4% | 70% |
+| November | Televisions | -0.6% | 77% |
+
+Reading: sales that reset prices for weeks (July clearance, model-year changeover, Black Friday into December) show up; the May and September appliance sales do not (above trend in most years). CPI prices are collected over the whole month in three pricing periods (https://www.bls.gov/opub/hom/cpi/concepts.htm), so a weekend sale is diluted in the monthly figure; this measures what the month costs, not what a sale weekend costs.
+
+Open question (map cell C2.4): the best time to *sell* a used car (used-car index peaks in August, +1.8% vs trend); the author's sale scene (e0272) belongs there.
+
 ### Limits
 - National averages for broad categories. A given model, store or city can move differently; door-buster prices on single days are averaged away.
 - Same-quality pricing: when a new model replaces an old one, BLS adjusts for quality, so the index can fall while sticker prices hold.

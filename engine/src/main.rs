@@ -919,14 +919,15 @@ fn closer_cmd(path: &str, o: &HashMap<String, String>) -> Result<String, String>
 /// seasonal: 해마다 달별 월평균이 그해 평균보다 몇 % 높았나, 달별 중앙값과 높았던 해의 비율
 fn seasonal_cmd(path: &str, o: &HashMap<String, String>) -> Result<String, String> {
     // --detrend --base 10 --ahead 3: 추세(2×12 이동평균)를 걷고 기준 달에서 뒤 달들로 가는 계절 변화(해마다 중앙값·내려간 비율)
-    // --detrend --profile: 추세를 걷은 몫의 달별 중앙값과 그 달이 그해 가장 낮았던 해의 비율(가장 싼 달)
+    // --detrend --profile: 추세를 걷은 몫의 달별 중앙값, 그 달이 그해 가장 낮았던 해의 비율(가장 싼 달), 추세 아래였던 해의 비율(share_below)
     if o.contains_key("detrend") && o.contains_key("profile") {
         let mut ps = load_with(path, o)?;
         if let Some(from) = o.get("from").and_then(|d| series::day_number(d)) { ps.retain(|p| p.day >= from); } // 품목마다 시작이 달라 같은 기간으로
         let (p, n) = seasonal::profile(&seasonal::detrended(&monthly_avg(&ps)));
         let lo = (0..12).min_by(|a, b| p[*a].0.partial_cmp(&p[*b].0).unwrap()).unwrap_or(0);
         let hi = (0..12).max_by(|a, b| p[*a].0.partial_cmp(&p[*b].0).unwrap()).unwrap_or(0);
-        let months: Vec<String> = p.iter().enumerate().map(|(k, (m, s))| format!("{{\"month\":{},\"median_vs_trend\":{},\"share_lowest\":{}}}", k + 1, num(Some(*m)), num(Some(*s)))).collect();
+        let below = seasonal::share_below(&seasonal::detrended(&monthly_avg(&ps)));
+        let months: Vec<String> = p.iter().enumerate().map(|(k, (m, s))| format!("{{\"month\":{},\"median_vs_trend\":{},\"share_lowest\":{},\"share_below\":{}}}", k + 1, num(Some(*m)), num(Some(*s)), num(Some(below[k])))).collect();
         return Ok(format!("{{\"years\":{n},\"cheapest_month\":{},\"dearest_month\":{},\"swing\":{},\"months\":[{}]}}", lo + 1, hi + 1, num(Some(p[hi].0 - p[lo].0)), months.join(",")));
     }
     if o.contains_key("detrend") {
