@@ -61,6 +61,23 @@ pub fn from_base(d: &[(i64, f64)], base: i64, ahead: i64) -> Vec<(i64, f64, f64,
     }).collect()
 }
 
+/// 달마다 (추세를 걷은 몫의 중앙값, 그 달이 그해 12달 중 가장 낮았던 해의 비율) + 12달이 다 있는 해 수.
+/// "몇 월이 가장 싼가"와 "그게 얼마나 자주 맞았나"를 같이 낸다(best-time-to-buy 데이터 페이지).
+pub fn profile(d: &[(i64, f64)]) -> (Vec<(f64, f64)>, usize) {
+    let mut years: std::collections::BTreeMap<i64, Vec<(usize, f64)>> = Default::default();
+    for (k, v) in d { years.entry(k.div_euclid(12)).or_default().push((k.rem_euclid(12) as usize, *v)); }
+    let full: Vec<&Vec<(usize, f64)>> = years.values().filter(|ms| ms.len() == 12).collect();
+    let mut low = [0usize; 12];
+    for ms in &full {
+        if let Some(m) = ms.iter().min_by(|a, b| a.1.partial_cmp(&b.1).unwrap()) { low[m.0] += 1; }
+    }
+    let n = full.len();
+    ((0..12).map(|m| {
+        let v: Vec<f64> = d.iter().filter(|(k, _)| k.rem_euclid(12) as usize == m).map(|p| p.1).collect();
+        (median(&v).unwrap_or(0.0), low[m] as f64 / n.max(1) as f64)
+    }).collect(), n)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -95,5 +112,16 @@ mod tests {
         let f = from_base(&d, 10, 2);
         assert!((f[0].1 + 0.03).abs() < 0.005 && f[0].2 == 1.0, "{:?}", f);
         assert!(f[1].1.abs() < 0.005);
+    }
+
+    #[test]
+    fn profile_finds_cheapest_month() {
+        let mut m = vec![];
+        for y in 2000..2006 { for k in 1..=12 { m.push((format!("{y}-{k:02}"), if k == 12 { 95.0 } else { 100.0 })); } }
+        let (p, n) = profile(&detrended(&m));
+        assert!(n >= 4);
+        let lo = (0..12).min_by(|a, b| p[*a].0.partial_cmp(&p[*b].0).unwrap()).unwrap();
+        assert_eq!(lo, 11);
+        assert!(p[11].1 == 1.0);
     }
 }

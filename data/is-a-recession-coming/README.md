@@ -1,4 +1,4 @@
-# [Is a Recession Coming? Jobs Fell in November, but the Warning Lights Are Off](https://mkviz.com/recession-watch/)
+# [Is a Recession Coming? Jobs Fell in November, but the Warning Lights Are Off](https://mkviz.com/is-a-recession-coming/)
 
 ## Research note
 
@@ -68,6 +68,23 @@ Counts of losing months and leads were tallied from the same two files (one pass
 ### Cite
 MKViz (2026). *Recession watch.* https://mkviz.com/recession-watch/ ; code and data: https://github.com/CertainAmount/mkviz-engine/tree/main/data/recession-watch
 
+## Update, Dec. 5: forecasters' recession odds and their record
+
+**Question.** Professional forecasters put the odds of a shrinking economy next quarter at about 17%. How often have readings that high come before a recession?
+
+**Data.** Federal Reserve Bank of Philadelphia, Survey of Professional Forecasters, mean probability of a decline in real GDP in the quarter after the survey (RECESS2, which the bank calls the Anxious Index), Q4 1968 to Q4 2026 (`data/macro/philfed_spf_recess2.csv`, dated mid-quarter, the survey month). NBER recession months via FRED (USREC).
+
+**Method.** `mkviz-engine lead data/macro/philfed_spf_recess2.csv --threshold 0.17 --event data/macro/fred_USREC.csv --gap 100`: a stretch is consecutive quarterly surveys at 17% or more outside NBER recession months; the lead is the time from a stretch's first survey to the next recession start. Figure: `figure lead` with the same options (`rw-forecasters.svg`).
+
+**Results.**
+- Latest (Q4 2026 survey): 17% for Q1 2027; 21% to 23% for the three quarters after.
+- 26 stretches at 17% or more since Nov. 1968; seven were followed by a recession within 12 months (1969, 1973, 1980, 1989-90, 2001, 2007, 2019), median 4.00 months months.
+- All eight recessions since 1970 had a reading of 17% or more within the 12 months before the start; in 1973 it came only two weeks before.
+- Median survey outside recession quarters: 12%.
+- 17 of 20 surveys from Q1 2022 to Q4 2026 were at 17% or more, with no recession.
+
+**Limits.** The survey asks about one quarter of falling GDP, not a recession within a year; it's compared with recession starts because that is the record readers care about. Several stretches follow right after a recession (1975, 1991, 2002, 2009, 2020), when forecasters were still worried; they count as stretches without a recession within a year. Counting quarters instead of stretches gives 59 quarters at 17% or more outside recessions, 16 followed by a recession within a year, but adjacent quarters are not independent signals (the author's point in the interview), so the page uses stretches.
+
 ## Charts
 
 Run from the repository root after `cd engine && cargo build --release && cd ..`.
@@ -89,5 +106,15 @@ Data: [rw-lossyears.csv](rw-lossyears.csv) · settings: [rw-lossyears.json](rw-l
 ![rw-lossyears](rw-lossyears.svg)
 
 ```
-./engine/target/release/mkviz-engine figure years /tmp/claude-1000/s/271762901062/scratchpad/zero.csv --final rw-lossyears-input.csv --flag ../../macro/fred_USREC.csv --marks 0 --title 'Months each year when US payroll jobs fell, 1948-2026' --out rw-lossyears.svg
+./engine/target/release/mkviz-engine figure years /tmp/claude-1000/s/271762901062/scratchpad/zero.csv --final rw-lossyears-input.csv --flag ../../macro/fred_USREC.csv --label-last 2 --marks 0 --suffix ' mo' --title 'Months each year when US payroll jobs fell, 1948-2026' --out rw-lossyears.svg
+```
+
+## rw-forecasters
+
+Data: [rw-forecasters.csv](rw-forecasters.csv) · settings: [rw-forecasters.json](rw-forecasters.json)
+
+![rw-forecasters](rw-forecasters.svg)
+
+```
+./engine/target/release/mkviz-engine figure pictogram data/series/fred_CPIAUCSL.csv --groups 'Warnings a recession followed:7:26:7 of 26,Recessions with a warning first:8:8:8 of 8' --title 'Forecasters'\'' warnings (recession odds at 17% or more) vs. recessions, 1968-2026' --out rw-forecasters.svg
 ```

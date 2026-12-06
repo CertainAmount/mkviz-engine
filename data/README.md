@@ -8,6 +8,7 @@
 | [electricity-bills-data-centers](https://mkviz.com/electricity-bills-data-centers/) | [power-pjm-timing](electricity-bills-data-centers/power-pjm-timing.csv) | lines |  |
 | [ai-spending-tracker](https://mkviz.com/ai-spending-tracker/) | [ai-cash-dollar](ai-spending-tracker/ai-cash-dollar.csv) | uses | sec_big4_buybacks_ttm_bn.csv, sec_big4_capex_ttm_bn.csv, sec_big4_dividends_ttm_bn.csv, sec_big4_netborrow_ttm_bn.csv, sec_big4_ocf_ttm_bn.csv |
 | [ai-spending-tracker](https://mkviz.com/ai-spending-tracker/) | [ai-dotcom-eras](ai-spending-tracker/ai-dotcom-eras.csv) | eras | bea_infoequip_share_gdp.csv |
+| [best-time-to-buy](https://mkviz.com/best-time-to-buy/) | [bt-swing](best-time-to-buy/bt-swing.csv) | swing |  |
 | [bond-fund-calculator](https://mkviz.com/bond-fund-calculator/) | [bond-yield-recent](bond-fund-calculator/bond-yield-recent.csv) | recent | fred_DGS7.csv |
 | [bond-fund-calculator](https://mkviz.com/bond-fund-calculator/) | [bond-fund-underwater](bond-fund-calculator/bond-fund-underwater.csv) | underwater | fred_DGS7.csv |
 | [bond-fund-calculator](https://mkviz.com/bond-fund-calculator/) | [bond-fund-recovery](bond-fund-calculator/bond-fund-recovery.csv) | recover | fred_DGS7.csv |
@@ -59,8 +60,9 @@
 | [fed-rate-cut-mortgage-rates](https://mkviz.com/fed-rate-cut-mortgage-rates/) | [cut-lines](fed-rate-cut-mortgage-rates/cut-lines.csv) | lines | fred_DFEDTARU.csv, fred_DGS10.csv, fred_MORTGAGE30US.csv |
 | [fed-interest-rates](https://mkviz.com/fed-interest-rates/) | [fed-vs-10y-mortgage](fed-interest-rates/fed-vs-10y-mortgage.csv) | rowdots | fred_DGS10.csv |
 | [fed-interest-rates](https://mkviz.com/fed-interest-rates/) | [fed-2y-before-hike](fed-interest-rates/fed-2y-before-hike.csv) | hbars | fred_DGS2.csv |
-| [first-time-home-buyers](https://mkviz.com/first-time-home-buyers/) | [first-time-saving-years](first-time-home-buyers/first-time-saving-years.csv) | tracker | fred_MEHOINUSA646N.csv, fred_MSPUS.csv |
-| [first-time-home-buyers](https://mkviz.com/first-time-home-buyers/) | [first-time-2010-vs-now](first-time-home-buyers/first-time-2010-vs-now.csv) | arrows |  |
+| [first-time-home-buyer-age](https://mkviz.com/first-time-home-buyer-age/) | [first-time-saving-years](first-time-home-buyer-age/first-time-saving-years.csv) | tracker | fred_MEHOINUSA646N.csv, fred_MSPUS.csv |
+| [first-time-home-buyer-age](https://mkviz.com/first-time-home-buyer-age/) | [first-time-2010-vs-now](first-time-home-buyer-age/first-time-2010-vs-now.csv) | arrows |  |
+| [first-time-home-buyer-age](https://mkviz.com/first-time-home-buyer-age/) | [first-time-under35](first-time-home-buyer-age/first-time-under35.csv) | tracker |  |
 | [fuel-prices](https://mkviz.com/fuel-prices/) | [gas-calendar](fuel-prices/gas-calendar.csv) | calendar | fred_GASREGW.csv |
 | [fuel-prices](https://mkviz.com/fuel-prices/) | [gas-year-rules](fuel-prices/gas-year-rules.csv) | timeline |  |
 | [fuel-prices](https://mkviz.com/fuel-prices/) | [gas-after-drops](fuel-prices/gas-after-drops.csv) | fan |  |
@@ -89,8 +91,9 @@
 | [nasdaq-correction-history](https://mkviz.com/nasdaq-correction-history/) | [nasdaq-depth-ladder](nasdaq-correction-history/nasdaq-depth-ladder.csv) | ladder |  |
 | [october-inflation-rate](https://mkviz.com/october-inflation-rate/) | [october-inflation-misses](october-inflation-rate/october-inflation-misses.csv) | misses | bls_CUUR0000SA0.csv |
 | [october-inflation-rate](https://mkviz.com/october-inflation-rate/) | [october-inflation-shift](october-inflation-rate/october-inflation-shift.csv) | shift | bls_CUUR0000SA0.csv |
-| [recession-watch](https://mkviz.com/recession-watch/) | [rw-board](recession-watch/rw-board.csv) | board |  |
-| [recession-watch](https://mkviz.com/recession-watch/) | [rw-lossyears](recession-watch/rw-lossyears.csv) | years |  |
+| [is-a-recession-coming](https://mkviz.com/is-a-recession-coming/) | [rw-board](is-a-recession-coming/rw-board.csv) | board |  |
+| [is-a-recession-coming](https://mkviz.com/is-a-recession-coming/) | [rw-lossyears](is-a-recession-coming/rw-lossyears.csv) | years |  |
+| [is-a-recession-coming](https://mkviz.com/is-a-recession-coming/) | [rw-forecasters](is-a-recession-coming/rw-forecasters.csv) | pictogram |  |
 | [stock-market-recovery-time](https://mkviz.com/stock-market-recovery-time/) | [bear-market-recovery-years](stock-market-recovery-time/bear-market-recovery-years.csv) | rowdots | fred_USREC.csv |
 | [wait-for-mortgage-rates-to-drop](https://mkviz.com/wait-for-mortgage-rates-to-drop/) | [wait-payment](wait-for-mortgage-rates-to-drop/wait-payment.csv) | condbars | fred_CSUSHPINSA.csv, fred_MORTGAGE30US.csv |
 | [will-mortgage-rates-go-down](https://mkviz.com/will-mortgage-rates-go-down/) | [rate-forecast-hits](will-mortgage-rates-go-down/rate-forecast-hits.csv) | hits | fred_DGS10.csv, spf_tbond_median.csv |

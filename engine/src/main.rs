@@ -919,6 +919,16 @@ fn closer_cmd(path: &str, o: &HashMap<String, String>) -> Result<String, String>
 /// seasonal: 해마다 달별 월평균이 그해 평균보다 몇 % 높았나, 달별 중앙값과 높았던 해의 비율
 fn seasonal_cmd(path: &str, o: &HashMap<String, String>) -> Result<String, String> {
     // --detrend --base 10 --ahead 3: 추세(2×12 이동평균)를 걷고 기준 달에서 뒤 달들로 가는 계절 변화(해마다 중앙값·내려간 비율)
+    // --detrend --profile: 추세를 걷은 몫의 달별 중앙값과 그 달이 그해 가장 낮았던 해의 비율(가장 싼 달)
+    if o.contains_key("detrend") && o.contains_key("profile") {
+        let mut ps = load_with(path, o)?;
+        if let Some(from) = o.get("from").and_then(|d| series::day_number(d)) { ps.retain(|p| p.day >= from); } // 품목마다 시작이 달라 같은 기간으로
+        let (p, n) = seasonal::profile(&seasonal::detrended(&monthly_avg(&ps)));
+        let lo = (0..12).min_by(|a, b| p[*a].0.partial_cmp(&p[*b].0).unwrap()).unwrap_or(0);
+        let hi = (0..12).max_by(|a, b| p[*a].0.partial_cmp(&p[*b].0).unwrap()).unwrap_or(0);
+        let months: Vec<String> = p.iter().enumerate().map(|(k, (m, s))| format!("{{\"month\":{},\"median_vs_trend\":{},\"share_lowest\":{}}}", k + 1, num(Some(*m)), num(Some(*s)))).collect();
+        return Ok(format!("{{\"years\":{n},\"cheapest_month\":{},\"dearest_month\":{},\"swing\":{},\"months\":[{}]}}", lo + 1, hi + 1, num(Some(p[hi].0 - p[lo].0)), months.join(",")));
+    }
     if o.contains_key("detrend") {
         let d = seasonal::detrended(&monthly_avg(&load_with(path, o)?));
         let base: i64 = o.get("base").and_then(|v| v.parse().ok()).unwrap_or(10);
@@ -1545,6 +1555,23 @@ fn figure_cmd(frame: &str, path: &str, o: &HashMap<String, String>) -> Result<St
             csv = format!("item,{}\n{}", cols.join(","), rows.iter().map(|(n, v)| format!("{n},{}\n", v.iter().map(|x| format!("{x:.2}")).collect::<Vec<_>>().join(","))).collect::<String>());
             viz::season(&rows, &cols, o.get("note").map(String::as_str).unwrap_or(""), &title)
         }
+        "swing" => {
+            // 품목마다 12달의 추세 대비 몫(seasonal --detrend --profile)을 한 줄에: 가장 싼 달과 가장 비싼 달, 폭이 큰 품목부터
+            // --rows "이름:csv,이름:csv" --note "…"
+            let mut rows = vec![];
+            for spec in o.get("rows").ok_or("--rows \"이름:csv,…\"")?.split(',') {
+                let (name, file) = spec.rsplit_once(':').ok_or("--rows 항목은 이름:csv")?;
+                // --from: 품목마다 시작이 달라(1935, 1947, 1995) 같은 기간으로 맞춘다
+                let mut ps = series::load(file)?;
+                if let Some(from) = o.get("from").and_then(|d| series::day_number(d)) { ps.retain(|p| p.day >= from); }
+                let (p, _) = seasonal::profile(&seasonal::detrended(&monthly_avg(&ps)));
+                rows.push((name.to_string(), p.iter().map(|r| 100.0 * r.0).collect::<Vec<f64>>()));
+            }
+            let span = |v: &Vec<f64>| v.iter().copied().fold(f64::MIN, f64::max) - v.iter().copied().fold(f64::MAX, f64::min);
+            rows.sort_by(|a, b| span(&b.1).partial_cmp(&span(&a.1)).unwrap());
+            csv = format!("item,{}\n{}", (1..=12).map(|m| format!("m{m}")).collect::<Vec<_>>().join(","), rows.iter().map(|(n, v)| format!("{n},{}\n", v.iter().map(|x| format!("{x:.2}")).collect::<Vec<_>>().join(","))).collect::<String>());
+            viz::swing(&rows, o.get("note").map(String::as_str).unwrap_or(""), &title)
+        }
         "shift" => {
             // 빠진 달 메우기 두 방법(gapfill)의 처음 값 → 같은 달 과거 오차의 평균을 걷은 값, 범위, 기준선은 직전 달 변화율: --missing YYYY-MM [--change 12 --from ... --names "이름,이름" --ref-label "Sept."]
             let m: gapfill::Months = pts.iter().filter_map(|p| Some((gapfill::key(&p.date)?, p.value))).collect();
@@ -1700,7 +1727,7 @@ fn figure_cmd(frame: &str, path: &str, o: &HashMap<String, String>) -> Result<St
                 (y0..=y1).map(|y| (y, ends.iter().find(|e| e.0 == y).map_or(f64::NAN, |e| e.1 * scale * 100.0), false)).collect() }
                 else { ends.windows(2).filter(|w| w[1].0 >= from).map(|w| (w[1].0, (w[1].1 / w[0].1 - 1.0) * scale * 100.0, false)).collect() };
             csv = format!("year,value_pct\n{}", ys.iter().map(|(y, v, _)| if v.is_finite() { format!("{y},{v:.2}\n") } else { format!("{y},\n") }).collect::<String>());
-            viz::years(&ys, o.get("suffix").map(String::as_str).unwrap_or("%"), o.get("marks").and_then(|v| v.parse().ok()).unwrap_or(3), &title)
+            viz::years(&ys, o.get("suffix").map(String::as_str).unwrap_or("%"), o.get("marks").and_then(|v| v.parse().ok()).unwrap_or(3), o.get("label-last").and_then(|v| v.parse().ok()).unwrap_or(0), &title)
         }
         "years" => {
             // revisions 명령과 같은 해마다 평균 수정치, 경기침체 해 음영(--flag), 가장 낮은 해 --marks개 이름표
@@ -1708,7 +1735,7 @@ fn figure_cmd(frame: &str, path: &str, o: &HashMap<String, String>) -> Result<St
             let rec = flag_years(o)?;
             let ys: Vec<(i32, f64, bool)> = revisions::by_year(&rows, 10).into_iter().map(|(y, m, _)| (y, m, rec.contains(&y))).collect();
             csv = format!("year,mean_revision,recession\n{}", ys.iter().map(|(y, m, r)| format!("{y},{m:.1},{}\n", *r as u8)).collect::<String>());
-            viz::years(&ys, o.get("suffix").map(String::as_str).unwrap_or(""), o.get("marks").and_then(|v| v.parse().ok()).unwrap_or(3), &title)
+            viz::years(&ys, o.get("suffix").map(String::as_str).unwrap_or(""), o.get("marks").and_then(|v| v.parse().ok()).unwrap_or(3), o.get("label-last").and_then(|v| v.parse().ok()).unwrap_or(0), &title)
         }
         "lead" => {
             // lead 명령과 같은 구간: 줄마다 신호 시작(0)부터 사건 시작까지 막대, 사건이 아직 없으면 파랑 'so far'

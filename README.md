@@ -6,15 +6,15 @@ The calculation engine and chart data behind [MKViz](https://mkviz.com), a blog 
 
 Every number in an MKViz article that comes from our own calculation is produced by this engine, and every chart's data is published here so anyone can check it.
 
-![Bitcoin Crash History Since 2014, and How Long Each Crash Lasted](data/crypto-crash-history/bitcoin-underwater.svg)
+![The Best Time to Buy Almost Anything, Month by Month](data/best-time-to-buy/bt-swing.svg)
 
 **Latest articles**
 
+- [The Best Time to Buy Almost Anything, Month by Month](https://mkviz.com/best-time-to-buy/) · [data](data/best-time-to-buy/)
 - [Bitcoin Crash History Since 2014, and How Long Each Crash Lasted](https://mkviz.com/crypto-crash-history/) · [data](data/crypto-crash-history/)
 - [Home Affordability Index by Year and State, 1984 to 2026](https://mkviz.com/home-affordability-index/) · [data](data/home-affordability-index/)
 - [Will the Fed Raise Rates in December? After a Hold, Second Hikes Came Late](https://mkviz.com/how-long-fed-pauses/) · [data](data/how-long-fed-pauses/)
 - [Waiting for Mortgage Rates to Drop: The Payment Fell Only 4 Years in 10](https://mkviz.com/wait-for-mortgage-rates-to-drop/) · [data](data/wait-for-mortgage-rates-to-drop/)
-- [Forecasts Are a Coin Flip. Will Mortgage Rates Go Down in 2027?](https://mkviz.com/will-mortgage-rates-go-down/) · [data](data/will-mortgage-rates-go-down/)
 
 ## What's here
 

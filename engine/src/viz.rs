@@ -328,13 +328,15 @@ pub fn tracker(all: &[Point], drawn: &[Point], title: &str, suffix: &str, peaks:
         let _ = write!(s, "<text x=\"{px:.1}\" y=\"{py:.1}\" text-anchor=\"middle\" font-size=\"13\" fill=\"{INK}\" {HALO}>{} {}</text>", &p.date[..4], lab(p.value));
     }
     let (nx, ny) = (x(now.day as f64), y(now.value));
-    let nw = (4 + lab(now.value).chars().count()) as f64 * 8.0;
+    let nw = (now_label.chars().count() + 1 + lab(now.value).chars().count()) as f64 * 9.0;
     let hit = |ty: f64| boxes.iter().any(|&(a, b, c, d)| a < nx - 9.0 && b > nx - 9.0 - nw && c < ty + 2.0 && d > ty - 14.0);
     // 위·아래 중 이름표와 겹치지 않고 선을 덜 가리는 쪽(이름표 칸 안에 들어오는 선의 점 수)
-    let cover = |ty: f64| drawn.iter().filter(|p| { let (px, py) = (x(p.day as f64), y(p.value)); px > nx - 9.0 - nw && px < nx - 9.0 && py > ty - 14.0 && py < ty + 2.0 }).count() + if hit(ty) { 1000 } else { 0 };
+    // 선분 사이도 잰다(점만 세면 점 사이를 지나는 선 위에 이름표가 앉았다, 2026-12-05)
+    let cover = |ty: f64| drawn.windows(2).flat_map(|w| (0..4).map(move |k| { let t = k as f64 / 4.0; (w[0].day as f64 * (1.0 - t) + w[1].day as f64 * t, w[0].value * (1.0 - t) + w[1].value * t) }))
+        .filter(|&(d, v)| { let (px, py) = (x(d), y(v)); px > nx - 13.0 - nw && px < nx + 4.0 && py > ty - 20.0 && py < ty + 8.0 }).count() + if hit(ty) { 1000 } else { 0 };
     let span: Vec<f64> = drawn.iter().filter(|p| x(p.day as f64) > nx - 9.0 - nw).map(|p| y(p.value)).collect();
     let (top_y, bot_y) = (span.iter().cloned().fold(ny, f64::min), span.iter().cloned().fold(ny, f64::max));
-    let ty = [ny - 9.0, ny + 22.0, bot_y + 18.0, top_y - 6.0].into_iter().filter(|t| *t > T + 14.0 && *t < H - B - 2.0)
+    let ty = [ny - 9.0, ny + 22.0, bot_y + 18.0, top_y - 6.0, top_y - 24.0].into_iter().filter(|t| *t > T + 14.0 && *t < H - B - 2.0)
         .min_by_key(|t| cover(*t)).unwrap_or(ny - 9.0);
     // 이름표가 점에서 멀리 떨어지면(빈자리가 아래·위에만 있을 때) 점까지 가는 가는 선(독자: 'Now 3.9%'가 선 아래 엉뚱한 자리, 2026-11-26)
     if (ty - ny).abs() > 30.0 {
@@ -1116,7 +1118,7 @@ pub fn fit(rows: &[(String, f64, f64)], train_end: &str, labels: (&str, &str), t
 
 /// 해마다 막대(0 위·아래): 해마다 평균 수정치처럼 부호가 뜻을 갖는 값. 아래(음수)는 주황, 위는 회색, 경기침체가 있던 해는 음영,
 /// 가장 낮은 해 marks개에 '연도 값' 이름표(Cleveland & McGill: 같은 축 위치, 강조는 몇 개만).
-pub fn years(rows: &[(i32, f64, bool)], suffix: &str, marks: usize, title: &str) -> String {
+pub fn years(rows: &[(i32, f64, bool)], suffix: &str, marks: usize, last: usize, title: &str) -> String {
     const ORANGE: &str = "#eb6834";
     // 값이 NaN인 해 = 자료 없음(자리만 두고 n/a, 2026-11-30 메모리 가격: 공시에 수치가 없는 해)
     let lo = rows.iter().map(|r| r.1).filter(|v| v.is_finite()).fold(0.0, f64::min);
@@ -1135,7 +1137,7 @@ pub fn years(rows: &[(i32, f64, bool)], suffix: &str, marks: usize, title: &str)
         let _ = write!(s, "<rect x=\"{lw:.1}\" y=\"{}\" width=\"12\" height=\"12\" fill=\"{SHADE}\"/><text x=\"{:.1}\" y=\"{}\" fill=\"{INK}\" font-size=\"13\">Shaded: recession years</text>", T - 8.0, lw + 18.0, T + 2.0);
     }
     for (i, r) in rows.iter().enumerate().filter(|(_, r)| r.2) {
-        let _ = write!(s, "<rect x=\"{:.1}\" y=\"{}\" width=\"{:.1}\" height=\"{:.1}\" fill=\"{SHADE}\" opacity=\"0.7\"><title>{} recession</title></rect>", x(i), T + 16.0, bw, H - T - B - 16.0, r.0);
+        let _ = write!(s, "<rect x=\"{:.1}\" y=\"{}\" width=\"{:.1}\" height=\"{:.1}\" fill=\"{SHADE}\"><title>{} recession</title></rect>", x(i), T + 16.0, bw, H - T - B - 16.0, r.0);
     }
     let mut v = lo;
     while v <= hi + 1e-9 {
@@ -1146,7 +1148,21 @@ pub fn years(rows: &[(i32, f64, bool)], suffix: &str, marks: usize, title: &str)
     for (i, r) in rows.iter().enumerate() {
         if !r.1.is_finite() { let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"middle\" fill=\"{GRAY}\" font-size=\"10\">n/a</text>", x(i) + bw / 2.0, y(0.0) - 4.0); continue; }
         let (top, h) = if r.1 >= 0.0 { (y(r.1), y(0.0) - y(r.1)) } else { (y(0.0), y(r.1) - y(0.0)) };
-        let _ = write!(s, "<rect x=\"{:.1}\" y=\"{top:.1}\" width=\"{:.1}\" height=\"{h:.1}\" fill=\"{}\"><title>{}: {:.0}{suffix}</title></rect>", x(i) + 1.0, (bw - 2.0).max(1.0), if r.1 < 0.0 { ORANGE } else { GRAY }, r.0, r.1);
+        // --label-last N: 글이 말하는 최근 해를 파랑으로 칠하고 값을 단다(독자: 2025-26이 그림에서 안 보인다, 2026-12-05 recession-watch 세 회차)
+        let recent = last > 0 && i + last >= rows.len();
+        let _ = write!(s, "<rect x=\"{:.1}\" y=\"{top:.1}\" width=\"{:.1}\" height=\"{h:.1}\" fill=\"{}\"><title>{}: {:.0}{suffix}</title></rect>", x(i) + 1.0, (bw - 2.0).max(1.0), if recent { BLUE } else if r.1 < 0.0 { ORANGE } else { GRAY }, r.0, r.1);
+    }
+    if last > 0 && rows.len() >= last {
+        // 최근 해들은 이름표 하나로 묶어 가장 높은 막대 위에 단다(해마다 따로 달면 옆 막대와 겹쳤다, 2026-12-05)
+        let rec = &rows[rows.len() - last..];
+        // 해마다 한 줄씩 쌓고, 이름표가 가로로 덮는 막대 중 가장 높은 것 위에 단다(한 줄로 길게 쓰면 옆의 높은 막대를 가렸다, 2026-12-05)
+        let lines: Vec<String> = rec.iter().map(|r| format!("{}: {:.0}{suffix}", r.0, r.1)).collect();
+        let tw = lines.iter().map(|l| l.chars().count()).max().unwrap_or(0) as f64 * 8.0;
+        let xr = x(rows.len() - 1) + bw;
+        let top = rows.iter().enumerate().filter(|(i, _)| x(*i) + bw > xr - tw).map(|(_, r)| y(r.1.max(0.0))).fold(f64::MAX, f64::min);
+        for (k, l) in lines.iter().enumerate() {
+            let _ = write!(s, "<text x=\"{xr:.1}\" y=\"{:.1}\" text-anchor=\"end\" fill=\"{BLUE}\" font-size=\"13\" font-weight=\"600\">{l}</text>", top - 8.0 - (lines.len() - 1 - k) as f64 * 16.0);
+        }
     }
     let mut low: Vec<usize> = (0..rows.len()).filter(|&i| rows[i].1 < 0.0 && rows[i].1.is_finite()).collect();
     low.sort_by(|&a, &b| rows[a].1.partial_cmp(&rows[b].1).unwrap());
@@ -1178,10 +1194,18 @@ mod years_tests {
     #[test]
     fn years_colors_negative_and_marks_lowest() {
         let rows = vec![(2007, 5.0, false), (2008, -73.0, true), (2009, 12.0, true), (2025, -58.0, false)];
-        let s = super::years(&rows, "K", 2, "t");
+        let s = super::years(&rows, "K", 2, 0, "t");
         assert_eq!(s.matches("#eb6834").count(), 2);
         assert!(s.contains("2008 -73K") && s.contains("2025 -58K"));
         assert_eq!(s.matches("recession</title>").count(), 2);
+    }
+
+    #[test]
+    fn years_label_last_paints_recent_blue() {
+        let rows = vec![(2003, 4.0, false), (2008, 12.0, true), (2025, 8.0, false), (2026, 4.0, false)];
+        let s = super::years(&rows, "", 0, 2, "t");
+        assert!(s.contains(">2025: 8</text>") && s.contains(">2026: 4</text>"));
+        assert_eq!(s.matches("fill=\"#2563eb\"><title>").count(), 2);
     }
 }
 
@@ -3506,5 +3530,51 @@ mod tiles_test {
         assert!(svg.contains(">TX<") && svg.contains(">62%<") && svg.contains("under 25%") && svg.contains("50%+"));
         assert!(svg.contains("fill=\"#1e3a8a\"") && svg.contains("fill=\"#bfdbfe\"")); // CA 가장 진함, TX 둘째 구간
         assert!(super::tile_pos("ZZ").is_none() && super::tile_pos("DC").is_some());
+    }
+}
+
+/// 달별 흔들림(swing): 품목마다 한 줄, 12달의 추세 대비 몫을 같은 가로축 위 작은 점으로, 가장 싼 달(파랑)과 가장 비싼 달(진회색)에 달 이름과 값.
+/// "몇 월이 가장 싼가"와 "그 달이 얼마나 중요한가(폭)"를 한 번에(Cleveland & McGill: 같은 축 위치 비교). rows는 % 단위, 폭이 큰 순서로 온다.
+pub fn swing(rows: &[(String, Vec<f64>)], note: &str, title: &str) -> String {
+    const MON: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    let name_w = rows.iter().map(|r| r.0.chars().count()).max().unwrap_or(6) as f64 * 7.4 + 12.0;
+    let (l, r, top, row) = (name_w + 66.0, 86.0, if note.is_empty() { 40.0 } else { 62.0 }, 30.0);
+    let h = top + row * rows.len() as f64 + 24.0;
+    let lo = rows.iter().flat_map(|r| r.1.iter().copied()).fold(0.0, f64::min);
+    let hi = rows.iter().flat_map(|r| r.1.iter().copied()).fold(0.0, f64::max);
+    let x = |v: f64| l + (v - lo) / (hi - lo).max(1e-9) * (W - l - r);
+    let mut s = head(title).replacen(&format!("0 0 {W} {H}\" width=\"{W}\" height=\"{H}\""), &format!("0 0 {W} {h}\" width=\"{W}\" height=\"{h}\""), 1);
+    if !note.is_empty() {
+        let _ = write!(s, "<text x=\"8\" y=\"20\" fill=\"{INK}\" font-size=\"14\">{}</text>", note.replace('&', "&amp;"));
+    }
+    // 0선: 그 품목의 평소 값(추세)
+    let _ = write!(s, "<line x1=\"{0:.1}\" x2=\"{0:.1}\" y1=\"{1:.1}\" y2=\"{2:.1}\" stroke=\"{GRAY}\" stroke-dasharray=\"3 3\"/><text x=\"{0:.1}\" y=\"{3:.1}\" text-anchor=\"middle\" fill=\"{INK}\" font-size=\"13\">usual price</text>",
+                   x(0.0), top - 6.0, h - 22.0, top - 12.0);
+    for (i, (name, v)) in rows.iter().enumerate() {
+        let y = top + row * i as f64 + row / 2.0;
+        let (mi, ma) = ((0..12).min_by(|a, b| v[*a].partial_cmp(&v[*b]).unwrap()).unwrap(), (0..12).max_by(|a, b| v[*a].partial_cmp(&v[*b]).unwrap()).unwrap());
+        let _ = write!(s, "<text x=\"8\" y=\"{:.1}\" fill=\"{INK}\" font-size=\"14\">{}</text><line x1=\"{:.1}\" x2=\"{:.1}\" y1=\"{y:.1}\" y2=\"{y:.1}\" stroke=\"{SHADE}\" stroke-width=\"6\" stroke-linecap=\"round\"/>",
+                       y + 5.0, name.replace('&', "&amp;"), x(v[mi]), x(v[ma]));
+        for (k, val) in v.iter().enumerate() {
+            if k == mi || k == ma { continue; }
+            let _ = write!(s, "<circle cx=\"{:.1}\" cy=\"{y:.1}\" r=\"2.5\" fill=\"{GRAY}\"><title>{name} {}: {:+.1}%</title></circle>", x(*val), MON[k], val);
+        }
+        let _ = write!(s, "<circle cx=\"{:.1}\" cy=\"{y:.1}\" r=\"5\" fill=\"{BLUE}\" stroke=\"#fff\" stroke-width=\"2\"/><text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"end\" fill=\"{BLUE}\" font-size=\"13\" font-weight=\"600\">{} {:.1}%</text>",
+                       x(v[mi]), x(v[mi]) - 8.0, y + 4.5, MON[mi], v[mi]);
+        let _ = write!(s, "<circle cx=\"{:.1}\" cy=\"{y:.1}\" r=\"5\" fill=\"#334155\" stroke=\"#fff\" stroke-width=\"2\"/><text x=\"{:.1}\" y=\"{:.1}\" fill=\"#334155\" font-size=\"13\">{} +{:.1}%</text>",
+                       x(v[ma]), x(v[ma]) + 8.0, y + 4.5, MON[ma], v[ma].max(0.0));
+    }
+    s.push_str("</svg>");
+    s
+}
+
+#[cfg(test)]
+mod swing_test {
+    #[test]
+    fn swing_labels_cheapest_and_dearest() {
+        let mut v = vec![0.0; 12];
+        v[11] = -8.7; v[6] = 5.3;
+        let svg = super::swing(&[("Hotels".to_string(), v)], "n", "t");
+        assert!(svg.contains(">Dec -8.7%<") && svg.contains(">Jul +5.3%<") && svg.contains("usual price"));
     }
 }
