@@ -11,10 +11,10 @@ Every number in an MKViz article that comes from our own calculation is produced
 **Latest articles**
 
 - [Do CDs Beat Inflation? Six Decades of CD Rates History](https://mkviz.com/cd-rates-history/) · [data](data/cd-rates-history/)
-- [The Best Time to Buy Almost Anything, Month by Month](https://mkviz.com/best-time-to-buy/) · [data](data/best-time-to-buy/)
 - [Bitcoin Crash History Since 2014, and How Long Each Crash Lasted](https://mkviz.com/crypto-crash-history/) · [data](data/crypto-crash-history/)
 - [Home Affordability Index by Year and State, 1984 to 2026](https://mkviz.com/home-affordability-index/) · [data](data/home-affordability-index/)
 - [Will the Fed Raise Rates in December? After a Hold, Second Hikes Came Late](https://mkviz.com/how-long-fed-pauses/) · [data](data/how-long-fed-pauses/)
+- [Waiting for Mortgage Rates to Drop: The Payment Fell Only 4 Years in 10](https://mkviz.com/wait-for-mortgage-rates-to-drop/) · [data](data/wait-for-mortgage-rates-to-drop/)
 
 ## What's here
 

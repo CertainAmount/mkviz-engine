@@ -1,4 +1,4 @@
-# [The Best Time to Buy Almost Anything, Month by Month](https://mkviz.com/best-time-to-buy/)
+# [best-time-to-buy](https://mkviz.com/best-time-to-buy/)
 
 ## Research note
 

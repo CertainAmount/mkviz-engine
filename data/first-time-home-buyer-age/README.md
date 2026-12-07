@@ -1,4 +1,4 @@
-# [First-Time Home Buyer Age: 40 in One Count, 34 in Another](https://mkviz.com/first-time-home-buyer-age/)
+# [first-time-home-buyer-age](https://mkviz.com/first-time-home-buyer-age/)
 
 ## Research note
 
