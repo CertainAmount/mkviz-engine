@@ -1,0 +1,1 @@
+{"frame":"lines","input":"data/series/fred_CD6M.csv","params":{"colors":"#2563eb,#eb6834","minus":"data/series/fred_CPIAUCSL.csv","minus-pct-change":"12","name":"Market CD, to 2013","series":"data/series/fred_CD12NRNJ.csv,data/series/fred_NDR12MCD.csv|Bank CD|real=data/series/fred_CPIAUCSL.csv","title":"CD rates after inflation since 1964","to":"2026-09-30"}}

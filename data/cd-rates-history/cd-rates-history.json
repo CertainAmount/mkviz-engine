@@ -1,0 +1,1 @@
+{"frame":"lines","input":"data/series/fred_TB3MS.csv","params":{"colors":"#0f172a,#eb6834,#16a34a,#2563eb","from":"1964-06-01","name":"T-bill","series":"data/series/fred_CD12NRNJ.csv,data/series/fred_NDR12MCD.csv|Bank CD;data/series/fred_CPIAUCSL.csv|Inflation|pct=12;data/series/fred_CD6M.csv|Market CD, to 2013","title":"CD rates, Treasury bills and inflation since 1964"}}

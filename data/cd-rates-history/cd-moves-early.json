@@ -1,0 +1,1 @@
+{"frame":"lines","input":"data/series/fred_DFEDTARU.csv","params":{"colors":"#64748b,#0f172a,#eb6834","from":"2021-06-01","mark":"2022-03-17|First hike","name":"Fed rate","series":"data/series/fred_DGS1.csv|1-yr rate;data/series/fred_CD12NRNJ.csv,data/series/fred_NDR12MCD.csv|Bank CD","title":"In 2022 the 1-year rate moved first, the bank CD last","to":"2023-12-31"}}

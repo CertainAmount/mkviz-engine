@@ -56,6 +56,7 @@
 //!   passthrough <leader.csv> --follower <csv> [--threshold 0.20 --window 63 --forward 14,28,56,91]
 //!       선행 지표(유가)가 window개 점 안에서 threshold 이상 오른 날·내린 날마다, 후행 지표(휘발유)가 N일 뒤 얼마나 따라왔나.
 //!       오를 때와 내릴 때를 나눠 중앙값을 낸다(반영의 비대칭, '로켓과 깃털' 시험).
+//!   beta <rate.csv>[,<newer.csv>] --follower <csv>[,<newer.csv>] [--after 0,182,365]   사이클마다 따라가는 금리(은행 CD·저축)가 움직인 폭 ÷ 정책 금리 변화(예금 베타), 방향별 중앙값
 //!   cycles <rate.csv>[,<newer.csv>] [--flag <usrec.csv> --within 730]
 //!       정책 금리 사이클(같은 방향 변화 묶음): 방향, 첫·마지막 변화일, 횟수, 몇 %p, 앞 사이클 끝에서 며칠 뒤(gap_days), 첫 변화에서 두 번째까지 며칠(second_days). --flag: 첫 변화 뒤 within일 안에 침체가 있었나.
 //!       여러 파일은 이어 붙인다(DFEDTAR 1982-2008 + DFEDTARU 2008-).
@@ -184,6 +185,8 @@ fn load_with(path: &str, o: &HashMap<String, String>) -> Result<Vec<series::Poin
     // --fill-gaps: 한 달 빈 곳을 앞뒤 달 기하평균으로(2025년 10월 CPI: 셧다운으로 조사 없음)
     let pts = if o.contains_key("fill-gaps") { series::fill_months(&pts) } else { pts };
     let pts = match o.get("splice") { Some(old) => series::splice(&pts, &series::load(old)?), None => pts };
+    // --prepend <csv>: 단위가 같은 옛 계열을 비율 조정 없이 앞에 붙인다(은행 평균 금리 2009~2021 + 2021~)
+    let pts = match o.get("prepend") { Some(old) => series::prepend(&pts, &series::load(old)?), None => pts };
     // --deflate <물가지수 csv>: 오늘 달러로 바꾼 실질 값(예: 금의 1980년 고점은 물가를 빼면 언제 넘었나)
     let pts = match o.get("deflate") { Some(c) => series::deflate(&pts, &series::load(c)?), None => pts };
     // --avg n: n개 이동 평균(계절이 큰 월별 계열을 해 단위로 견줄 때)
@@ -200,7 +203,7 @@ fn load_with(path: &str, o: &HashMap<String, String>) -> Result<Vec<series::Poin
     // --minus-pct-change n: 빼는 계열을 n달 전 대비 변화율(%)로 바꾼 뒤 뺀다(기준금리 - 1년 물가 상승률 = 실질 기준금리)
     let scaled = |c: &str| -> Result<Vec<series::Point>, String> {
         let k: f64 = o.get("minus-scale").and_then(|v| v.parse().ok()).unwrap_or(1.0);
-        let by = series::load(c)?;
+        let by = join_paths(c)?; // --minus 옛.csv,새.csv: 단위가 같은 두 파일을 이어 뺀다(T-bill - 은행 CD 2009~2021 + 2021~)
         let by = match o.get("minus-pct-change").and_then(|v| v.parse().ok()) {
             Some(n) => series::change_over(&by, n).into_iter().map(|p| series::Point { value: p.value * 100.0, ..p }).collect(),
             None => by,
@@ -1160,12 +1163,19 @@ fn figure_cmd(frame: &str, path: &str, o: &HashMap<String, String>) -> Result<St
             let first_name = o.get("name").cloned().unwrap_or("Series".into());
             sers.push((first_name, pts.iter().filter(|p| p.day >= from && p.day <= to).map(|p| (p.day, p.value)).collect()));
             for spec in o.get("series").map(String::as_str).unwrap_or("").split(';').filter(|x| !x.is_empty()) {
-                // 경로|이름[|bond=7]: 금리 계열을 만기 m년 채권 펀드 지수로(날마다 다시 값을 매김) 바꿔 그린다
+                // 경로|이름[|bond=7|pct=12|real=cpi.csv]: 금리 계열을 만기 m년 채권 펀드 지수로(날마다 다시 값을 매김) 바꿔 그린다
                 let mut parts = spec.splitn(3, '|');
                 let path = parts.next().unwrap_or(spec);
                 let name = parts.next().unwrap_or(path);
-                let mut sp = series::load(path)?;
-                if let Some(m) = parts.next().and_then(|x| x.strip_prefix("bond=")).and_then(|m| m.parse::<f64>().ok()) { sp = bond::daily_index(&sp, m); }
+                let mut sp = join_paths(path)?; // 옛.csv,새.csv: 단위가 같은 계열을 그대로 잇는다(FDIC 은행 평균 2009~2021 + 2021~)
+                // 경로|이름|pct=12: 지수를 n달 변화율(%)로(물가지수 → 1년 물가 상승률을 금리와 한 축에, 2026-12-07 CD 금리 역사)
+                match parts.next() {
+                    Some(x) if x.starts_with("bond=") => { if let Ok(m) = x[5..].parse::<f64>() { sp = bond::daily_index(&sp, m); } }
+                    Some(x) if x.starts_with("pct=") => { if let Ok(n) = x[4..].parse::<usize>() { sp = series::change_over(&sp, n).into_iter().map(|p| series::Point { value: p.value * 100.0, ..p }).collect(); } }
+                    // 경로|이름|real=<물가지수.csv>: 금리에서 그달 1년 물가 상승률(%)을 뺀 실질 금리(2026-12-07 CD 금리 역사 리드 그림)
+                    Some(x) if x.starts_with("real=") => { let cpi = series::change_over(&series::load(&x[5..])?, 12).into_iter().map(|p| series::Point { value: p.value * 100.0, ..p }).collect::<Vec<_>>(); sp = series::minus(&sp, &cpi); }
+                    _ => {}
+                }
                 sers.push((name.to_string(), sp.iter().filter(|p| p.day >= from && p.day <= to).map(|p| (p.day, p.value)).collect()));
             }
             // --rebase: 계열마다 첫 값 대비 변화(%)로, 같은 날에서 출발한 주식과 채권을 한 축에 놓는다
@@ -1196,7 +1206,8 @@ fn figure_cmd(frame: &str, path: &str, o: &HashMap<String, String>) -> Result<St
             // 분기 말 날짜(3·6·9·12월)만 있는 자료는 반년 눈금(1·7월)이 비었다: 2년이 넘으면 해 눈금(2026-11-29 클라우드 이익 그림)
             let quarterly = firsts.iter().all(|p| matches!(&p.date[5..7], "03" | "06" | "09" | "12"));
             if span > 1460 || (quarterly && span > 730) {
-                let every = if span > 365 * 20 { 5 } else if span > 365 * 10 { 2 } else { 1 };
+                // 40년이 넘으면 10년마다(60년에 5년 눈금이면 글자가 붙었다, 2026-12-07 CD 금리 역사)
+                let every = if span > 365 * 40 { 10 } else if span > 365 * 20 { 5 } else if span > 365 * 10 { 2 } else { 1 };
                 let mut last_y = String::new();
                 ticks = firsts.iter().filter_map(|p| {
                     let yv = &p.date[..4];
@@ -1207,6 +1218,16 @@ fn figure_cmd(frame: &str, path: &str, o: &HashMap<String, String>) -> Result<St
                     if first && &p.date[5..7] > "03" { return None; }
                     (yv.parse::<i64>().ok()? % every == 0).then(|| (p.day, yv.to_string()))
                 }).collect();
+                // 다른 계열이 첫 계열보다 뒤까지 가면(시장 CD 2013년까지 + 은행 CD 2026년까지) 그 해들의 눈금도 잇는다(2026-12-07: 눈금이 2010에서 멈췄다)
+                let last_day = sers.iter().filter_map(|s| s.1.last().map(|p| p.0)).max().unwrap_or(0);
+                if let Some(&(ld, ref ly)) = ticks.last() {
+                    let mut y: i64 = ly.parse().unwrap_or(0) + every;
+                    while let Some(d) = series::day_number(&format!("{y}-01-01")) {
+                        if d > last_day || d <= ld { break; }
+                        ticks.push((d, y.to_string()));
+                        y += every;
+                    }
+                }
             }
             let colors: Vec<&str> = o.get("colors").map(|c| c.split(',').collect()).unwrap_or_default();
             // --band "YYYY-MM-DD,YYYY-MM-DD|이름": 글이 짚는 구간을 옅게 칠한다
@@ -2247,6 +2268,42 @@ fn cycles_cmd(paths: &str, o: &HashMap<String, String>) -> Result<String, String
     Ok(j)
 }
 
+/// 여러 파일을 이어 붙인다(앞 파일 마지막 날 뒤의 점만): 정책 금리(DFEDTAR+DFEDTARU), 은행 평균 금리(FDIC 옛·새 방식)
+fn join_paths(paths: &str) -> Result<Vec<series::Point>, String> {
+    let mut pts: Vec<series::Point> = Vec::new();
+    for p in paths.split(',') {
+        let mut q = series::load(p)?;
+        if let Some(last) = pts.last().map(|x| x.day) { q.retain(|x| x.day > last); }
+        pts.extend(q);
+    }
+    Ok(pts)
+}
+
+/// beta: 정책 금리 사이클마다 따라가는 금리(--follower, 쉼표로 이어 붙임)가 마지막 변화 뒤 after일까지 움직인 폭과 베타(예금 베타).
+/// 따라가는 자료가 시작 전에 없으면 그 사이클은 뺀다. 방향별 베타 중앙값(끝난 사이클만).
+fn beta_cmd(paths: &str, o: &HashMap<String, String>) -> Result<String, String> {
+    let pol = join_paths(paths)?;
+    let f = join_paths(o.get("follower").ok_or("--follower <csv>[,<newer.csv>] 가 필요")?)?;
+    let afters: Vec<i64> = o.get("after").map(|v| v.split(',').filter_map(|x| x.parse().ok()).collect()).unwrap_or(vec![0, 182, 365]);
+    let mut rows = Vec::new();
+    let mut by_dir: HashMap<(bool, i64), Vec<f64>> = HashMap::new();
+    for c in cycles::cycles(&pol) {
+        let parts: Vec<String> = afters.iter().filter_map(|&a| {
+            let (f0, f1, b, done) = cycles::beta(&c, &f, a)?;
+            if done { by_dir.entry((c.up, a)).or_default().push(b); }
+            Some(format!("{{\"after\":{a},\"from\":{},\"to\":{},\"change\":{},\"beta\":{},\"complete\":{done}}}", num(Some(f0)), num(Some(f1)), num(Some(f1 - f0)), num(Some(b))))
+        }).collect();
+        if parts.is_empty() { continue; }
+        rows.push(format!("{{\"direction\":{},\"start\":{},\"end\":{},\"policy_from\":{},\"policy_to\":{},\"policy_change\":{},\"follower\":[{}]}}",
+            s(if c.up { "up" } else { "down" }), s(&c.start), s(&c.end), num(Some(c.from)), num(Some(c.to)), num(Some(c.to - c.from)), parts.join(",")));
+    }
+    let med: Vec<String> = afters.iter().flat_map(|&a| [true, false].map(|up| {
+        let v = by_dir.get(&(up, a)).cloned().unwrap_or_default();
+        format!("{{\"direction\":{},\"after\":{a},\"n\":{},\"median_beta\":{}}}", s(if up { "up" } else { "down" }), v.len(), num(stats::median(&v)))
+    })).collect();
+    Ok(format!("{{\"cycles\":[{}],\"median\":[{}]}}", rows.join(","), med.join(",")))
+}
+
 pub fn monthly_payment(loan: f64, annual_pct: f64, years: f64) -> f64 {
     let (r, n) = (annual_pct / 1200.0, years * 12.0);
     if r == 0.0 { loan / n } else { loan * r / (1.0 - (1.0 + r).powf(-n)) }
@@ -2353,11 +2410,20 @@ fn rebounds_cmd(path: &str, o: &HashMap<String, String>) -> Result<String, Strin
 fn yearly_cmd(path: &str, o: &HashMap<String, String>) -> Result<String, String> {
     // --afford면 몫 계열로 해마다(구매 부담 지수 연도 표, 2026-12-03)
     let pts = if o.contains_key("afford") { load_with(path, o)? } else { series::load(path)? };
+    // --prepend <옛.csv>: 단위가 같은 옛 계열을 앞에 잇는다. --times k: 값에 k를 곱한다(세후 금리 = 금리 × (1 - 세율), 2026-12-07)
+    let pts = match o.get("prepend") { Some(old) if !o.contains_key("afford") => series::prepend(&pts, &series::load(old)?), _ => pts };
+    let pts: Vec<series::Point> = match o.get("times").and_then(|v| v.parse::<f64>().ok()) { Some(k) if !o.contains_key("afford") => pts.into_iter().map(|p| series::Point { value: p.value * k, ..p }).collect(), _ => pts };
     let gap = match o.get("minus") {
         Some(c) => {
             // --minus-scale k: 빼는 계열에 k를 곱한다(휘발유 - 원유/42)
             let k: f64 = o.get("minus-scale").and_then(|v| v.parse().ok()).unwrap_or(1.0);
-            let by: Vec<series::Point> = series::load(c)?.into_iter().map(|p| series::Point { value: p.value * k, ..p }).collect();
+            let by = series::load(c)?;
+            // --minus-pct-change n: 빼는 계열을 n달 변화율(%)로(예금 금리 - 1년 물가 = 해마다 실질 수익률, 2026-12-07 CD 금리 역사)
+            let by = match o.get("minus-pct-change").and_then(|v| v.parse().ok()) {
+                Some(n) => series::change_over(&by, n).into_iter().map(|p| series::Point { value: p.value * 100.0, ..p }).collect(),
+                None => by,
+            };
+            let by: Vec<series::Point> = by.into_iter().map(|p| series::Point { value: p.value * k, ..p }).collect();
             Some(match o.get("minus-window").and_then(|v| v.parse().ok()) { Some(n) => series::minus_window(&pts, &by, n), None => series::minus(&pts, &by) })
         }
         None => None,
@@ -2419,6 +2485,7 @@ fn with_meta(j: String, cmd: &str, path: &str, o: &HashMap<String, String>) -> S
         "recession-prob" => "Probit model of a recession the given months ahead on the monthly average 10-year minus 3-month Treasury spread (Estrella and Mishkin form), fitted on our FRED data; in-sample.",
         "analogs" => "Nearest past months to today on the standardized values of the listed series, at least the exclusion window apart (nearest-neighbor analogs).",
         "passthrough" => "For every rise or fall of the threshold or more in the leading series within the window, the later change in the following series from the day the threshold was crossed, divided by the size of the leading move (pass-through).",
+        "beta" => "Deposit beta: for every policy-rate cycle (consecutive target changes in one direction), the change in the follower rate from the day before the first move to the given days after the last move, divided by the policy change; cycles the follower does not cover from the start are left out; medians use completed windows only.",
         "cycles" => "Policy-rate cycles: consecutive target-rate changes in the same direction grouped together; a new cycle starts when the direction reverses.",
         "export" => "Month-end values for the reader tool, carried forward over gaps.",
         "closer" => "For every month with both forecasts, the absolute gap between each forecast (--a, --b) and the target n months later (--ahead); reported as the mean gap of each and the share of months forecast a was closer. With --change n, all three are n-month percent changes; --min-gap keeps only months where forecast b exceeded forecast a by at least that much. --also adds more forecasts scored on the same months (only months where every forecast exists), each with its mean gap, the share of months it was closer than a and than b, and the share it was the closest of all.",
@@ -2507,6 +2574,7 @@ fn main() {
         ("recession-prob", Some(p), _) => recession_cmd(p, &opt).map(|j| with_meta(j, cmd, p, &opt)),
         ("analogs", Some(p), _) => analogs_cmd(p, &opt).map(|j| with_meta(j, cmd, p.split(',').next().unwrap(), &opt)),
         ("passthrough", Some(p), _) => passthrough_cmd(p, &opt).map(|j| with_meta(j, cmd, p, &opt)),
+        ("beta", Some(p), _) => beta_cmd(p, &opt).map(|j| with_meta(j, cmd, p.split(',').next().unwrap(), &opt)),
         ("cycles", Some(p), _) => cycles_cmd(p, &opt).map(|j| with_meta(j, cmd, p.split(',').next().unwrap(), &opt)),
         ("payment", _, _) => payment_cmd(&opt),
         ("catchup", Some(p), _) => catchup_cmd(p, &opt).map(|j| with_meta(j, cmd, p, &opt)),

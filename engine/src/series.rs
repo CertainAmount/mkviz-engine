@@ -53,10 +53,20 @@ pub fn splice(new: &[Point], old: &[Point]) -> Vec<Point> {
     let Some(first) = new.first() else { return old.to_vec() };
     let Some(anchor) = old.iter().filter(|p| p.day <= first.day).last() else { return new.to_vec() };
     // 하루 값이 아니라 이음 달의 평균으로 맞춘다(하루 값 하나로 맞추면 결과가 이음 날의 잡음에 흔들린다)
-    let next = old.iter().find(|p| p.day > anchor.day).map_or(i64::MAX, |p| p.day);
+    // 옛 계열이 이음 날 전에 끝나면 다음 옛 값이 없다: 그때도 새 계열의 첫 한 달(31일)만 본다(2026-12-07: 끝난 FDIC 옛 계열을 이을 때
+    // 새 계열 전체 평균으로 비율을 잡아 옛 구간이 약 9배로 부풀었다)
+    let next = old.iter().find(|p| p.day > anchor.day).map_or(i64::MAX, |p| p.day).min(first.day + 31);
     let month: Vec<f64> = new.iter().take_while(|p| p.day < next).map(|p| p.value).collect();
     let k = month.iter().sum::<f64>() / month.len() as f64 / anchor.value;
     let mut out: Vec<Point> = old.iter().filter(|p| p.day < first.day).map(|p| Point { value: p.value * k, ..p.clone() }).collect();
+    out.extend_from_slice(new);
+    out
+}
+
+/// 단위가 같은 두 계열을 그대로 잇는다(비율 조정 없음): 새 계열이 시작하기 전의 옛 값만 앞에 붙인다(FDIC 은행 평균 금리 옛·새 방식, %).
+pub fn prepend(new: &[Point], old: &[Point]) -> Vec<Point> {
+    let Some(first) = new.first() else { return old.to_vec() };
+    let mut out: Vec<Point> = old.iter().filter(|p| p.day < first.day).cloned().collect();
     out.extend_from_slice(new);
     out
 }
@@ -250,6 +260,17 @@ mod tests {
         let s = splice(&new, &old);
         assert_eq!(s.len(), 5);
         assert!((s[0].value - 100.0).abs() < 1e-9 && (s[1].value - 200.0).abs() < 1e-9 && s[2].value == 200.0);
+    }
+
+    #[test]
+    fn splice_when_old_ends_before_new_uses_first_month_only() {
+        // 옛 계열이 이음 날 전에 끝나면 새 계열 첫 한 달 평균으로만 맞춘다(뒤 값 10은 비율에 들어가지 않는다)
+        let old = parse("d,v\n2021-03-01,1\n2021-03-29,0.14\n");
+        let new = parse("d,v\n2021-04-01,0.14\n2021-06-01,0.13\n2022-05-01,10\n");
+        let s = splice(&new, &old);
+        assert!((s[1].value - 0.14).abs() < 1e-9 && (s[0].value - 1.0).abs() < 1e-9);
+        let j = prepend(&new, &old);
+        assert_eq!((j.len(), j[1].value, j[2].value), (5, 0.14, 0.14));
     }
 
     #[test]

@@ -12,6 +12,12 @@
 | [bond-fund-calculator](https://mkviz.com/bond-fund-calculator/) | [bond-yield-recent](bond-fund-calculator/bond-yield-recent.csv) | recent | fred_DGS7.csv |
 | [bond-fund-calculator](https://mkviz.com/bond-fund-calculator/) | [bond-fund-underwater](bond-fund-calculator/bond-fund-underwater.csv) | underwater | fred_DGS7.csv |
 | [bond-fund-calculator](https://mkviz.com/bond-fund-calculator/) | [bond-fund-recovery](bond-fund-calculator/bond-fund-recovery.csv) | recover | fred_DGS7.csv |
+| [cd-rates-history](https://mkviz.com/cd-rates-history/) | [cd-after-inflation](cd-rates-history/cd-after-inflation.csv) | lines | fred_CD12NRNJ.csv, fred_CD6M.csv, fred_CPIAUCSL.csv, fred_NDR12MCD.csv |
+| [cd-rates-history](https://mkviz.com/cd-rates-history/) | [cd-rates-history](cd-rates-history/cd-rates-history.csv) | lines | fred_CD12NRNJ.csv, fred_CD6M.csv, fred_CPIAUCSL.csv, fred_NDR12MCD.csv, fred_TB3MS.csv |
+| [cd-rates-history](https://mkviz.com/cd-rates-history/) | [cd-beat-inflation](cd-rates-history/cd-beat-inflation.csv) | hbars |  |
+| [cd-rates-history](https://mkviz.com/cd-rates-history/) | [cd-fed-follow](cd-rates-history/cd-fed-follow.csv) | rowdots |  |
+| [cd-rates-history](https://mkviz.com/cd-rates-history/) | [cd-moves-early](cd-rates-history/cd-moves-early.csv) | lines | fred_CD12NRNJ.csv, fred_DFEDTARU.csv, fred_DGS1.csv, fred_NDR12MCD.csv |
+| [cd-rates-history](https://mkviz.com/cd-rates-history/) | [cd-tbill-gap](cd-rates-history/cd-tbill-gap.csv) | lines | fred_CD12NRNJ.csv, fred_NDR12MCD.csv, fred_TB3MS.csv |
 | [crypto-crash-history](https://mkviz.com/crypto-crash-history/) | [bitcoin-underwater](crypto-crash-history/bitcoin-underwater.csv) | underwater | fred_CBBTCUSD.csv |
 | [crypto-crash-history](https://mkviz.com/crypto-crash-history/) | [bitcoin-bear-paths](crypto-crash-history/bitcoin-bear-paths.csv) | paths | fred_CBBTCUSD.csv |
 | [fed-funds-rate-history](https://mkviz.com/fed-funds-rate-history/) | [fed-funds-tracker](fed-funds-rate-history/fed-funds-tracker.csv) | tracker | fred_DFF.csv |

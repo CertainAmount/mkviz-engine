@@ -2029,7 +2029,9 @@ pub fn lines_unit(series: &[(String, Vec<(i64, f64)>)], mark: Option<(i64, &str)
         let _ = write!(s, "<line x1=\"{xm:.1}\" x2=\"{xm:.1}\" y1=\"{:.1}\" y2=\"{:.1}\" stroke=\"{GRAY}\" stroke-dasharray=\"4 3\"/><text x=\"{xm:.1}\" y=\"{:.1}\" text-anchor=\"middle\" fill=\"{INK}\" font-size=\"13\" font-weight=\"600\">{}</text>", t - 4.0, H - b, t - 8.0, name.replace('&', "&amp;"));
     }
     // 끝 이름표 자리: 겹치면 18px 이상 벌린다
-    let mut ends: Vec<(usize, f64)> = series.iter().enumerate().filter_map(|(k, s)| s.1.last().map(|p| (k, y(p.1)))).collect();
+    // 그림 끝보다 한참 먼저 끝나는 계열(시장 CD 2013년까지)은 이름표를 오른쪽 끝이 아니라 그 선의 끝에 단다
+    let early = |s: &(String, Vec<(i64, f64)>)| s.1.last().map_or(false, |p| p.0 < d1 - (d1 - d0) / 20);
+    let mut ends: Vec<(usize, f64)> = series.iter().enumerate().filter(|(_, s)| !early(s)).filter_map(|(k, s)| s.1.last().map(|p| (k, y(p.1)))).collect();
     ends.sort_by(|a, b| a.1.partial_cmp(&b.1).unwrap());
     for k in 1..ends.len() { if ends[k].1 - ends[k - 1].1 < 18.0 { ends[k].1 = ends[k - 1].1 + 18.0; } }
     for (k, (name, pts)) in series.iter().enumerate() {
@@ -2042,6 +2044,12 @@ pub fn lines_unit(series: &[(String, Vec<(i64, f64)>)], mark: Option<(i64, &str)
         // 부호는 변화 그림(--rebase: 모든 선이 0에서 시작)에만. 수준값이 음수까지 내려가는 그림(순차입 비중)에 '+4.0%'가 붙었다
         let is_change = series.iter().all(|s| s.1.first().map_or(false, |p| p.1.abs() < 1e-9));
         let lab = if usd_b { format!("${lastv:.0}B") } else if !is_change && hi - lo > 30.0 { format!("{lastv:.0}%") } else if is_change && lo < 0.0 && hi > 0.0 { format!("{}{lastv:.1}%", if lastv > 0.0 { "+" } else { "" }) } else { format!("{lastv:.2}%") };
+        if early(&series[k]) {
+            // 일찍 끝난 선: 끝 점 아래(자리가 없으면 위)에 이름만. 위에 두면 그 앞 해들의 다른 선과 겹쳤다(값은 그 선의 마지막 해라 오른쪽 끝 값들과 섞이지 않게)
+            let (ex, ey) = pts.last().map_or((0.0, 0.0), |p| (x(p.0), y(p.1)));
+            let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"end\" fill=\"{c}\" font-size=\"13\" font-weight=\"600\">{}</text>", ex - 30.0, if ey + 22.0 < H - b - 4.0 { ey + 22.0 } else { ey - 10.0 }, name.replace('&', "&amp;"));
+            continue;
+        }
         let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" fill=\"{c}\" font-size=\"13\" font-weight=\"600\">{} {lab}</text>", W - r + 6.0, ly + 4.0, name.replace('&', "&amp;"));
     }
     for (d, lab) in ticks {
@@ -2175,7 +2183,8 @@ pub fn rowdots(rows: &[(String, Vec<f64>)], marks: &[String], unit: &str, line: 
     const C: [&str; 4] = ["#94a3b8", "#2563eb", "#eb6834", "#0f172a"];
     let all: Vec<f64> = rows.iter().flat_map(|r| r.1.iter().cloned()).collect();
     let lo = all.iter().cloned().fold(0.0_f64, f64::min) * 1.1;
-    let hi = all.iter().cloned().fold(0.0_f64, f64::max) * 1.1;
+    let share = unit == "share"; // 몫(0~1, 연준 움직임 중 따라간 몫): 눈금에 + 부호 없이, 기준선까지 축을 넓힌다(2026-12-07 예금 베타)
+    let hi = all.iter().cloned().fold(0.0_f64, f64::max).max(line.map_or(0.0, |l| l.0)) * 1.1;
     let (l, r, t, b) = (118.0, 20.0, T + 22.0, 52.0);
     let x = |v: f64| l + (v - lo) / (hi - lo).max(1e-9) * (W - l - r);
     // 줄이 많으면(24줄 IPO 표) 줄마다 22px를 지키도록 높이를 늘린다(2026-12-01: 280px에 24줄이면 이름이 겹쳤다)
@@ -2183,19 +2192,21 @@ pub fn rowdots(rows: &[(String, Vec<f64>)], marks: &[String], unit: &str, line: 
     let rh = (hh - t - b) / rows.len().max(1) as f64;
     let mut s = head(title).replacen(&format!("viewBox=\"0 0 {W} {H}\" width=\"{W}\" height=\"{H}\""), &format!("viewBox=\"0 0 {W} {hh}\" width=\"{W}\" height=\"{hh}\""), 1);
     // points: 값이 %p(금리 변화)일 때 눈금을 1 pt 단위로
-    let steps: &[f64] = if points { &[0.5, 1.0, 2.0] } else if years { &[1.0, 2.0, 5.0] } else { &[0.02, 0.05, 0.1] };
+    let steps: &[f64] = if points { &[0.5, 1.0, 2.0] } else if years { &[1.0, 2.0, 5.0] } else if share { &[0.1, 0.2, 0.25] } else { &[0.02, 0.05, 0.1] };
     let step = steps.iter().cloned().find(|st| (hi - lo) / st <= 8.0).unwrap_or(steps[steps.len() - 1]);
     let mut v = (lo / step).ceil() * step;
     while v <= hi + 1e-9 {
         let _ = write!(s, "<line x1=\"{:.1}\" x2=\"{:.1}\" y1=\"{t}\" y2=\"{:.1}\" stroke=\"{}\"/><text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"middle\" fill=\"{INK}\" font-size=\"12\">{}</text>",
             x(v), x(v), hh - b, if v.abs() < 1e-9 { INK } else { "#eef2f7" }, x(v), hh - b + 14.0,
-            if v.abs() < 1e-9 { "0".to_string() } else if years { format!("{v} yr") } else if points { format!("{}{} pt", if v > 0.0 { "+" } else { "" }, v) } else { format!("{}{:.0}%", if v > 0.0 && unit != "level" { "+" } else { "" }, v * 100.0) });
+            if v.abs() < 1e-9 { "0".to_string() } else if years { format!("{v} yr") } else if points { format!("{}{} pt", if v > 0.0 { "+" } else { "" }, v) } else { format!("{}{:.0}%", if v > 0.0 && unit != "level" && !share { "+" } else { "" }, v * 100.0) });
         v += step;
     }
     // --line "값|이름": 기준선(예: 중앙값) 점선과 위쪽 이름표. 점 아래에 깔리게 먼저 그린다
     if let Some((v, name)) = line {
-        let _ = write!(s, "<line x1=\"{:.1}\" x2=\"{:.1}\" y1=\"{:.1}\" y2=\"{:.1}\" stroke=\"{INK}\" stroke-dasharray=\"4 3\"/><text x=\"{:.1}\" y=\"{:.1}\" fill=\"{INK}\" font-size=\"12\">{}</text>",
-            x(v), x(v), t - 4.0, hh - b, x(v) + 4.0, t - 8.0, name.replace('&', "&amp;"));
+        // 오른쪽 끝 가까운 선이면 이름표를 선 왼쪽으로(오른쪽에 두면 잘렸다)
+        let right = x(v) + 4.0 + name.len() as f64 * 6.5 > W;
+        let _ = write!(s, "<line x1=\"{:.1}\" x2=\"{:.1}\" y1=\"{:.1}\" y2=\"{:.1}\" stroke=\"{INK}\" stroke-dasharray=\"4 3\"/><text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"{}\" fill=\"{INK}\" font-size=\"12\">{}</text>",
+            x(v), x(v), t - 4.0, hh - b, if right { x(v) - 4.0 } else { x(v) + 4.0 }, t - 8.0, if right { "end" } else { "start" }, name.replace('&', "&amp;"));
     }
     for (i, (name, vals)) in rows.iter().enumerate() {
         let y = t + rh * (i as f64 + 0.5);
@@ -2238,6 +2249,8 @@ mod rowdots_test {
         let yrs = super::rowdots(&[("1973".to_string(), vec![7.5, 3.5, 12.0])], &["Price".into()], "yr", Some((2.0, "Median")), "t");
         assert!(yrs.contains(">10 yr<") && !yrs.contains("%<") && !yrs.contains("+"));
         assert!(yrs.contains(">12 yr<")); // 5년 넘는 줄은 가장 긴 값에 숫자
+        let sh = super::rowdots(&[("2022".to_string(), vec![0.92, 0.3, 0.07])], &["T-bill".into()], "share", Some((1.0, "All of the Fed's move")), "t");
+        assert!(sh.contains(">100%<") && sh.contains(">40%<") && !sh.contains(">+") && sh.contains("text-anchor=\"end\" fill=\"#"));
         assert!(yrs.contains(">Median<") && yrs.contains("stroke-dasharray"));
         assert!(svg.contains(">Computers<") && svg.contains(">Holiday dip<") && svg.ends_with("</svg>"));
     }
