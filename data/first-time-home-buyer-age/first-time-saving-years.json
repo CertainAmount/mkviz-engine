@@ -1,1 +1,0 @@
-{"frame":"tracker","input":"data/series/fred_MSPUS.csv","params":{"from":"1984-01-01","now":"Q3 2026","per":"data/series/fred_MEHOINUSA646N.csv","scale":"0.9","suffix":" yrs","title":"Years of saving 10% of income for a 9% down payment, since 1984","years":"1995,2010,2022"}}
