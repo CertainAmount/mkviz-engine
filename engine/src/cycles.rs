@@ -52,6 +52,28 @@ pub fn beta(c: &Cycle, f: &[Point], after: i64) -> Option<(f64, f64, f64, bool)>
     Some((f0, f1, (f1 - f0) / dp, want <= last))
 }
 
+/// 따라가기(2026-12-08 prime rate 역사): 기준 계열(연준 목표금리)이 바뀔 때마다 따라가는 계열(prime)이 같은 방향으로
+/// 처음 바뀐 날까지 며칠(기준이 바뀐 날 early일 전부터 window일 안: 연준은 발표 다음 날 효력이라 prime이 하루 먼저 기록되기도 한다), 그 폭. 따라간 적이 없으면 None.
+/// 그리고 따라가는 계열의 변화 가운데 앞뒤 window일 안에 기준 변화가 없던 것(혼자 움직인 변화)의 날짜.
+pub struct Follow { pub date: String, pub lead_change: f64, pub lag: Option<i64>, pub follow_change: Option<f64> }
+
+fn changes(p: &[Point]) -> Vec<(i64, String, f64)> {
+    p.windows(2).filter(|w| (w[1].value - w[0].value).abs() > 1e-9).map(|w| (w[1].day, w[1].date.clone(), w[1].value - w[0].value)).collect()
+}
+
+pub fn follow(lead: &[Point], f: &[Point], window: i64, early: i64) -> (Vec<Follow>, Vec<(String, f64)>) {
+    let (lc, fc) = (changes(lead), changes(f));
+    let (f0, f1) = (f.first().map(|p| p.day).unwrap_or(i64::MAX), f.last().map(|p| p.day).unwrap_or(i64::MIN));
+    let rows = lc.iter().filter(|(d, _, _)| *d > f0 && *d <= f1).map(|(d, date, x)| {
+        let hit = fc.iter().find(|(e, _, y)| *e >= *d - early && *e - *d <= window && y.signum() == x.signum());
+        Follow { date: date.clone(), lead_change: *x, lag: hit.map(|(e, _, _)| e - d), follow_change: hit.map(|(_, _, y)| *y) }
+    }).collect();
+    let (l0, l1) = (lead.first().map(|p| p.day).unwrap_or(i64::MAX), lead.last().map(|p| p.day).unwrap_or(i64::MIN));
+    let alone = fc.iter().filter(|(e, _, _)| *e > l0 + window && *e <= l1)
+        .filter(|(e, _, _)| !lc.iter().any(|(d, _, _)| (d - e).abs() <= window)).map(|(_, date, y)| (date.clone(), *y)).collect();
+    (rows, alone)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -77,5 +99,16 @@ mod tests {
         assert!((b - 0.15).abs() < 1e-9);
         let (_, f1, b, done) = beta(c, &f, 365).unwrap();
         assert!(f1 == 1.5 && (b - 0.5).abs() < 1e-9 && !done);
+    }
+    #[test]
+    fn follow_measures_lag_and_lone_moves() {
+        let lead = parse("d,v\n2020-01-01,1\n2020-02-01,1.25\n2020-06-01,1\n2020-12-31,1\n");
+        let f = parse("d,v\n2019-12-01,4\n2020-02-02,4.25\n2020-04-01,4.5\n2020-06-01,4.25\n2020-12-31,4.25\n");
+        let (rows, alone) = follow(&lead, &f, 30, 0);
+        assert_eq!(follow(&parse("d,v\n2020-01-01,1\n2020-02-02,1.25\n2020-03-01,1.25\n"), &f, 30, 1).0[0].lag, Some(0));
+        assert_eq!(rows.len(), 2);
+        assert_eq!((rows[0].lag, rows[0].follow_change), (Some(1), Some(0.25)));
+        assert_eq!(rows[1].lag, Some(0));
+        assert_eq!(alone, vec![("2020-04-01".to_string(), 0.25)]);
     }
 }

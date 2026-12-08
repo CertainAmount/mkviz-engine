@@ -291,6 +291,8 @@ pub fn tracker(all: &[Point], drawn: &[Point], title: &str, suffix: &str, peaks:
     }
     let _ = write!(s, "<rect x=\"{left}\" y=\"{:.1}\" width=\"{:.1}\" height=\"{:.1}\" fill=\"{SHADE}\"/>", y(q(qb)), W - left - R, y(q(qa)) - y(q(qb)));
     let _ = write!(s, "<line x1=\"{left}\" x2=\"{}\" y1=\"{:.1}\" y2=\"{:.1}\" stroke=\"{INK}\" stroke-dasharray=\"4 3\"/>", W - R, y(q(0.5)), y(q(0.5)));
+    // 그림 안 이름표: 점선과 음영이 무엇인지(2026-12-08 콜드 리드: "5.37%가 뭔지 몰랐다")
+    let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" font-size=\"12\" fill=\"{INK}\" {HALO}>Median</text><text x=\"{:.1}\" y=\"{:.1}\" font-size=\"12\" fill=\"{INK}\" {HALO}>Middle {:.0}% of days</text>", left + 0.66 * (W - left - R), y(q(0.5)) - 5.0, left + 0.66 * (W - left - R), y(q(qb)) + 15.0, mid * 100.0);  // 2010년대 쪽: 낮은 구간이라 선과 덜 겹친다
     let mut last_y = f64::MIN;
     for v in [q(qb), q(0.5), q(qa)] {
         if y(v) - last_y < 14.0 { continue; }
@@ -350,7 +352,7 @@ pub fn tracker(all: &[Point], drawn: &[Point], title: &str, suffix: &str, peaks:
     let mut yr = (y0 / 10 + 1) * 10;
     while yr < y1 {
         let dx = x(crate::series::day_number(&format!("{yr}-01-01")).unwrap_or(0) as f64);
-        if dx - left > 44.0 && W - R - dx > 64.0 {
+        if dx - left > 64.0 && W - R - dx > 64.0 {  // 왼쪽 끝 연도는 왼쪽 정렬이라 글자 폭(약 36) + 가운데 정렬 반 폭(약 18) + 여백(2026-12-08 "1962 1970" 겹침)
             let _ = write!(s, "<text x=\"{dx:.1}\" y=\"{}\" text-anchor=\"middle\" font-size=\"14\" fill=\"{INK}\">{yr}</text>", H - 6.0);
         }
         yr += 10;
@@ -961,7 +963,9 @@ pub fn spells(pts: &[Point], th: f64, min_days: i64, now: Option<(f64, &str)>, t
         let fill = if ongoing { "#dbeafe" } else { SHADE };
         let _ = write!(s, "<rect x=\"{xa:.1}\" y=\"{top:.1}\" width=\"{:.1}\" height=\"{:.1}\" fill=\"{fill}\"/>", xb - xa, H - top - B);
         let yrs = (b.day - a.day) as f64 / 365.25;
-        let lab = if ongoing { format!("{yrs:.1} yrs so far") } else { format!("{yrs:.1} yrs") };
+        // 진행 중 구간은 '기준 위, 언제부터'로(2026-12-08 프라임 글: '35.9 yrs so far'를 콜드 리드 5회 모두 못 읽음)
+        let thl = format!("{:.1}", th * 100.0).trim_end_matches(".0").to_string();
+        let lab = if ongoing { format!("Above {thl}% since {}", &a.date[..4]) } else { format!("{yrs:.1} yrs") };
         let anchor = if ongoing { "end" } else { "middle" };
         let tx = if ongoing { xb.max(xa + 10.0) + 30.0 } else { (xa + xb) / 2.0 };
         let _ = write!(s, "<text x=\"{tx:.1}\" y=\"{:.1}\" text-anchor=\"{anchor}\" fill=\"{}\" font-size=\"13\">{lab}</text>", top - 6.0, if ongoing { BLUE } else { INK });
@@ -1251,6 +1255,39 @@ pub fn stack(rows: &[(String, f64, f64)], typical: Option<f64>, names: [&str; 2]
             let _ = write!(s, "<line x1=\"{xt:.1}\" x2=\"{xt:.1}\" y1=\"{:.1}\" y2=\"{:.1}\" stroke=\"#0f172a\" stroke-width=\"2\" stroke-dasharray=\"3 3\"/>", y0 + 1.0, y0 + 33.0);
             let _ = write!(s, "<text x=\"{xt:.1}\" y=\"{:.1}\" text-anchor=\"middle\" fill=\"#0f172a\" font-size=\"13\">{:.2}% with the usual gap</text>", y0 + 50.0, base + t);
         }
+    }
+    s.push_str("</svg>");
+    s
+}
+
+/// 층 막대: 시점마다 전체를 앞에서부터 몫(parts)으로 나누고 끝에 나머지. 줄마다 몫 값, 끝에 전체 %. 마지막 줄 굵게.
+/// (2026-12-08 카드 금리 글: 카드 금리 = 프라임 + 손실(대손상각률) + 나머지. stack은 두 몫뿐이라 손실이 나머지에 섞였다)
+pub fn layers(rows: &[(String, Vec<f64>)], names: &[String], title: &str) -> String {
+    let (rh, top) = (46.0, 40.0);
+    let h = top + rh * rows.len() as f64 + 16.0;
+    let mut s = head(title).replacen(&format!("0 0 {W} {H}\" width=\"{W}\" height=\"{H}\""), &format!("0 0 {W} {h}\" width=\"{W}\" height=\"{h}\""), 1);
+    // 줄 이름 칸: 가장 긴 이름에 맞춘다(2026-12-08 "June 2006"이 잘림)
+    let lw = (rows.iter().map(|r| r.0.chars().count()).max().unwrap_or(4) as f64 * 8.2 + 10.0).max(64.0);
+    let cols = [BLUE, "#94a3b8", "#eb6834", "#0f766e"];
+    let max = rows.iter().map(|r| r.1.iter().sum::<f64>()).fold(0.0, f64::max);
+    let x = |v: f64| lw + v / max * (W - lw - 70.0);
+    let mut lx = lw;
+    for (k, n) in names.iter().enumerate() {
+        let _ = write!(s, "<rect x=\"{lx:.1}\" y=\"8\" width=\"12\" height=\"12\" rx=\"2\" fill=\"{}\"/><text x=\"{:.1}\" y=\"19\" fill=\"{INK}\" font-size=\"14\">{}</text>", cols[k % 4], lx + 17.0, n.replace('&', "&amp;"));
+        lx += 34.0 + n.len() as f64 * 7.4;
+    }
+    for (k, (name, parts)) in rows.iter().enumerate() {
+        let y0 = top + k as f64 * rh;
+        let last = k + 1 == rows.len();
+        let _ = write!(s, "<text x=\"0\" y=\"{:.1}\" fill=\"{}\" font-size=\"14\"{}>{}</text>", y0 + 21.0, if last { "#0f172a" } else { INK }, if last { " font-weight=\"700\"" } else { "" }, name.replace('&', "&amp;"));
+        let mut acc = 0.0;
+        for (j, v) in parts.iter().enumerate() {
+            let (xa, xb) = (x(acc), x(acc + v.max(0.0)));
+            let _ = write!(s, "<rect x=\"{:.1}\" y=\"{:.1}\" width=\"{:.1}\" height=\"24\" fill=\"{}\"/>", xa + if j > 0 { 1.0 } else { 0.0 }, y0 + 4.0, (xb - xa - 1.0).max(0.0), cols[j % 4]);
+            if xb - xa > 38.0 { let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" fill=\"#fff\" font-size=\"13\">{v:.2}</text>", xa + 5.0, y0 + 21.0); }
+            acc += v.max(0.0);
+        }
+        let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" fill=\"#0f172a\" font-size=\"15\" font-weight=\"700\">{:.2}%</text>", x(acc) + 6.0, y0 + 21.0, parts.iter().sum::<f64>());
     }
     s.push_str("</svg>");
     s
@@ -2005,7 +2042,9 @@ pub fn lines_unit(series: &[(String, Vec<(i64, f64)>)], mark: Option<(i64, &str)
     if usd_b && lo > 0.0 { lo = 0.0; } // 돈의 크기는 0에서 재야 두 선의 간격이 비율대로 보인다
     let d0 = series.iter().flat_map(|s| s.1.first().map(|p| p.0)).min().unwrap_or(0);
     let d1 = series.iter().flat_map(|s| s.1.last().map(|p| p.0)).max().unwrap_or(1);
-    let (l, r, t, b) = (if usd_b { 56.0 } else { 44.0 }, 130.0, T + 22.0, 30.0);
+    // 끝 이름표 칸: 가장 긴 "이름 값"에 맞춘다(2026-12-08 "Personal loans 5.15%"가 잘림)
+    let longest = series.iter().map(|s| s.0.chars().count() + 8).max().unwrap_or(10) as f64;
+    let (l, r, t, b) = (if usd_b { 56.0 } else { 44.0 }, (12.0 + longest * 7.4).max(130.0), T + 22.0, 30.0);
     let x = |d: i64| l + (d - d0) as f64 / (d1 - d0).max(1) as f64 * (W - l - r);
     let y = |v: f64| t + (hi - v) / (hi - lo) * (H - t - b);
     let mut s = head(title);
@@ -3589,5 +3628,16 @@ mod swing_test {
         v[11] = -8.7; v[6] = 5.3;
         let svg = super::swing(&[("Hotels".to_string(), v)], "n", "t");
         assert!(svg.contains(">Dec -8.7%<") && svg.contains(">Jul +5.3%<") && svg.contains("usual price"));
+    }
+}
+
+#[cfg(test)]
+mod layers_test {
+    #[test]
+    fn layers_draws_each_part_and_total() {
+        let rows = vec![("2006".to_string(), vec![8.25, 3.69, 3.15]), ("2026".to_string(), vec![6.75, 3.64, 11.97])];
+        let names = vec!["Prime".to_string(), "Losses".to_string(), "The rest".to_string()];
+        let svg = super::layers(&rows, &names, "t");
+        assert!(svg.contains(">15.09%<") && svg.contains(">22.36%<") && svg.contains(">11.97<") && svg.contains(">The rest<"));
     }
 }

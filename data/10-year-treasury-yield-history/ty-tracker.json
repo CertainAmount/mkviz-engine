@@ -1,0 +1,1 @@
+{"frame":"tracker","input":"data/series/fred_DGS10.csv","params":{"decimals":"2","suffix":"%","title":"10-year Treasury yield since 1962","years":"1981,low:2020"}}

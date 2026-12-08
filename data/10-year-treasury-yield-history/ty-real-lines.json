@@ -1,0 +1,1 @@
+{"frame":"lines","input":"data/series/fred_DFII10.csv","params":{"from":"2003-01-01","mark":"2026-08-26|Real above since Aug. 26","name":"Real yield","series":"data/series/fred_T10YIE.csv|Expected inflation","title":"Real yield vs. expected inflation, 10-year, 2003-2026","to":"2026-12-04"}}

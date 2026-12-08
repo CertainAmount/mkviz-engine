@@ -6,6 +6,9 @@
 | [spacex-stock](https://mkviz.com/spacex-stock/) | [spacex-lockup-schedule](spacex-stock/spacex-lockup-schedule.csv) | hbars |  |
 | [spacex-stock](https://mkviz.com/spacex-stock/) | [ipo-lockups](spacex-stock/ipo-lockups.csv) | rowdots |  |
 | [electricity-bills-data-centers](https://mkviz.com/electricity-bills-data-centers/) | [power-pjm-timing](electricity-bills-data-centers/power-pjm-timing.csv) | lines |  |
+| [10-year-treasury-yield-history](https://mkviz.com/10-year-treasury-yield-history/) | [ty-layers](10-year-treasury-yield-history/ty-layers.csv) | layers | fred_DFII10.csv, fred_DGS10.csv |
+| [10-year-treasury-yield-history](https://mkviz.com/10-year-treasury-yield-history/) | [ty-real-lines](10-year-treasury-yield-history/ty-real-lines.csv) | lines | fred_DFII10.csv, fred_T10YIE.csv |
+| [10-year-treasury-yield-history](https://mkviz.com/10-year-treasury-yield-history/) | [ty-tracker](10-year-treasury-yield-history/ty-tracker.csv) | tracker | fred_DGS10.csv |
 | [ai-spending-tracker](https://mkviz.com/ai-spending-tracker/) | [ai-cash-dollar](ai-spending-tracker/ai-cash-dollar.csv) | uses | sec_big4_buybacks_ttm_bn.csv, sec_big4_capex_ttm_bn.csv, sec_big4_dividends_ttm_bn.csv, sec_big4_netborrow_ttm_bn.csv, sec_big4_ocf_ttm_bn.csv |
 | [ai-spending-tracker](https://mkviz.com/ai-spending-tracker/) | [ai-dotcom-eras](ai-spending-tracker/ai-dotcom-eras.csv) | eras | bea_infoequip_share_gdp.csv |
 | [bond-fund-calculator](https://mkviz.com/bond-fund-calculator/) | [bond-yield-recent](bond-fund-calculator/bond-yield-recent.csv) | recent | fred_DGS7.csv |
@@ -39,6 +42,9 @@
 | [mortgage-rates-history](https://mkviz.com/mortgage-rates-history/) | [mortgage-windows](mortgage-rates-history/mortgage-windows.csv) | windows | fred_MORTGAGE30US.csv |
 | [mortgage-rates-history](https://mkviz.com/mortgage-rates-history/) | [mortgage-locked](mortgage-rates-history/mortgage-locked.csv) | shares | fhfa_nmdb_rate_shares.csv |
 | [mortgage-rates-history](https://mkviz.com/mortgage-rates-history/) | [mortgage-gap-history](mortgage-rates-history/mortgage-gap-history.csv) | tracker | fred_DGS10.csv, fred_MORTGAGE30US.csv |
+| [prime-rate-history](https://mkviz.com/prime-rate-history/) | [prime-tracker](prime-rate-history/prime-tracker.csv) | tracker | fred_DPRIME.csv |
+| [prime-rate-history](https://mkviz.com/prime-rate-history/) | [prime-fed-gap](prime-rate-history/prime-fed-gap.csv) | spells |  |
+| [prime-rate-history](https://mkviz.com/prime-rate-history/) | [prime-card-margin](prime-rate-history/prime-card-margin.csv) | spells |  |
 | [recession-indicators](https://mkviz.com/recession-indicators/) | [recession-breadth](recession-indicators/recession-breadth.csv) | breadth |  |
 | [stock-market-corrections-history](https://mkviz.com/stock-market-corrections-history/) | [sp500-dip-ladder](stock-market-corrections-history/sp500-dip-ladder.csv) | ladder | index_gspc_long.csv |
 | [stock-market-corrections-history](https://mkviz.com/stock-market-corrections-history/) | [sp500-underwater](stock-market-corrections-history/sp500-underwater.csv) | underwater | fred_USREC.csv, index_gspc_long.csv |

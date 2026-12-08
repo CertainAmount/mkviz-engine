@@ -1,0 +1,1 @@
+{"frame":"layers","input":"data/series/fred_DGS10.csv","params":{"dates":"2006-06-30,2023-10-19,2025-12-04,2026-12-04","labels":"June 2006,Oct. 2023,Dec. 2025,Dec. 2026","names":"Real yield,Expected inflation","parts":"data/series/fred_DFII10.csv","title":"What's inside the 10-year yield"}}

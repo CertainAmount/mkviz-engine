@@ -56,6 +56,7 @@
 //!   passthrough <leader.csv> --follower <csv> [--threshold 0.20 --window 63 --forward 14,28,56,91]
 //!       선행 지표(유가)가 window개 점 안에서 threshold 이상 오른 날·내린 날마다, 후행 지표(휘발유)가 N일 뒤 얼마나 따라왔나.
 //!       오를 때와 내릴 때를 나눠 중앙값을 낸다(반영의 비대칭, '로켓과 깃털' 시험).
+//!   follow <target.csv>[,<newer.csv>] --follower <csv> [--window 30 --early 1 --split YYYY-MM-DD]   기준(목표금리)이 바뀔 때마다 따라가는 계열(prime)이 같은 방향으로 바뀐 날까지 며칠·같은 폭이었나, 혼자 움직인 변화
 //!   beta <rate.csv>[,<newer.csv>] --follower <csv>[,<newer.csv>] [--after 0,182,365]   사이클마다 따라가는 금리(은행 CD·저축)가 움직인 폭 ÷ 정책 금리 변화(예금 베타), 방향별 중앙값
 //!   cycles <rate.csv>[,<newer.csv>] [--flag <usrec.csv> --within 730]
 //!       정책 금리 사이클(같은 방향 변화 묶음): 방향, 첫·마지막 변화일, 횟수, 몇 %p, 앞 사이클 끝에서 며칠 뒤(gap_days), 첫 변화에서 두 번째까지 며칠(second_days). --flag: 첫 변화 뒤 within일 안에 침체가 있었나.
@@ -1513,6 +1514,25 @@ fn figure_cmd(frame: &str, path: &str, o: &HashMap<String, String>) -> Result<St
             if let Some((v, _)) = now { csv.push_str(&format!("now,{v}\n")); }
             viz::spells(&pts, th, md, now, &title)
         }
+        "layers" => {
+            // 시점마다 전체(이 계열) = --parts 계열들(쉼표, 그날 이전 가장 가까운 값) + 나머지. --dates, --labels, --names(몫 이름들, 끝은 나머지 이름)
+            let parts: Vec<Vec<series::Point>> = o.get("parts").ok_or("--parts a.csv,b.csv 가 필요")?.split(',').map(series::load).collect::<Result<_, _>>()?;
+            let at = |s: &[series::Point], d: i64| s.iter().filter(|p| p.day <= d).last().map(|p| p.value);
+            let dates: Vec<&str> = o.get("dates").ok_or("--dates 가 필요")?.split(',').collect();
+            let labels: Vec<String> = o.get("labels").map(|v| v.split(',').map(String::from).collect()).unwrap_or_default();
+            let rows: Vec<(String, Vec<f64>)> = dates.iter().enumerate().filter_map(|(k, d)| {
+                let day = series::day_number(d)?;
+                let total = at(&pts, day)?;
+                let mut v: Vec<f64> = parts.iter().map(|s| at(s, day)).collect::<Option<_>>()?;
+                let rest = total - v.iter().sum::<f64>();
+                v.push(rest);
+                Some((labels.get(k).cloned().unwrap_or(d[..4].to_string()), v))
+            }).collect();
+            let names: Vec<String> = o.get("names").map(|v| v.split(',').map(String::from).collect()).unwrap_or_default();
+            csv = format!("row,{},total\n{}", (0..=parts.len()).map(|k| names.get(k).cloned().unwrap_or(format!("part{k}"))).collect::<Vec<_>>().join(","),
+                rows.iter().map(|r| format!("{},{},{:.3}\n", r.0, r.1.iter().map(|x| format!("{x:.3}")).collect::<Vec<_>>().join(","), r.1.iter().sum::<f64>())).collect::<String>());
+            viz::layers(&rows, &names, &title)
+        }
         "stack" => {
             // 시점마다 전체(이 계열) = 바탕(--base 계열, 그날 이전 가장 가까운 값) + 나머지. --dates 시점들, --labels 줄 이름
             let base = series::load(o.get("base").ok_or("--base <csv> 가 필요")?)?;
@@ -2304,6 +2324,27 @@ fn beta_cmd(paths: &str, o: &HashMap<String, String>) -> Result<String, String> 
     Ok(format!("{{\"cycles\":[{}],\"median\":[{}]}}", rows.join(","), med.join(",")))
 }
 
+fn follow_cmd(paths: &str, o: &HashMap<String, String>) -> Result<String, String> {
+    let lead = join_paths(paths)?;
+    let f = join_paths(o.get("follower").ok_or("--follower <csv> 가 필요")?)?;
+    let window: i64 = o.get("window").and_then(|v| v.parse().ok()).unwrap_or(30);
+    let since = o.get("split").cloned();
+    let early: i64 = o.get("early").and_then(|v| v.parse().ok()).unwrap_or(1);
+    let (rows, alone) = cycles::follow(&lead, &f, window, early);
+    let part = |after: bool| -> String {
+        let r: Vec<&cycles::Follow> = rows.iter().filter(|x| since.as_ref().map_or(!after, |s| (x.date.as_str() >= s.as_str()) == after)).collect();
+        let lags: Vec<f64> = r.iter().filter_map(|x| x.lag.map(|v| v as f64)).collect();
+        let same: Vec<&&cycles::Follow> = r.iter().filter(|x| x.follow_change.map_or(false, |y| (y - x.lead_change).abs() < 1e-9)).collect();
+        let a: Vec<&(String, f64)> = alone.iter().filter(|(d, _)| since.as_ref().map_or(!after, |s| (d.as_str() >= s.as_str()) == after)).collect();
+        format!("{{\"lead_changes\":{},\"followed\":{},\"within_1_day\":{},\"same_size\":{},\"median_lag\":{},\"max_lag\":{},\"follower_alone\":{}}}",
+            r.len(), lags.len(), lags.iter().filter(|&&v| v <= 1.0).count(), same.len(), num(stats::median(&lags)), num(lags.iter().cloned().reduce(f64::max)), a.len())
+    };
+    let list: Vec<String> = rows.iter().map(|x| format!("{{\"date\":{},\"lead_change\":{},\"lag\":{},\"follow_change\":{}}}", s(&x.date), num(Some(x.lead_change)), x.lag.map_or("null".into(), |v| v.to_string()), num(x.follow_change))).collect();
+    let al: Vec<String> = alone.iter().map(|(d, y)| format!("{{\"date\":{},\"change\":{}}}", s(d), num(Some(*y)))).collect();
+    let summary = match &since { Some(sp) => format!("\"before\":{},\"since\":{},\"split\":{}", part(false), part(true), s(sp)), None => format!("\"all\":{}", part(false)) };
+    Ok(format!("{{{summary},\"changes\":[{}],\"follower_alone\":[{}]}}", list.join(","), al.join(",")))
+}
+
 pub fn monthly_payment(loan: f64, annual_pct: f64, years: f64) -> f64 {
     let (r, n) = (annual_pct / 1200.0, years * 12.0);
     if r == 0.0 { loan / n } else { loan * r / (1.0 - (1.0 + r).powf(-n)) }
@@ -2485,6 +2526,8 @@ fn with_meta(j: String, cmd: &str, path: &str, o: &HashMap<String, String>) -> S
         "recession-prob" => "Probit model of a recession the given months ahead on the monthly average 10-year minus 3-month Treasury spread (Estrella and Mishkin form), fitted on our FRED data; in-sample.",
         "analogs" => "Nearest past months to today on the standardized values of the listed series, at least the exclusion window apart (nearest-neighbor analogs).",
         "passthrough" => "For every rise or fall of the threshold or more in the leading series within the window, the later change in the following series from the day the threshold was crossed, divided by the size of the leading move (pass-through).",
+        "follow" => "For every change in the lead series (a policy target), the first change in the follower series in the same direction from --early days before (default 1: a target is often dated the day after the announcement, when banks have already moved) to the window days after; lag is days from the lead change; same size means the follower moved by exactly the lead's change. Follower changes with no lead change within the window before or after are counted as moving alone. With --split, the counts are given before and since that date.",
+        "layers" => "Each bar splits the total on that date into the given parts (each series at its latest value on or before the date) and what is left over; parts are drawn in order and the leftover last.",
         "beta" => "Deposit beta: for every policy-rate cycle (consecutive target changes in one direction), the change in the follower rate from the day before the first move to the given days after the last move, divided by the policy change; cycles the follower does not cover from the start are left out; medians use completed windows only.",
         "cycles" => "Policy-rate cycles: consecutive target-rate changes in the same direction grouped together; a new cycle starts when the direction reverses.",
         "export" => "Month-end values for the reader tool, carried forward over gaps.",
@@ -2574,6 +2617,7 @@ fn main() {
         ("recession-prob", Some(p), _) => recession_cmd(p, &opt).map(|j| with_meta(j, cmd, p, &opt)),
         ("analogs", Some(p), _) => analogs_cmd(p, &opt).map(|j| with_meta(j, cmd, p.split(',').next().unwrap(), &opt)),
         ("passthrough", Some(p), _) => passthrough_cmd(p, &opt).map(|j| with_meta(j, cmd, p, &opt)),
+        ("follow", Some(p), _) => follow_cmd(p, &opt).map(|j| with_meta(j, cmd, p.split(',').next().unwrap(), &opt)),
         ("beta", Some(p), _) => beta_cmd(p, &opt).map(|j| with_meta(j, cmd, p.split(',').next().unwrap(), &opt)),
         ("cycles", Some(p), _) => cycles_cmd(p, &opt).map(|j| with_meta(j, cmd, p.split(',').next().unwrap(), &opt)),
         ("payment", _, _) => payment_cmd(&opt),
