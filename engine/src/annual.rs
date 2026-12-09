@@ -87,6 +87,20 @@ pub fn cagr(rs: &[f64]) -> Option<f64> {
     Some(rs.iter().map(|r| 1.0 + r).product::<f64>().powf(1.0 / rs.len() as f64) - 1.0)
 }
 
+/// 이어진 n년 구간마다(시작 해를 하나씩 옮기며) 연 복리: (구간 수, 최악(시작 해, 값), 중앙값, 최선(시작 해, 값), 손실 구간 수).
+/// (2026-12-09 S&P 연도별: 독자 세 회차가 '10년·20년 묻어 두면'을 물었다. 최근 n년 하나만으로는 시작 해 운을 못 본다)
+pub fn rolling(v: &[(i32, f64)], n: usize) -> Option<(usize, (i32, f64), f64, (i32, f64), usize)> {
+    if n == 0 || v.len() < n { return None; }
+    let rs: Vec<(i32, f64)> = (0..=v.len() - n).map(|i| (v[i].0, cagr(&v[i..i + n].iter().map(|x| x.1).collect::<Vec<_>>()).unwrap())).collect();
+    let worst = rs.iter().cloned().fold((0, f64::MAX), |a, b| if b.1 < a.1 { b } else { a });
+    let best = rs.iter().cloned().fold((0, f64::MIN), |a, b| if b.1 > a.1 { b } else { a });
+    let mut s: Vec<f64> = rs.iter().map(|x| x.1).collect();
+    s.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    let m = s.len();
+    let med = if m % 2 == 1 { s[m / 2] } else { (s[m / 2 - 1] + s[m / 2]) / 2.0 };
+    Some((m, worst, med, best, rs.iter().filter(|x| x.1 < 0.0).count()))
+}
+
 /// 가장 긴 연속(조건을 만족하는 해가 이어진 수)과 그 시작 해.
 pub fn longest_run(ys: &[(i32, f64)], f: impl Fn(f64) -> bool) -> (usize, i32) {
     let (mut best, mut start, mut cur, mut s) = (0usize, 0i32, 0usize, 0i32);
@@ -151,5 +165,16 @@ mod tests {
         assert_eq!(b[&-1], vec![2000]);
         assert_eq!(b[&0], vec![2004]);
         assert_eq!(b[&2], vec![2003]);
+    }
+
+    #[test]
+    fn rolling_windows() {
+        let v = vec![(2000, 0.10), (2001, -0.50), (2002, 0.10), (2003, 0.20)];
+        let (m, w, _med, b, neg) = rolling(&v, 2).unwrap();
+        assert_eq!(m, 3);
+        assert_eq!(w.0, 2000); // 1.1*0.5 -> 가장 나쁨
+        assert_eq!(b.0, 2002);
+        assert_eq!(neg, 2);
+        assert!(rolling(&v, 5).is_none());
     }
 }

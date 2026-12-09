@@ -69,6 +69,23 @@ Trailing windows ending 2025 (compound per year):
 | last 30 (1996-2025) | +8.4% | +10.4% | +7.6% |
 | last 50 (1976-2025) | +9.0% | +12.0% | +8.1% |
 
+### Holding periods: every run of n calendar years (added 2026-12-09, cold read R1-R3 asked "is 10% what to expect", "after the worst year", "10- and 20-year ranges")
+
+`./engine/target/release/mkviz-engine annual data/macro/index_gspc_long.csv --tr data/macro/index_sp500tr.csv --div data/macro/shiller_div.csv --cpi data/macro/fred_CPIAUCNS.csv --from 1951 --windows 1,5,10,15,20,30` (each window's `rolling`), figure: `figure holds … --since 1951 --years 1,5,10,20,30 --out data/content/figures/sp500-holds.svg`. Decade figure: `figure decades … --since 1951 --out data/content/figures/sp500-decades.svg`.
+
+With dividends, compound per year; start year in parentheses; the last two columns count runs that lost money with dividends and after inflation.
+
+| Years held | Runs | Worst (start) | Median | Best (start) | Lost, with dividends | Lost, after inflation |
+|---|---|---|---|---|---|---|
+| 1 | 75 | -37.0% (2008) | +15.8% | +52.4% (1954) | 16 | 21 |
+| 5 | 71 | -2.4% (1970) | +13.1% | +28.6% (1995) | 7 | 16 |
+| 10 | 66 | -1.4% (1999) | +11.5% | +19.2% (1989) | 2 | 10 |
+| 15 | 61 | +4.2% (1960) | +10.4% | +18.9% (1985) | 0 | 5 |
+| 20 | 56 | +5.6% (1999) | +9.7% | +17.8% (1980) | 0 | 0 |
+| 30 | 46 | +9.4% (1955) | +10.7% | +13.7% (1975) | 0 | 0 |
+
+The two losing ten-year runs started in 1999 (-1.38%) and 2000 (-0.95%). From 15 years on, no run lost money with dividends; after inflation, the first length with no losing run is 20 years. The median 20-year run (9.7%) and 30-year run (10.7%) sit near the commonly quoted 10% (Damodaran, 1928-2025, 10.02% compounded), so that figure describes long holds, not single years.
+
 Every year (e = dividends estimated; * = year to date through Dec. 8, 2026, CPI through October):
 
 | Year | Price | With dividends | Inflation | After inflation |
@@ -178,5 +195,21 @@ Run from the repository root after `cd engine && cargo build --release && cd ..`
 Data: [sp500-year-bins.csv](sp500-year-bins.csv) · settings: [sp500-year-bins.json](sp500-year-bins.json)
 
 ![sp500-year-bins](sp500-year-bins.svg)
+
+Drawn from market prices we don't redistribute; the chart data is in the CSV.
+
+## sp500-decades
+
+Data: [sp500-decades.csv](sp500-decades.csv) · settings: [sp500-decades.json](sp500-decades.json)
+
+![sp500-decades](sp500-decades.svg)
+
+Drawn from market prices we don't redistribute; the chart data is in the CSV.
+
+## sp500-holds
+
+Data: [sp500-holds.csv](sp500-holds.csv) · settings: [sp500-holds.json](sp500-holds.json)
+
+![sp500-holds](sp500-holds.svg)
 
 Drawn from market prices we don't redistribute; the chart data is in the CSV.

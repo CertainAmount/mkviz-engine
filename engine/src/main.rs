@@ -1777,6 +1777,46 @@ fn figure_cmd(frame: &str, path: &str, o: &HashMap<String, String>) -> Result<St
             let note = o.get("note").cloned().unwrap_or_else(|| format!("{hits} of {} years within {:.0} points of the average", v.len(), near * 100.0));
             viz::yearbins(&cols, w, mean, near, &title, &note)
         }
+        "holds" => {
+            // 보유 기간별 연 복리 범위: 이어진 n년 구간마다(시작 해를 옮기며) 최악~최선, 중앙값, 2025처럼 마지막 해에 끝난 구간(2026-12-09 S&P 연도별, 콜드 리드 R1-R3)
+            let price = annual::month_ends(&pts);
+            let tr = match o.get("tr") { Some(f) => annual::month_ends(&series::load(f)?), None => Default::default() };
+            let ld = |k: &str| -> Result<std::collections::BTreeMap<String, f64>, String> { Ok(match o.get(k) { Some(f) => series::load(f)?.into_iter().map(|p| (p.date[..7].to_string(), p.value)).collect(), None => Default::default() }) };
+            let (div, cpi) = (ld("div")?, ld("cpi")?);
+            let ys = annual::years(&price, &annual::total_index(&price, &tr, &div), &cpi);
+            let from: i32 = o.get("since").and_then(|v| v.parse().ok()).unwrap_or(0);
+            let field = o.get("field").map(String::as_str).unwrap_or("total");
+            let v: Vec<(i32, f64)> = ys.iter().filter(|y| !y.partial && y.year >= from).filter_map(|y| match field { "price" => Some(y.price), "real" => y.real, _ => Some(y.total) }.map(|r| (y.year, r))).collect();
+            let last_y = v.last().map_or(0, |x| x.0);
+            let mut rows = Vec::new();
+            for n in o.get("years").map(String::as_str).unwrap_or("1,5,10,20,30").split(',').filter_map(|x| x.trim().parse::<usize>().ok()) {
+                let Some((m, w, med, b, neg)) = annual::rolling(&v, n) else { continue };
+                let now = annual::cagr(&v[v.len() - n..].iter().map(|x| x.1).collect::<Vec<_>>()).unwrap_or(med);
+                rows.push((if n == 1 { "1 year".to_string() } else { format!("{n} years") }, w.1 * 100.0, b.1 * 100.0, med * 100.0, now * 100.0, neg, m));
+            }
+            csv = format!("held,worst,best,median,latest,lost_runs,runs\n{}", rows.iter().map(|r| format!("{},{:.2},{:.2},{:.2},{:.2},{},{}\n", r.0, r.1, r.2, r.3, r.4, r.5, r.6)).collect::<String>());
+            let label = o.get("now-label").cloned().unwrap_or_else(|| format!("Run ending {last_y}"));
+            viz::holds(&rows, &label, &title)
+        }
+        "decades" => {
+            // annual과 같은 10년대 연 복리(진행 중인 해 빼고): 가격, 배당 포함, 물가 뒤(2026-12-09 S&P 연도별)
+            let price = annual::month_ends(&pts);
+            let tr = match o.get("tr") { Some(f) => annual::month_ends(&series::load(f)?), None => Default::default() };
+            let ld = |k: &str| -> Result<std::collections::BTreeMap<String, f64>, String> { Ok(match o.get(k) { Some(f) => series::load(f)?.into_iter().map(|p| (p.date[..7].to_string(), p.value)).collect(), None => Default::default() }) };
+            let (div, cpi) = (ld("div")?, ld("cpi")?);
+            let ys = annual::years(&price, &annual::total_index(&price, &tr, &div), &cpi);
+            let from: i32 = o.get("since").and_then(|v| v.parse().ok()).unwrap_or(0);
+            let mut dec: std::collections::BTreeMap<i32, Vec<&annual::Year>> = Default::default();
+            for y in ys.iter().filter(|y| !y.partial && y.year >= from) { dec.entry(y.year / 10 * 10).or_default().push(y); }
+            let rows: Vec<(String, f64, f64, Option<f64>)> = dec.values().filter_map(|v| {
+                let (f, l) = (v[0].year, v[v.len() - 1].year);
+                let name = if f % 10 == 0 && l % 10 == 9 { format!("{}s", f) } else { format!("{f}-{}", l % 100) };
+                let c = |g: &dyn Fn(&annual::Year) -> Option<f64>| annual::cagr(&v.iter().filter_map(|y| g(y)).collect::<Vec<_>>());
+                Some((name, c(&|y| Some(y.price))?, c(&|y| Some(y.total))?, c(&|y| y.real)))
+            }).collect();
+            csv = format!("decade,price,total,real\n{}", rows.iter().map(|(n, p, t, r)| format!("{n},{p:.4},{t:.4},{}\n", r.map_or(String::new(), |r| format!("{r:.4}")))).collect::<String>());
+            viz::decades(&rows, &title)
+        }
         "yearchange" => {
             // 해마다 연말 대비 변화율 x --scale(예: 해외 40% 펀드에 달러가 더하고 뺀 몫 = -0.4), 마지막 해는 지금까지(2026-11-28 달러 글)
             let scale = opt_f(o, "scale", 1.0);
@@ -2368,7 +2408,11 @@ fn annual_cmd(path: &str, o: &HashMap<String, String>) -> Result<String, String>
         let (nr, ns) = annual::longest_run(&v, |r| r < 0.0);
         let (pr, ps) = annual::longest_run(&v, |r| r >= 0.0);
         let bins: Vec<String> = annual::bins(&v, w).iter().map(|(k, yrs)| format!("{{\"from\":{},\"years\":[{}]}}", num(Some(*k as f64 * w)), yrs.iter().map(|y| y.to_string()).collect::<Vec<_>>().join(","))).collect();
-        let windows: Vec<String> = wins.iter().filter(|&&n| n <= rs.len()).map(|&n| format!("{{\"years\":{n},\"from\":{},\"cagr\":{},\"negative\":{}}}", v[v.len() - n].0, num(annual::cagr(&rs[rs.len() - n..])), rs[rs.len() - n..].iter().filter(|r| **r < 0.0).count())).collect();
+        let windows: Vec<String> = wins.iter().filter(|&&n| n <= rs.len()).map(|&n| {
+            // rolling: 같은 길이의 모든 구간(시작 해마다), 최근 구간 하나만으로는 시작 해 운을 못 본다
+            let roll = annual::rolling(&v, n).map_or("null".to_string(), |(m, w, med, b, neg)| format!("{{\"count\":{m},\"worst\":[{},{}],\"median\":{},\"best\":[{},{}],\"negative\":{neg}}}", w.0, num(Some(w.1)), num(Some(med)), b.0, num(Some(b.1))));
+            format!("{{\"years\":{n},\"from\":{},\"cagr\":{},\"negative\":{},\"rolling\":{roll}}}", v[v.len() - n].0, num(annual::cagr(&rs[rs.len() - n..])), rs[rs.len() - n..].iter().filter(|r| **r < 0.0).count())
+        }).collect();
         format!("{}:{{\"n\":{},\"first\":{},\"last\":{},\"mean\":{},\"median\":{},\"cagr\":{},\"best\":[{},{}],\"worst\":[{},{}],\"negative\":{},\"near_mean\":{},\"neg_run\":[{nr},{ns}],\"pos_run\":[{pr},{ps}],\"bins\":[{}],\"windows\":[{}]}}",
             s(name), rs.len(), v[0].0, v[v.len() - 1].0, num(Some(mean)), num(stats::median(&rs)), num(annual::cagr(&rs)), best.0, num(Some(best.1)), worst.0, num(Some(worst.1)),
             rs.iter().filter(|r| **r < 0.0).count(), rs.iter().filter(|r| (**r - mean).abs() <= near).count(), bins.join(","), windows.join(","))
@@ -2645,6 +2689,8 @@ fn with_meta(j: String, cmd: &str, path: &str, o: &HashMap<String, String>) -> S
         "hedgehog" => "Actual quarterly average as a line; each survey's forecast drawn as a short line from its current-quarter estimate to its forecast n quarters ahead; blue when the actual average then moved the way the forecast did, orange when it did not, dashed black for the newest forecast whose outcome has not arrived.",
         "boomfalls" => "Values given on the command line (from booms): one row per kind of investment, one dot per finished boom at the largest fall from its top within the horizon; dots past the dashed threshold are orange, others blue; a dashed gray ring at zero marks a row whose current boom has not finished; the right column counts booms that fell past the threshold.",
         "rowdots" => "Values given on the command line, one row per item, drawn on one percentage axis (or, with --unit pt, an axis of percentage points) with a zero line; each row's marks are joined by a light bar from lowest to highest.",
+        "holds" => "Calendar-year returns as in annual (the year in progress left out). For each holding period of n calendar years, every run of n consecutive years (start year moved one at a time) compounded per year: the worst, best and median run, and the run ending in the latest full year, and how many runs lost money.",
+        "decades" => "Calendar-year returns as in annual (the year in progress left out), compounded within each decade: the price return, the dividends added (return with dividends minus price return) and the return after inflation, all per year.",
         "yearbins" => "Calendar-year returns as in annual (the year in progress left out), each year a box stacked in its 10-point band of return; the dashed line is the simple average of those years, and blue boxes are the years within the given distance of it.",
         "intrayear" => "For each calendar year: the deepest fall from that year's highest close to a later close in the same year, and the change from the prior year's last close to the year's last close (the first year starts from its first close; the latest year is year to date).",
         "ladder" => "Every completed decline of at least the first depth from a prior record close (peak to trough, then a new record): how many reached each deeper depth, and the median days from peak to new record for declines whose trough fell between that depth and the next, and the median days from that record to the trough. The decline still under way is reported separately and not counted.",

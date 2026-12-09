@@ -1,0 +1,1 @@
+{"frame":"decades","input":"data/series/index_gspc_long.csv","params":{"cpi":"data/series/fred_CPIAUCNS.csv","div":"data/series/shiller_div.csv","since":"1951","title":"S&P 500 per year by decade: with dividends, price only, after inflation","tr":"data/series/index_sp500tr.csv"}}

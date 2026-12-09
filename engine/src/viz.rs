@@ -1284,6 +1284,91 @@ mod fit_tests {
 /// 쌓은 막대: 시점마다 한 줄, 바탕(파랑) + 나머지(주황) = 전체. 예: 모기지 금리 = 10년 국채 금리 + 금리 차.
 /// 두 몫이 같은 0에서 이어져 길이로 비교된다(Cleveland & McGill 1984). typical: 바탕 + 보통 차이 자리에 점선 눈금(그 차이였다면 전체가 어디였나).
 /// rows: (이름, 바탕, 나머지). 값은 %p 단위 그대로 글자로(소수 둘째 자리).
+/// 10년대 막대: 배당 포함 수익률(파랑 막대), 가격만(주황 세로 눈금, 막대 끝과의 틈이 배당 몫), 물가 뒤(검은 점). 값은 연 복리 소수.
+/// (2026-12-09 S&P 연도별: 콜드 리드 '10년대 그림'. stack은 음수 가격(2000년대)을 못 그린다)
+pub fn decades(rows: &[(String, f64, f64, Option<f64>)], title: &str) -> String {
+    const ORANGE: &str = "#eb6834";
+    let (lw, top, rh) = (78.0, T + 40.0, 40.0);
+    let h = top + rh * rows.len() as f64 + 30.0;
+    let lo = rows.iter().flat_map(|r| [r.1, r.2, r.3.unwrap_or(0.0)]).fold(0.0, f64::min);
+    let hi = rows.iter().flat_map(|r| [r.1, r.2, r.3.unwrap_or(0.0)]).fold(0.0, f64::max);
+    let (lo, hi) = ((lo * 50.0).floor() / 50.0 - if lo < 0.0 { 0.04 } else { 0.0 }, (hi * 50.0).ceil() / 50.0 + 0.02); // 2점 칸, 값 글자 자리(음수 합계는 왼쪽에)
+    let x = |v: f64| lw + (v - lo) / (hi - lo) * (W - lw - 56.0);
+    let mut s = format!("<svg viewBox=\"0 0 {W} {h:.0}\" width=\"{W}\" height=\"{h:.0}\" style=\"width:100%;max-width:560px;height:auto\" role=\"img\" xmlns=\"http://www.w3.org/2000/svg\" font-family=\"system-ui,sans-serif\" font-size=\"16\"><title>{}</title>",
+        title.replace('&', "&amp;").replace('<', "&lt;"));
+    // 범례(색만으로 말하지 않게 글자로)
+    let _ = write!(s, "<rect x=\"{lw}\" y=\"{}\" width=\"12\" height=\"12\" fill=\"{BLUE}\"/><text x=\"{}\" y=\"{}\" fill=\"{INK}\" font-size=\"13\">With dividends</text>", T - 2.0, lw + 17.0, T + 8.0);
+    let _ = write!(s, "<rect x=\"{}\" y=\"{}\" width=\"3\" height=\"16\" fill=\"{ORANGE}\"/><text x=\"{}\" y=\"{}\" fill=\"{INK}\" font-size=\"13\">Price only</text>", lw + 118.0, T - 4.0, lw + 126.0, T + 8.0);
+    let _ = write!(s, "<circle cx=\"{}\" cy=\"{}\" r=\"5\" fill=\"#0f172a\"/><text x=\"{}\" y=\"{}\" fill=\"{INK}\" font-size=\"13\">After inflation</text>", lw + 216.0, T + 4.0, lw + 225.0, T + 8.0);
+    let x0 = x(0.0);
+    let _ = write!(s, "<line x1=\"{x0:.1}\" x2=\"{x0:.1}\" y1=\"{:.1}\" y2=\"{:.1}\" stroke=\"{INK}\"/>", top - 6.0, top + rh * rows.len() as f64);
+    let step = if hi - lo > 0.2 { 0.05 } else { 0.02 };
+    let mut g = (lo / step).ceil() * step;
+    while g <= hi - 0.02 + 1e-9 {
+        let xg = x(g);
+        let _ = write!(s, "<text x=\"{xg:.1}\" y=\"{:.1}\" text-anchor=\"middle\" fill=\"{INK}\" font-size=\"12\">{}{:.0}%</text>", top + rh * rows.len() as f64 + 16.0, if g > 1e-9 { "+" } else { "" }, if g.abs() < 1e-9 { 0.0 } else { g * 100.0 });
+        if g.abs() > 1e-9 { let _ = write!(s, "<line x1=\"{xg:.1}\" x2=\"{xg:.1}\" y1=\"{:.1}\" y2=\"{:.1}\" stroke=\"{SHADE}\"/>", top - 6.0, top + rh * rows.len() as f64); }
+        g += step;
+    }
+    for (k, (name, price, total, real)) in rows.iter().enumerate() {
+        let y0 = top + k as f64 * rh;
+        let _ = write!(s, "<text x=\"0\" y=\"{:.1}\" fill=\"#0f172a\" font-size=\"14\">{}</text>", y0 + 18.0, name.replace('&', "&amp;"));
+        let (xp, xt) = (x(*price), x(*total));
+        // 막대 = 배당 포함, 세로 눈금 = 가격만, 점 = 물가 뒤: 셋이 한 축 위에(음수 10년대도 같은 꼴. 계단 막대는 콜드 리드 R4가 헷갈린다고 했다)
+        let _ = write!(s, "<rect x=\"{:.1}\" y=\"{:.1}\" width=\"{:.1}\" height=\"18\" fill=\"{BLUE}\"/>", xt.min(x0), y0 + 5.0, (xt - x0).abs().max(1.0));
+        let _ = write!(s, "<rect x=\"{:.1}\" y=\"{:.1}\" width=\"3\" height=\"28\" fill=\"{ORANGE}\"/>", xp - 1.5, y0);
+        let left = real.map_or(xp.min(xt).min(x0), |r| x(r).min(xp).min(xt).min(x0) - 6.0);
+        if *total < 0.0 { let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"end\" fill=\"#0f172a\" font-size=\"14\" font-weight=\"700\">{:.1}%</text>", left - 6.0, y0 + 19.0, total * 100.0); }
+        else { let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" fill=\"#0f172a\" font-size=\"14\" font-weight=\"700\">+{:.1}%</text>", xt.max(xp).max(x0) + 6.0, y0 + 19.0, total * 100.0); }
+        if let Some(r) = real {
+            let xr = x(*r);
+            let _ = write!(s, "<circle cx=\"{xr:.1}\" cy=\"{:.1}\" r=\"5\" fill=\"#0f172a\" stroke=\"#fff\" stroke-width=\"2\"/>", y0 + 14.0);
+        }
+    }
+    s.push_str("</svg>");
+    s
+}
+
+/// 보유 기간 범위 막대: 줄마다 최악~최선(옅은 막대), 중앙값(진한 눈금), 마지막 해에 끝난 구간(파란 점), 아래 줄에 '손실 구간 k / m'.
+/// 값은 % 단위. (2026-12-09 S&P 연도별: windows는 금리용이라 눈금이 1점 간격으로 뭉개졌다)
+pub fn holds(rows: &[(String, f64, f64, f64, f64, usize, usize)], now_label: &str, title: &str) -> String {
+    let (lw, top, rh) = (78.0, T + 44.0, 58.0);
+    let h = top + rh * rows.len() as f64 + 26.0;
+    let lo = rows.iter().map(|r| r.1).fold(0.0, f64::min);
+    let hi = rows.iter().map(|r| r.2).fold(0.0, f64::max);
+    let step = if hi - lo > 40.0 { 20.0 } else { 10.0 };
+    let (lo, hi) = ((lo / step).floor() * step, (hi / step).ceil() * step);
+    let x = |v: f64| lw + 34.0 + (v - lo) / (hi - lo) * (W - lw - 34.0 - 52.0);
+    let mut s = format!("<svg viewBox=\"0 0 {W} {h:.0}\" width=\"{W}\" height=\"{h:.0}\" style=\"width:100%;max-width:560px;height:auto\" role=\"img\" xmlns=\"http://www.w3.org/2000/svg\" font-family=\"system-ui,sans-serif\" font-size=\"16\"><title>{}</title>",
+        title.replace('&', "&amp;").replace('<', "&lt;"));
+    let _ = write!(s, "<rect x=\"{lw}\" y=\"{}\" width=\"22\" height=\"10\" rx=\"5\" fill=\"{SHADE}\"/><text x=\"{}\" y=\"{}\" fill=\"{INK}\" font-size=\"13\">Worst to best run</text>", T - 1.0, lw + 27.0, T + 8.0);
+    let _ = write!(s, "<rect x=\"{}\" y=\"{}\" width=\"3\" height=\"14\" fill=\"#0f172a\"/><text x=\"{}\" y=\"{}\" fill=\"{INK}\" font-size=\"13\">Median</text>", lw + 152.0, T - 3.0, lw + 160.0, T + 8.0);
+    let _ = write!(s, "<circle cx=\"{}\" cy=\"{}\" r=\"6\" fill=\"{BLUE}\"/><text x=\"{}\" y=\"{}\" fill=\"{INK}\" font-size=\"13\">{}</text>", lw + 222.0, T + 4.0, lw + 232.0, T + 8.0, now_label.replace('&', "&amp;"));
+    let bottom = top + rh * rows.len() as f64 - 14.0;
+    let mut g = lo;
+    while g <= hi + 1e-9 {
+        let xg = x(g);
+        let _ = write!(s, "<line x1=\"{xg:.1}\" x2=\"{xg:.1}\" y1=\"{:.1}\" y2=\"{bottom:.1}\" stroke=\"{}\"/>", top - 8.0, if g.abs() < 1e-9 { INK } else { SHADE });
+        let _ = write!(s, "<text x=\"{xg:.1}\" y=\"{:.1}\" text-anchor=\"middle\" fill=\"{INK}\" font-size=\"12\">{}{:.0}%</text>", bottom + 16.0, if g > 1e-9 { "+" } else { "" }, if g.abs() < 1e-9 { 0.0 } else { g });
+        g += step;
+    }
+    let sg = |v: f64| format!("{}{:.1}%", if v > 0.0 { "+" } else { "" }, v);
+    for (k, (name, w, b, med, now, neg, m)) in rows.iter().enumerate() {
+        let y0 = top + k as f64 * rh;
+        let _ = write!(s, "<text x=\"0\" y=\"{:.1}\" fill=\"#0f172a\" font-size=\"14\">{}</text>", y0 + 15.0, name.replace('&', "&amp;"));
+        let (xw, xb) = (x(*w), x(*b));
+        let _ = write!(s, "<rect x=\"{xw:.1}\" y=\"{:.1}\" width=\"{:.1}\" height=\"12\" rx=\"6\" fill=\"{SHADE}\"/>", y0 + 4.0, (xb - xw).max(12.0));
+        let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"end\" fill=\"{INK}\" font-size=\"12\" stroke=\"#fff\" stroke-width=\"4\" paint-order=\"stroke\">{}</text>", xw - 5.0, y0 + 14.0, sg(*w));
+        let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" fill=\"{INK}\" font-size=\"12\" stroke=\"#fff\" stroke-width=\"4\" paint-order=\"stroke\">{}</text>", xb + 5.0, y0 + 14.0, sg(*b));
+        let xm = x(*med);
+        let _ = write!(s, "<rect x=\"{:.1}\" y=\"{:.1}\" width=\"3\" height=\"20\" fill=\"#0f172a\"/>", xm - 1.5, y0);
+        let _ = write!(s, "<circle cx=\"{:.1}\" cy=\"{:.1}\" r=\"6\" fill=\"{BLUE}\" stroke=\"#fff\" stroke-width=\"2\"/>", x(*now), y0 + 10.0);
+        let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"middle\" fill=\"#0f172a\" font-size=\"12\" stroke=\"#fff\" stroke-width=\"4\" paint-order=\"stroke\">median {} · lost money in {neg} of {m} runs</text>", (xw + xb) / 2.0, y0 + 36.0, sg(*med));
+    }
+    s.push_str("</svg>");
+    s
+}
+
 pub fn stack(rows: &[(String, f64, f64)], typical: Option<f64>, names: [&str; 2], title: &str) -> String {
     let (rh, top) = (46.0, 40.0);
     let h = top + rh * rows.len() as f64 + 40.0;
@@ -3696,5 +3781,11 @@ mod layers_test {
         let names = vec!["Prime".to_string(), "Losses".to_string(), "The rest".to_string()];
         let svg = super::layers(&rows, &names, "t");
         assert!(svg.contains(">15.09%<") && svg.contains(">22.36%<") && svg.contains(">11.97<") && svg.contains(">The rest<"));
+    }
+
+    #[test]
+    fn holds_draws_rows() {
+        let s = super::holds(&[("1 year".into(), -37.0, 52.4, 15.8, 17.9, 16, 75), ("10 years".into(), -1.4, 19.2, 11.5, 14.8, 2, 66)], "Run ending 2025", "t");
+        assert!(s.contains("lost money in 16 of 75 runs") && s.contains("-37.0%") && s.contains("+0%") == false);
     }
 }
