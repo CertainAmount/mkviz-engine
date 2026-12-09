@@ -84,6 +84,7 @@
 //! 모든 결과 JSON에는 method(방법 한 줄과 출처)와 provenance(엔진 버전, 입력 파일, 행 수, 기간, 옵션)가 붙는다(METHODS.md B1).
 
 mod analogs;
+mod annual;
 mod seasonal;
 mod cycles;
 mod episodes;
@@ -1756,6 +1757,26 @@ fn figure_cmd(frame: &str, path: &str, o: &HashMap<String, String>) -> Result<St
             csv = format!("month,x_change,y_change\n{}", rows.iter().map(|r| format!("{},{:.3},{:.4}\n", r.0, r.1, r.2)).collect::<String>());
             viz::quad(&rows, opt_f(o, "at", 1.0), o.get("xlabel").map(String::as_str).unwrap_or("x"), o.get("ylabel").map(String::as_str).unwrap_or(""), o.get("xunit").map(String::as_str).unwrap_or(""), &title)
         }
+        "yearbins" => {
+            // annual 명령과 같은 해마다 수익률(--field total|real|price, --from 첫 해, 진행 중인 해 빼고)을 --bin 칸에 쌓는다. --near 평균에서 이만큼 안이면 파랑
+            let price = annual::month_ends(&pts);
+            let tr = match o.get("tr") { Some(f) => annual::month_ends(&series::load(f)?), None => Default::default() };
+            let ld = |k: &str| -> Result<std::collections::BTreeMap<String, f64>, String> { Ok(match o.get(k) { Some(f) => series::load(f)?.into_iter().map(|p| (p.date[..7].to_string(), p.value)).collect(), None => Default::default() }) };
+            let (div, cpi) = (ld("div")?, ld("cpi")?);
+            let ys = annual::years(&price, &annual::total_index(&price, &tr, &div), &cpi);
+            let from: i32 = o.get("since").and_then(|v| v.parse().ok()).unwrap_or(0);
+            let field = o.get("field").map(String::as_str).unwrap_or("total");
+            let v: Vec<(i32, f64)> = ys.iter().filter(|y| !y.partial && y.year >= from).filter_map(|y| match field { "price" => Some(y.price), "real" => y.real, _ => Some(y.total) }.map(|r| (y.year, r))).collect();
+            let (w, near) = (opt_f(o, "bin", 0.10), opt_f(o, "near", 0.02));
+            let mean = v.iter().map(|x| x.1).sum::<f64>() / v.len().max(1) as f64;
+            let b = annual::bins(&v, w);
+            let (k0, k1) = (*b.keys().next().unwrap_or(&0), *b.keys().last().unwrap_or(&0));
+            let cols: Vec<(f64, Vec<(i32, f64)>)> = (k0..=k1).map(|k| (k as f64 * w, b.get(&k).map(|ys| ys.iter().map(|y| (*y, v.iter().find(|x| x.0 == *y).unwrap().1)).collect()).unwrap_or_default())).collect();
+            let hits = v.iter().filter(|x| (x.1 - mean).abs() <= near).count();
+            csv = format!("year,return\n{}", v.iter().map(|(y, r)| format!("{y},{r:.4}\n")).collect::<String>());
+            let note = o.get("note").cloned().unwrap_or_else(|| format!("{hits} of {} years within {:.0} points of the average", v.len(), near * 100.0));
+            viz::yearbins(&cols, w, mean, near, &title, &note)
+        }
         "yearchange" => {
             // 해마다 연말 대비 변화율 x --scale(예: 해외 40% 펀드에 달러가 더하고 뺀 몫 = -0.4), 마지막 해는 지금까지(2026-11-28 달러 글)
             let scale = opt_f(o, "scale", 1.0);
@@ -2324,6 +2345,52 @@ fn beta_cmd(paths: &str, o: &HashMap<String, String>) -> Result<String, String> 
     Ok(format!("{{\"cycles\":[{}],\"median\":[{}]}}", rows.join(","), med.join(",")))
 }
 
+fn annual_cmd(path: &str, o: &HashMap<String, String>) -> Result<String, String> {
+    // 해마다 가격·배당 포함·물가 뒤 수익률과 요약(2026-12-09 S&P 500 연도별 수익률). --tr 총수익 지수, --div 연간 배당(달), --cpi 소비자물가(달)
+    let price = annual::month_ends(&series::load(path)?);
+    let tr = match o.get("tr") { Some(f) => annual::month_ends(&series::load(f)?), None => Default::default() };
+    let div: std::collections::BTreeMap<String, f64> = match o.get("div") { Some(f) => series::load(f)?.into_iter().map(|p| (p.date[..7].to_string(), p.value)).collect(), None => Default::default() };
+    let cpi: std::collections::BTreeMap<String, f64> = match o.get("cpi") { Some(f) => series::load(f)?.into_iter().map(|p| (p.date[..7].to_string(), p.value)).collect(), None => Default::default() };
+    let tot = annual::total_index(&price, &tr, &div);
+    let ys = annual::years(&price, &tot, &cpi);
+    let from: i32 = o.get("from").and_then(|v| v.parse().ok()).unwrap_or(0);
+    let near = opt_f(o, "near", 0.02);
+    let w = opt_f(o, "bin", 0.10);
+    let wins: Vec<usize> = o.get("windows").map(|v| v.split(',').filter_map(|x| x.parse().ok()).collect()).unwrap_or(vec![5, 10, 20, 30, 50]);
+    let full: Vec<&annual::Year> = ys.iter().filter(|y| !y.partial && y.year >= from).collect();
+    let summary = |name: &str, get: &dyn Fn(&annual::Year) -> Option<f64>| -> String {
+        let v: Vec<(i32, f64)> = full.iter().filter_map(|y| get(y).map(|r| (y.year, r))).collect();
+        let rs: Vec<f64> = v.iter().map(|x| x.1).collect();
+        if rs.is_empty() { return format!("{}:null", s(name)); }
+        let mean = rs.iter().sum::<f64>() / rs.len() as f64;
+        let best = v.iter().cloned().fold((0, f64::MIN), |a, b| if b.1 > a.1 { b } else { a });
+        let worst = v.iter().cloned().fold((0, f64::MAX), |a, b| if b.1 < a.1 { b } else { a });
+        let (nr, ns) = annual::longest_run(&v, |r| r < 0.0);
+        let (pr, ps) = annual::longest_run(&v, |r| r >= 0.0);
+        let bins: Vec<String> = annual::bins(&v, w).iter().map(|(k, yrs)| format!("{{\"from\":{},\"years\":[{}]}}", num(Some(*k as f64 * w)), yrs.iter().map(|y| y.to_string()).collect::<Vec<_>>().join(","))).collect();
+        let windows: Vec<String> = wins.iter().filter(|&&n| n <= rs.len()).map(|&n| format!("{{\"years\":{n},\"from\":{},\"cagr\":{},\"negative\":{}}}", v[v.len() - n].0, num(annual::cagr(&rs[rs.len() - n..])), rs[rs.len() - n..].iter().filter(|r| **r < 0.0).count())).collect();
+        format!("{}:{{\"n\":{},\"first\":{},\"last\":{},\"mean\":{},\"median\":{},\"cagr\":{},\"best\":[{},{}],\"worst\":[{},{}],\"negative\":{},\"near_mean\":{},\"neg_run\":[{nr},{ns}],\"pos_run\":[{pr},{ps}],\"bins\":[{}],\"windows\":[{}]}}",
+            s(name), rs.len(), v[0].0, v[v.len() - 1].0, num(Some(mean)), num(stats::median(&rs)), num(annual::cagr(&rs)), best.0, num(Some(best.1)), worst.0, num(Some(worst.1)),
+            rs.iter().filter(|r| **r < 0.0).count(), rs.iter().filter(|r| (**r - mean).abs() <= near).count(), bins.join(","), windows.join(","))
+    };
+    let rows: Vec<String> = ys.iter().map(|y| format!("{{\"year\":{},\"through\":{},\"price\":{},\"total\":{},\"exact\":{},\"inflation\":{},\"cpi_through\":{},\"real\":{},\"partial\":{}}}",
+        y.year, s(&y.through), num(Some(y.price)), num(Some(y.total)), y.exact, num(y.inflation), y.cpi_through.as_deref().map_or("null".into(), s), num(y.real), y.partial)).collect();
+    // --monthly: 계산기용 달마다 총수익 지수와 물가(첫 달부터, 물가 없는 달은 null)
+    let monthly = if o.contains_key("monthly") {
+        format!(",\"monthly\":{{\"start\":{},\"tr\":[{}],\"price\":[{}],\"cpi\":[{}]}}", s(tot.first().map_or("", |t| t.0.as_str())),
+            tot.iter().map(|t| format!("{:.6}", t.1)).collect::<Vec<_>>().join(","), price.values().map(|p| format!("{:.4}", p.1)).collect::<Vec<_>>().join(","), tot.iter().map(|t| cpi.get(&t.0).map_or("null".into(), |c| format!("{c}"))).collect::<Vec<_>>().join(","))
+    } else { String::new() };
+    // 10년대마다(진행 중인 해 빼고) 가격·배당 포함·물가 뒤 연 복리와 배당이 더한 몫(배당 포함 - 가격)
+    let mut dec: std::collections::BTreeMap<i32, Vec<&annual::Year>> = Default::default();
+    for y in &full { dec.entry(y.year / 10 * 10).or_default().push(y); }
+    let decades: Vec<String> = dec.iter().map(|(d, v)| {
+        let c = |f: &dyn Fn(&annual::Year) -> Option<f64>| annual::cagr(&v.iter().filter_map(|y| f(y)).collect::<Vec<_>>());
+        let (p, t, r) = (c(&|y| Some(y.price)), c(&|y| Some(y.total)), c(&|y| y.real));
+        format!("{{\"decade\":{d},\"first\":{},\"last\":{},\"n\":{},\"price\":{},\"total\":{},\"real\":{},\"dividend_add\":{}}}", v[0].year, v[v.len() - 1].year, v.len(), num(p), num(t), num(r), num(t.zip(p).map(|(a, b)| a - b)))
+    }).collect();
+    Ok(format!("{{\"years\":[{}],{},{},{},\"decades\":[{}]{}}}", rows.join(","), summary("price", &|y| Some(y.price)), summary("total", &|y| Some(y.total)), summary("real", &|y| y.real), decades.join(","), monthly))
+}
+
 fn follow_cmd(paths: &str, o: &HashMap<String, String>) -> Result<String, String> {
     let lead = join_paths(paths)?;
     let f = join_paths(o.get("follower").ok_or("--follower <csv> 가 필요")?)?;
@@ -2470,6 +2537,18 @@ fn yearly_cmd(path: &str, o: &HashMap<String, String>) -> Result<String, String>
         None => None,
     };
     let last = pts.last().ok_or("자료 없음")?;
+    // --decades: 10년대마다 평균·가장 낮은 주와 높은 주(날짜 포함). 'interest rates in the 1970s', 'highest mortgage rates in history'(2026-12-09 대출 금리 역사 갱신)
+    if o.contains_key("decades") {
+        let mut d: std::collections::BTreeMap<i32, Vec<&series::Point>> = Default::default();
+        for p in &pts { d.entry(p.date[..4].parse::<i32>().unwrap_or(0) / 10 * 10).or_default().push(p); }
+        let rows: Vec<String> = d.iter().map(|(k, v)| {
+            let lo = v.iter().min_by(|a, b| a.value.partial_cmp(&b.value).unwrap()).unwrap();
+            let hi = v.iter().max_by(|a, b| a.value.partial_cmp(&b.value).unwrap()).unwrap();
+            format!("{{\"decade\":{k},\"n\":{},\"first\":{},\"last\":{},\"mean\":{},\"low\":{},\"low_date\":{},\"high\":{},\"high_date\":{}}}", v.len(), s(&v[0].date), s(&v[v.len() - 1].date),
+                num(Some(v.iter().map(|p| p.value).sum::<f64>() / v.len() as f64)), num(Some(lo.value)), s(&lo.date), num(Some(hi.value)), s(&hi.date))
+        }).collect();
+        return Ok(format!("{{\"last\":{},\"decades\":[{}]}}", s(&last.date), rows.join(",")));
+    }
     let gy: HashMap<i32, (usize, f64)> = gap.as_deref().map(series::by_year).unwrap_or_default().into_iter().map(|r| (r.0, (r.1, r.2))).collect();
     let rows: Vec<String> = series::by_year(&pts).iter().map(|r| {
         let g = gy.get(&r.0);
@@ -2542,6 +2621,7 @@ fn with_meta(j: String, cmd: &str, path: &str, o: &HashMap<String, String>) -> S
         "together" => "Each signal is on in a month if any of its readings that month crossed its threshold. Episodes are runs of months with at least k signals on, starting outside the event (NBER recession) and outside the settle months after an event ends; for each, the months to the next event start. For each event start, whether at least k were on together in the window months before.",
         "cond" => "Both series averaged by month; for every month, the change in --x over the last n months (difference, in its own units) paired with the percent change in the main series over the same months. Months are grouped by whether --x fell or rose by at least --at; the latest month is reported separately and not counted. Correlation is Pearson's over the counted months.",
         "rebounds" => "Every run at or above --peak; from its highest point, the running low after it, and the first later observation at least --rise above that running low (a rebound); with --cool, only a running low at or below --cool counts, and until then a higher value moves the peak. For each rebound: the value n observations later and the highest value in between (and the second series then); with --also, the same-transform value of a second series at the low and at the rebound. The next peak is searched only after the rebound; a peak with no rebound yet is reported as under way.",
+        "annual" => "Calendar-year returns: price change from the last close of the prior December to the last close of the year; total return from a total return index where it covers both month-ends of every month, otherwise month by month as (month-end close + yearly dividend / 12) / prior month-end close (dividends from Robert Shiller's data); after inflation, total return deflated by the change in the consumer price index from December to December. The latest year is year to date, with inflation through the latest month published. Averages are simple means of calendar years; compound rates are the product of yearly returns to the power of one over the number of years.",
         "yearly" => "Calendar-year mean, lowest and highest of every observation in the year (the last year may be partial). With --minus, the mean gap over the same observations and the mean of the subtracted series (mean minus mean gap; for weekly survey rates the subtracted yield is averaged over each survey week).",
         "need" => "Each week pairs the 30-year mortgage rate with the 10-year Treasury yield averaged over the days its survey covers; the gap is the difference. For each target rate, the 10-year yield it needs is the target minus the median gap (range: minus the 90th and 10th percentile gaps), with the share of weeks the 10-year was that low. Similar starts are weeks whose rate was within the given distance of this week's, with the full horizon after them in the data, and the lowest rate each reached within it.",
         "catch" => "Every decline of the stock index at least the threshold below its prior record close (record-based, so a later fall that stays below the old record belongs to the same decline), from the record to the lowest close (for the decline under way, the lowest close so far). Over the same dates, the total return of a constant-maturity Treasury fund repriced every observation day: it holds a par note bought at the prior day's yield, prices it at the new yield with that much less time to maturity (semiannual compounding) and adds interest for the days between; yield change is the end yield minus the start yield, in points.",
@@ -2565,6 +2645,7 @@ fn with_meta(j: String, cmd: &str, path: &str, o: &HashMap<String, String>) -> S
         "hedgehog" => "Actual quarterly average as a line; each survey's forecast drawn as a short line from its current-quarter estimate to its forecast n quarters ahead; blue when the actual average then moved the way the forecast did, orange when it did not, dashed black for the newest forecast whose outcome has not arrived.",
         "boomfalls" => "Values given on the command line (from booms): one row per kind of investment, one dot per finished boom at the largest fall from its top within the horizon; dots past the dashed threshold are orange, others blue; a dashed gray ring at zero marks a row whose current boom has not finished; the right column counts booms that fell past the threshold.",
         "rowdots" => "Values given on the command line, one row per item, drawn on one percentage axis (or, with --unit pt, an axis of percentage points) with a zero line; each row's marks are joined by a light bar from lowest to highest.",
+        "yearbins" => "Calendar-year returns as in annual (the year in progress left out), each year a box stacked in its 10-point band of return; the dashed line is the simple average of those years, and blue boxes are the years within the given distance of it.",
         "intrayear" => "For each calendar year: the deepest fall from that year's highest close to a later close in the same year, and the change from the prior year's last close to the year's last close (the first year starts from its first close; the latest year is year to date).",
         "ladder" => "Every completed decline of at least the first depth from a prior record close (peak to trough, then a new record): how many reached each deeper depth, and the median days from peak to new record for declines whose trough fell between that depth and the next, and the median days from that record to the trough. The decline still under way is reported separately and not counted.",
         "breadth" => "For each event start, first_turn gives, per series in --series order, if the series was down (at least the drop below its own high of the window) in the start month, the first month of that unbroken run, up to --lead months before (negative = before); otherwise the first later month it was down, up to --lead months after; null if none. For each month where every listed series has a value, the number of series at least the drop below their own highest value of the last window months (that month included); compared with the count in each month an event (NBER recession) began and three months later, and with how often months outside events reached each count.",
@@ -2626,6 +2707,7 @@ fn main() {
         ("together", Some(p), _) => together_cmd(p, &opt).map(|j| with_meta(j, cmd, p, &opt)),
         ("cond", Some(p), _) => cond_cmd(p, &opt).map(|j| with_meta(j, cmd, p, &opt)),
         ("rebounds", Some(p), _) => rebounds_cmd(p, &opt).map(|j| with_meta(j, cmd, p, &opt)),
+        ("annual", Some(p), _) => annual_cmd(p, &opt).map(|j| with_meta(j, cmd, p, &opt)),
         ("yearly", Some(p), _) => yearly_cmd(p, &opt).map(|j| with_meta(j, cmd, p, &opt)),
         ("need", Some(p), _) => need_cmd(p, &opt).map(|j| with_meta(j, cmd, p, &opt)),
         ("ladder", Some(p), _) => ladder_cmd(p, &opt).map(|j| with_meta(j, cmd, p, &opt)),

@@ -1193,6 +1193,63 @@ pub fn years(rows: &[(i32, f64, bool)], suffix: &str, marks: usize, last: usize,
     s
 }
 
+/// 해마다 수익률을 10%p 칸에 쌓은 상자(해 이름표). cols: (칸 아래 끝 소수, 해와 수익률 목록). mean 위치에 점선, near 안 해는 파랑(2026-12-09 S&P 500 연도별 수익률:
+/// 평균 근처 해가 얼마나 드문가). 빨강은 손실 해(옅은 주황), 나머지는 옅은 회색. 칸 경계에 -40%…+60% 눈금.
+pub fn yearbins(cols: &[(f64, Vec<(i32, f64)>)], w: f64, mean: f64, near: f64, title: &str, note: &str) -> String {
+    let (bw, bh, gap) = (0.0, 16.0, 2.0);
+    let _ = bw;
+    let n = cols.len().max(1) as f64;
+    let maxc = cols.iter().map(|c| c.1.len()).max().unwrap_or(1) as f64;
+    let top = T + 48.0;
+    let h = top + maxc * (bh + gap) + 34.0;
+    let cw = (W - L - R) / n;
+    let x0 = cols.first().map_or(0.0, |c| c.0);
+    let xv = |v: f64| L + (v - x0) / w * cw;
+    let base = top + maxc * (bh + gap);
+    let mut s = format!("<svg viewBox=\"0 0 {W} {h:.0}\" width=\"{W}\" height=\"{h:.0}\" style=\"width:100%;max-width:560px;height:auto\" role=\"img\" xmlns=\"http://www.w3.org/2000/svg\" font-family=\"system-ui,sans-serif\" font-size=\"16\"><title>{}</title>",
+        title.replace('&', "&amp;").replace('<', "&lt;"));
+    let _ = write!(s, "<rect x=\"{L}\" y=\"{}\" width=\"12\" height=\"12\" fill=\"{BLUE}\"/><text x=\"{}\" y=\"{}\" fill=\"{INK}\" font-size=\"13\">{}</text>", T - 2.0, L + 18.0, T + 8.0, note.replace('&', "&amp;").replace('<', "&lt;"));
+    // 평균 점선과 이름표(맨 위). 상자보다 먼저 그려 해 이름표를 긋지 않게(상자 사이 틈으로 보인다)
+    let mx = xv(mean);
+    let _ = write!(s, "<line x1=\"{mx:.1}\" x2=\"{mx:.1}\" y1=\"{:.1}\" y2=\"{base:.1}\" stroke=\"{INK}\" stroke-dasharray=\"4 3\"/><text x=\"{mx:.1}\" y=\"{:.1}\" text-anchor=\"middle\" fill=\"{INK}\" font-size=\"13\" font-weight=\"600\">Average year +{:.1}%</text>",
+        top - 14.0, top - 18.0, mean * 100.0);
+    for (k, (lo, ys)) in cols.iter().enumerate() {
+        let cx = L + k as f64 * cw;
+        for (i, (y, r)) in ys.iter().enumerate() {
+            let yy = base - (i as f64 + 1.0) * (bh + gap);
+            let hit = (r - mean).abs() <= near;
+            let (fill, ink) = if hit { (BLUE, "#ffffff") } else if *r < 0.0 { ("#fde3d7", INK) } else { (SHADE, INK) };
+            let _ = write!(s, "<rect x=\"{:.1}\" y=\"{yy:.1}\" width=\"{:.1}\" height=\"{bh}\" rx=\"2\" fill=\"{fill}\"><title>{y}: {}{:.1}%</title></rect><text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"middle\" fill=\"{ink}\" font-size=\"11\">{y}</text>",
+                cx + 1.5, cw - 3.0, if *r >= 0.0 { "+" } else { "" }, r * 100.0, cx + cw / 2.0, yy + 12.0);
+        }
+        let _ = lo;
+    }
+    // 칸 경계 눈금
+    for k in 0..=cols.len() {
+        let v = x0 + k as f64 * w;
+        let r = (v * 100.0).round();
+        let lab = if r > 0.0 { format!("+{r:.0}%") } else { format!("{r:.0}%") };
+        let _ = write!(s, "<line x1=\"{0:.1}\" x2=\"{0:.1}\" y1=\"{1:.1}\" y2=\"{2:.1}\" stroke=\"{3}\"/><text x=\"{0:.1}\" y=\"{4:.1}\" text-anchor=\"middle\" fill=\"{INK}\" font-size=\"11\">{lab}</text>",
+            L + k as f64 * cw, base, base + 5.0, if r == 0.0 { INK } else { GRAY }, base + 18.0);
+    }
+    let _ = write!(s, "<line x1=\"{L}\" x2=\"{:.1}\" y1=\"{base:.1}\" y2=\"{base:.1}\" stroke=\"{GRAY}\"/>", W - R);
+    let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"middle\" fill=\"{INK}\" font-size=\"12\">Calendar-year return</text></svg>", L + (W - L - R) / 2.0, h - 2.0);
+    s
+}
+
+#[cfg(test)]
+mod yearbins_tests {
+    #[test]
+    fn yearbins_highlights_years_near_the_mean() {
+        let cols = vec![(-0.1, vec![(2000, -0.09)]), (0.0, vec![]), (0.1, vec![(2004, 0.11), (2025, 0.18)])];
+        let s = super::yearbins(&cols, 0.1, 0.10, 0.02, "t", "Within 2 points of the average");
+        assert!(s.starts_with("<svg") && s.ends_with("</svg>"));
+        assert!(s.contains("2004: +11.0%") && s.contains("#2563eb\"><title>2004")); // 평균 근처만 파랑
+        assert!(s.contains("#fde3d7\"><title>2000")); // 손실 해
+        assert!(s.contains("Average year +10.0%") && s.contains("+20%") && s.contains("-10%"));
+    }
+}
+
 #[cfg(test)]
 mod years_tests {
     #[test]

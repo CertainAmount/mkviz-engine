@@ -6,15 +6,15 @@ The calculation engine and chart data behind [MKViz](https://mkviz.com), a blog 
 
 Every number in an MKViz article that comes from our own calculation is produced by this engine, and every chart's data is published here so anyone can check it.
 
-![Prime Rate History: Why 7% Is Ordinary but Card Rates Aren't](data/prime-rate-history/prime-tracker.svg)
+![S&P 500 Returns by Year Since 1951, With Dividends and After Inflation](data/sp-500-returns-by-year/sp500-year-bins.svg)
 
 **Latest articles**
 
+- [S&P 500 Returns by Year Since 1951, With Dividends and After Inflation](https://mkviz.com/sp-500-returns-by-year/) · [data](data/sp-500-returns-by-year/)
 - [Prime Rate History: Why 7% Is Ordinary but Card Rates Aren't](https://mkviz.com/prime-rate-history/) · [data](data/prime-rate-history/)
 - [10-Year Treasury Yield History: Where 5% Ranks, What's Inside It](https://mkviz.com/10-year-treasury-yield-history/) · [data](data/10-year-treasury-yield-history/)
 - [Do CDs Beat Inflation? Six Decades of CD Rates History](https://mkviz.com/cd-rates-history/) · [data](data/cd-rates-history/)
 - [Bitcoin Crash History Since 2014, and How Long Each Crash Lasted](https://mkviz.com/crypto-crash-history/) · [data](data/crypto-crash-history/)
-- [Home Affordability Index by Year and State, 1984 to 2026](https://mkviz.com/home-affordability-index/) · [data](data/home-affordability-index/)
 
 ## What's here
 

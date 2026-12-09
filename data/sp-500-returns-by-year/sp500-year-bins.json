@@ -1,0 +1,1 @@
+{"frame":"yearbins","input":"data/series/index_gspc_long.csv","params":{"cpi":"data/series/fred_CPIAUCNS.csv","div":"data/series/shiller_div.csv","field":"total","since":"1951","title":"S&P 500 return by calendar year with dividends, 1951-2025","tr":"data/series/index_sp500tr.csv"}}

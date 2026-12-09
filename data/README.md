@@ -46,6 +46,7 @@
 | [prime-rate-history](https://mkviz.com/prime-rate-history/) | [prime-fed-gap](prime-rate-history/prime-fed-gap.csv) | spells |  |
 | [prime-rate-history](https://mkviz.com/prime-rate-history/) | [prime-card-margin](prime-rate-history/prime-card-margin.csv) | spells |  |
 | [recession-indicators](https://mkviz.com/recession-indicators/) | [recession-breadth](recession-indicators/recession-breadth.csv) | breadth |  |
+| [sp-500-returns-by-year](https://mkviz.com/sp-500-returns-by-year/) | [sp500-year-bins](sp-500-returns-by-year/sp500-year-bins.csv) | yearbins | fred_CPIAUCNS.csv, index_gspc_long.csv, index_sp500tr.csv, shiller_div.csv |
 | [stock-market-corrections-history](https://mkviz.com/stock-market-corrections-history/) | [sp500-dip-ladder](stock-market-corrections-history/sp500-dip-ladder.csv) | ladder | index_gspc_long.csv |
 | [stock-market-corrections-history](https://mkviz.com/stock-market-corrections-history/) | [sp500-underwater](stock-market-corrections-history/sp500-underwater.csv) | underwater | fred_USREC.csv, index_gspc_long.csv |
 | [stock-market-corrections-history](https://mkviz.com/stock-market-corrections-history/) | [sp500-correction-speed](stock-market-corrections-history/sp500-correction-speed.csv) | speed | index_gspc_long.csv |
