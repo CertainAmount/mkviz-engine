@@ -35,7 +35,7 @@ For every month in which all six series have a value, each series is compared wi
 
 Months outside recessions since 1967 with at least k of the six turned down: one or more 45%; two or more 18%; three or more 4%; four or more 2%.
 
-Each series against its six-month high, latest month: payroll jobs -0.0% (October), household employment 0.0% (October), real income less transfers 0.0% (September), real consumer spending 0.0% (September), real manufacturing and trade sales -0.3% (August), industrial production -0.4% (September).
+Each series against its six-month high, latest month: payroll jobs 0.0% (October), household employment 0.0% (October), real income less transfers 0.0% (September), real consumer spending 0.0% (September), real manufacturing and trade sales -0.3% (August), industrial production -0.4% (September).
 
 ### Early warnings, November 2026
 - Sahm rule, real time: -0.03 in October (signals at 0.5); unemployment 4.1%.

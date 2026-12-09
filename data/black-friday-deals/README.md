@@ -39,7 +39,7 @@ Median change from October, net of each item's trend:
 |---|---|---|---|---|---|---|
 | Clothing (apparel) (CUUR0000SAA) | +0.04% | -1.2% (100% of years lower) | -4.1% (100% of years lower) | -5.3% (100% of years lower) | -3.2% (90% of years lower) | 30 |
 | Toys (CUUR0000SERE01) | -0.36% | -0.4% (70% of years lower) | -0.7% (83% of years lower) | -0.2% (53% of years lower) | +0.5% (23% of years lower) | 30 |
-| Major appliances (CUUR0000SEHK) | -0.04% | -0.7% (81% of years lower) | -0.8% (85% of years lower) | +0.0% (44% of years lower) | +0.2% (41% of years lower) | 27 |
+| Major appliances (CUUR0000SEHK) | -0.04% | -0.7% (81% of years lower) | -0.8% (85% of years lower) | 0.0% (44% of years lower) | +0.2% (41% of years lower) | 27 |
 | Televisions (CUUR0000SERA01) | -1.10% | -0.6% (63% of years lower) | -0.9% (60% of years lower) | -0.2% (53% of years lower) | +0.1% (43% of years lower) | 30 |
 | Smartphones (CUUR0000SEEE04) | -0.79% | -0.4% (63% of years lower) | -0.4% (63% of years lower) | -0.2% (56% of years lower) | +0.6% (30% of years lower) | 27 |
 | Computers and peripherals (CUUR0000SEEE01) | -0.96% | -0.2% (63% of years lower) | -0.7% (56% of years lower) | +0.1% (48% of years lower) | +0.4% (44% of years lower) | 27 |
