@@ -15,11 +15,5 @@
     "FRED",
     "data visualization"
   ],
-  "related_identifiers": [
-    {
-      "identifier": "https://mkviz.com/sp-500-returns-by-year/",
-      "relation": "isSupplementTo",
-      "resource_type": "publication"
-    }
-  ]
+  "related_identifiers": []
 }
