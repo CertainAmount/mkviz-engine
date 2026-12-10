@@ -1,4 +1,4 @@
-# [Prime Rate History: Why 7% Is Ordinary but Card Rates Aren't](https://mkviz.com/prime-rate-history/)
+# [Prime Rate History: Why 7.25% Is Ordinary but Card Rates Aren't](https://mkviz.com/prime-rate-history/)
 
 ## Research note
 
@@ -86,6 +86,12 @@ FEDTARMD (September 2026 SEP median): 4.1% end-2026, 4.1% end-2027, 3.9% end-202
 
 #### After-inflation low check
 Monthly prime minus 12-month CPI inflation: March 2022 = -5.20, lowest since June 1951 (-6.08; the all-time low is April 1951, -7.10).
+
+### December 2026 update
+- The FOMC raised the target range a quarter point to 4.00-4.25% on Dec. 9, 2026, effective Dec. 10, by a 12-0 vote ([statement](https://www.federalreserve.gov/newsevents/pressreleases/monetary20261209a.htm), [implementation note](https://www.federalreserve.gov/newsevents/pressreleases/monetary20261209a1.htm)). JPMorgan's [prime rate table](https://www.jpmorganchase.com/legal/historical-prime-rate) shows prime at 7.25% effective Dec. 10, 2026. FRED's DPRIME and DFEDTARU had not posted Dec. 10 when this was computed (Dec. 11). The engine ran on copies with Dec. 4-9 at 7.00% (unchanged since Sept. 17) and Dec. 10-11 at 7.25% / 4.00-4.25%. Recompute when FRED posts.
+- Results on that series: prime is at or above 59% of business days since 1955 (median 6.25%) and 78% since 2000 (median 4.50%). Prime has changed 366 times since 1955. Since March 1994 the Fed has changed its target 92 times; prime followed all 92, 90 of them the same or next day, and 91 by the same step. The Dec. 10 move had a lag of 0 days from the effective date.
+- Fed projections (Summary of Economic Projections, [December 2026](https://www.federalreserve.gov/monetarypolicy/fomcprojtabl20261209.htm)): the median for end-2026 was 4.1% (unchanged from September), and the median for end-2027 was 4.6%, up 0.50 point from 4.1% in September.
+- Example home equity line at prime + 1 on $50,000: 8.25%, 343.75 usd a month interest-only.
 
 ### Limits
 - Prime is what banks post for their most creditworthy business borrowers; what households pay is prime plus a margin set by each lender and each account.

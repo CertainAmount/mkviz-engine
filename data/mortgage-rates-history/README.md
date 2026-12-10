@@ -50,6 +50,9 @@ By year (table on the page): over the last ten full years (2016-2025) the yearly
 
 The 10-year minus 2-year Treasury spread (FRED: T10Y2Y, daily since 1976) has had a median of 0.37 points point in the 2020s, the lowest of any decade in that series (2010s: 1.45; 2000s: 1.38).
 
+- Last twenty years (from Dec. 7, 2006, engine `position data/macro/fred_MORTGAGE30US.csv --from 2006-12-04`): weekly low 2.65% (Jan. 7, 2021), high 7.79% (Oct. 26, 2023), median 4.46%; this week tops 98% of those weeks (added Dec. 10, 2026, for the GSC query 'interest rates over the last 20 years', ranked 7.7).
+- Since 2000, yearly averages (engine `yearly`): lowest 2.96% in 2021, highest 8.05% in 2000 (GSC query 'interest rates by year since 2000', ranked 4.5).
+
 ### Limits
 - Freddie Mac's rate is a weekly survey average for borrowers with strong credit and 20% down, not a quote; points and fees vary.
 - The 10-year yield is a convention: mortgages are repaid or refinanced well before 30 years, so lenders price them off medium-term yields. The gap therefore also moves with the shape of the yield curve.
