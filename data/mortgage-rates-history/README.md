@@ -15,7 +15,7 @@
 - Position = the share of all weekly observations since April 1971 (and, separately, since January 2000) below this week's value; median and the 10th and 90th percentiles over the same weeks.
 - Decade medians are taken over the weekly gaps in each calendar decade (the 2020s run through Nov. 12, 2026).
 - Yearly table (added Nov. 25, 2026): for each calendar year, the mean, lowest and highest weekly rate, and the mean of the weekly gaps defined above. 1971 starts in April; 2026 runs to the latest week.
-- The cost of the gap above its median is the monthly principal and interest on a $400,000, 30-year loan at this week's rate minus the gap's excess over its median (0.57 points points). The loan size is illustrative.
+- The cost of the gap above its median is the monthly principal and interest on a $400,000, 30-year loan at this week's rate minus the gap's excess over its median (0.54 points points). The loan size is illustrative.
 
 ```
 ./engine/target/release/mkviz-engine position data/macro/fred_MORTGAGE30US.csv --minus data/macro/fred_DGS10.csv --minus-window 7
@@ -44,7 +44,7 @@ Share of weeks below this week: rate 50% since 1971 and 95% since 2000; gap 85% 
 | 2010s | 1.69 points |
 | 2020s (to Nov. 2026) | 2.33 points |
 
-On a $400,000 loan, this week's rate means $2,717.86 a month in principal and interest; at the median gap it would be $2,564.68, a difference of $137.
+On a $400,000 loan, this week's rate means $2,717.86 a month in principal and interest; at the median gap it would be $2,572, a difference of $146.
 
 By year (table on the page): over the last ten full years (2016-2025) the yearly average ranged from 2.96% (2021) to 6.81% (2023). The widest yearly average gaps were 1982 (3.05 points), 2023 (2.85 points) and 1981 (2.75 points).
 
