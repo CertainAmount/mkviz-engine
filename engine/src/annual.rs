@@ -110,6 +110,47 @@ pub fn longest_run(ys: &[(i32, f64)], f: impl Fn(f64) -> bool) -> (usize, i32) {
     (best, start)
 }
 
+/// 해마다 작년 마지막 종가 아래로 가장 깊이 간 종가(작년 말 대비 변화, 0 이하)와 그 날, 그해 마지막 종가의 변화(2026-12-11 T59 손실 해).
+/// 고점 대비 하락(조정 글)과 달리 "올해 마이너스인가"를 잰다. 첫 해는 작년 종가가 없어 빠지고, 마지막 해는 지금까지.
+pub fn ytd_lows(pts: &[Point]) -> Vec<(i32, f64, String, f64)> {
+    let mut out: Vec<(i32, f64, String, f64)> = Vec::new();
+    let (mut base, mut last): (Option<f64>, Option<(i32, f64)>) = (None, None);
+    for p in pts {
+        let y: i32 = p.date[..4].parse().unwrap_or(0);
+        if let Some((ly, lv)) = last { if ly != y { base = Some(lv); } }
+        if let Some(b) = base {
+            let r = p.value / b - 1.0;
+            match out.last_mut() {
+                Some(c) if c.0 == y => { if r < c.1 { c.1 = r; c.2 = p.date.clone(); } c.3 = r; }
+                _ => out.push((y, r.min(0.0), if r < 0.0 { p.date.clone() } else { String::new() }, r)),
+            }
+        }
+        last = Some((y, p.value));
+    }
+    out
+}
+
+/// 해마다 그해 최고 종가에서 그 뒤 가장 깊은 하락(0 이하)과 그 바닥 날, 그 바닥 종가의 작년 말 대비 변화(첫 해는 작년 종가가 없어 빠진다).
+/// 고점 대비 조정이 "올해 마이너스"와 다른 자리에 멈출 수 있음을 보인다(2026년 11월: 고점 대비 -11.6%, 작년 말보다 +0.9%).
+pub fn high_falls(pts: &[Point]) -> Vec<(i32, f64, String, f64)> {
+    let mut out: Vec<(i32, f64, String, f64)> = Vec::new();
+    let (mut base, mut last, mut hi): (Option<f64>, Option<(i32, f64)>, f64) = (None, None, 0.0);
+    for p in pts {
+        let y: i32 = p.date[..4].parse().unwrap_or(0);
+        if let Some((ly, lv)) = last { if ly != y { base = Some(lv); hi = p.value; } }
+        hi = hi.max(p.value);
+        if let Some(b) = base {
+            let dd = p.value / hi - 1.0;
+            match out.last_mut() {
+                Some(c) if c.0 == y => { if dd < c.1 { *c = (y, dd, p.date.clone(), p.value / b - 1.0); } }
+                _ => out.push((y, dd, p.date.clone(), p.value / b - 1.0)),
+            }
+        }
+        last = Some((y, p.value));
+    }
+    out
+}
+
 /// 폭 w(소수)의 구간마다 해 목록. 구간 이름은 아래 끝(예: 0.1 → [0.1, 0.2)).
 pub fn bins(ys: &[(i32, f64)], w: f64) -> BTreeMap<i64, Vec<i32>> {
     let mut b: BTreeMap<i64, Vec<i32>> = BTreeMap::new();
@@ -176,5 +217,26 @@ mod tests {
         assert_eq!(b.0, 2002);
         assert_eq!(neg, 2);
         assert!(rolling(&v, 5).is_none());
+    }
+
+    #[test]
+    fn ytd_low_is_measured_from_last_years_close() {
+        let pts = [pt("2020-12-31", 100.0), pt("2021-03-01", 90.0), pt("2021-06-01", 80.0), pt("2021-12-31", 110.0), pt("2022-01-03", 115.0), pt("2022-12-30", 105.0)];
+        let v = ytd_lows(&pts);
+        assert_eq!(v.len(), 2); // 2020은 작년 종가가 없어 빠진다
+        assert_eq!((v[0].0, v[0].2.as_str()), (2021, "2021-06-01"));
+        assert!((v[0].1 + 0.20).abs() < 1e-12 && (v[0].3 - 0.10).abs() < 1e-12);
+        assert_eq!(v[1].2, "2022-12-30"); // 첫날 115는 기준 110 위라 최저가 아니다
+        assert!((v[1].1 - (105.0 / 110.0 - 1.0)).abs() < 1e-12 && (v[1].3 - v[1].1).abs() < 1e-12);
+    }
+
+    #[test]
+    fn high_fall_reports_bottom_against_last_years_close() {
+        // 2021: 기준 100, 고점 130 → 117(-10%)은 작년 말보다 +17%
+        let pts = [pt("2020-12-31", 100.0), pt("2021-02-01", 130.0), pt("2021-05-03", 117.0), pt("2021-12-31", 125.0)];
+        let v = high_falls(&pts);
+        assert_eq!(v.len(), 1);
+        assert_eq!(v[0].2, "2021-05-03");
+        assert!((v[0].1 + 0.10).abs() < 1e-12 && (v[0].3 - 0.17).abs() < 1e-12);
     }
 }

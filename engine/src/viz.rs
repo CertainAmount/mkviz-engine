@@ -1789,6 +1789,48 @@ mod ladder_test {
     }
 }
 
+/// 운명 그림: 깊이마다 한 묶음, 그 깊이를 찍은 해를 연도 칸으로 늘어놓고 손실로 끝난 해는 진한 칸, 이익으로 끝난 해는 옅은 칸,
+/// 짚을 해(highlight)는 파랑 테두리. "이만큼 빠진 해가 결국 어떻게 끝났나"를 숫자 대신 실제 해로(2026-12-11 T59 손실 해)
+pub fn fates(rows: &[(String, Vec<(i32, bool)>)], highlight: &[i32], names: [&str; 2], title: &str) -> String {
+    let (tw, th, gap, x0) = (40.0, 22.0, 4.0, 16.0);
+    let per = ((W - x0 - R + gap) / (tw + gap)).floor().max(1.0) as usize;
+    let lines: Vec<usize> = rows.iter().map(|r| (r.1.len() + per - 1) / per.max(1)).collect();
+    let top = 44.0;
+    let h = top + rows.iter().zip(&lines).map(|(_, n)| 30.0 + *n as f64 * (th + gap) + 12.0).sum::<f64>();
+    let mut s = head(title).replacen(&format!("0 0 {W} {H}\" width=\"{W}\" height=\"{H}\""), &format!("0 0 {W} {h}\" width=\"{W}\" height=\"{h}\""), 1);
+    let mut lx = x0;
+    for (fill, nm) in [INK, SHADE].iter().zip(names) {
+        let _ = write!(s, "<rect x=\"{lx:.1}\" y=\"10\" width=\"14\" height=\"14\" rx=\"3\" fill=\"{fill}\"/><text x=\"{:.1}\" y=\"22\" fill=\"{INK}\" font-size=\"14\">{}</text>", lx + 20.0, nm.replace('&', "&amp;"));
+        lx += 20.0 + nm.chars().count() as f64 * 7.4 + 18.0;
+    }
+    let mut y = top;
+    for ((lab, yrs), n) in rows.iter().zip(&lines) {
+        let _ = write!(s, "<text x=\"{x0}\" y=\"{:.1}\" fill=\"{INK}\" font-size=\"14\" font-weight=\"600\">{}</text>", y + 18.0, lab.replace('&', "&amp;"));
+        for (k, (yr, down)) in yrs.iter().enumerate() {
+            let (cx, cy) = (x0 + (k % per) as f64 * (tw + gap), y + 30.0 + (k / per) as f64 * (th + gap));
+            let (fill, ink) = if *down { (INK, "#fff") } else { (SHADE, INK) };
+            let ring = if highlight.contains(yr) { format!(" stroke=\"{BLUE}\" stroke-width=\"2.5\"") } else { String::new() };
+            let _ = write!(s, "<rect x=\"{cx:.1}\" y=\"{cy:.1}\" width=\"{tw}\" height=\"{th}\" rx=\"4\" fill=\"{fill}\"{ring}/><text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"middle\" fill=\"{}\" font-size=\"12\"{}>{yr}</text>",
+                cx + tw / 2.0, cy + 15.5, if highlight.contains(yr) { BLUE } else { ink }, if highlight.contains(yr) { " font-weight=\"700\"" } else { "" });
+        }
+        y += 30.0 + *n as f64 * (th + gap) + 12.0;
+    }
+    s.push_str("</svg>");
+    s
+}
+
+#[cfg(test)]
+mod fates_test {
+    #[test]
+    fn fates_wraps_years_and_marks_down_and_highlight() {
+        let yrs: Vec<(i32, bool)> = (1951..1971).map(|y| (y, y % 4 == 0)).collect();
+        let svg = super::fates(&[("Down 5%".to_string(), yrs)], &[1960], ["Ended down", "Ended up"], "t");
+        assert_eq!(svg.matches("rx=\"4\"").count(), 20);
+        assert_eq!(svg.matches("rx=\"4\" fill=\"#475569\"").count(), 5); // 손실 해 1952·56·60·64·68(범례는 rx 3)
+        assert!(svg.contains("stroke=\"#2563eb\"") && svg.ends_with("</svg>"));
+    }
+}
+
 /// 경보 기간 그림: 신호마다 한 줄, 켜진 달은 진한 칸, 침체 달은 세로 음영. 월 문자열(YYYY-MM) 기준, from~to
 pub fn lights(rows: &[(String, Vec<String>)], rec: &[String], from: &str, to: &str, title: &str) -> String {
     let idx = |m: &str| -> f64 { let y: f64 = m[..4].parse().unwrap_or(0.0); let mo: f64 = m[5..7].parse().unwrap_or(1.0); y * 12.0 + mo - 1.0 };

@@ -1,0 +1,1 @@
+{"frame":"fates","input":"data/series/index_gspc_long.csv","params":{"div":"data/series/shiller_div.csv","highlight":"2025","since":"1951","title":"S&P 500 years that went below the prior year's close, 1951-2025","tr":"data/series/index_sp500tr.csv"}}

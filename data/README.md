@@ -105,6 +105,7 @@
 | [is-a-recession-coming](https://mkviz.com/is-a-recession-coming/) | [rw-board](is-a-recession-coming/rw-board.csv) | board |  |
 | [is-a-recession-coming](https://mkviz.com/is-a-recession-coming/) | [rw-lossyears](is-a-recession-coming/rw-lossyears.csv) | years |  |
 | [is-a-recession-coming](https://mkviz.com/is-a-recession-coming/) | [rw-forecasters](is-a-recession-coming/rw-forecasters.csv) | pictogram |  |
+| [stock-market-negative-years](https://mkviz.com/stock-market-negative-years/) | [sp500-down-year-fates](stock-market-negative-years/sp500-down-year-fates.csv) | fates | index_gspc_long.csv, index_sp500tr.csv, shiller_div.csv |
 | [stock-market-recovery-time](https://mkviz.com/stock-market-recovery-time/) | [bear-market-recovery-years](stock-market-recovery-time/bear-market-recovery-years.csv) | rowdots | fred_USREC.csv |
 | [wait-for-mortgage-rates-to-drop](https://mkviz.com/wait-for-mortgage-rates-to-drop/) | [wait-payment](wait-for-mortgage-rates-to-drop/wait-payment.csv) | condbars | fred_CSUSHPINSA.csv, fred_MORTGAGE30US.csv |
 | [will-mortgage-rates-go-down](https://mkviz.com/will-mortgage-rates-go-down/) | [rate-forecast-hits](will-mortgage-rates-go-down/rate-forecast-hits.csv) | hits | fred_DGS10.csv, spf_tbond_median.csv |

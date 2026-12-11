@@ -1773,6 +1773,23 @@ fn figure_cmd(frame: &str, path: &str, o: &HashMap<String, String>) -> Result<St
             csv = format!("month,x_change,y_change\n{}", rows.iter().map(|r| format!("{},{:.3},{:.4}\n", r.0, r.1, r.2)).collect::<String>());
             viz::quad(&rows, opt_f(o, "at", 1.0), o.get("xlabel").map(String::as_str).unwrap_or("x"), o.get("ylabel").map(String::as_str).unwrap_or(""), o.get("xunit").map(String::as_str).unwrap_or(""), &title)
         }
+        "fates" => {
+            // 깊이(--depths 0.05,0.1,…)마다 그해 작년 말 종가 아래로 그만큼 간 해(진행 중인 해 빼고, --since 첫 해), 손실(배당 포함, --tr·--div)로 끝났는지. --highlight 짚을 해
+            let price = annual::month_ends(&pts);
+            let tr = match o.get("tr") { Some(f) => annual::month_ends(&series::load(f)?), None => Default::default() };
+            let div: std::collections::BTreeMap<String, f64> = match o.get("div") { Some(f) => series::load(f)?.into_iter().map(|p| (p.date[..7].to_string(), p.value)).collect(), None => Default::default() };
+            let ys = annual::years(&price, &annual::total_index(&price, &tr, &div), &Default::default());
+            let from: i32 = o.get("since").and_then(|v| v.parse().ok()).unwrap_or(0);
+            let done: std::collections::HashMap<i32, f64> = ys.iter().filter(|y| !y.partial && y.year >= from).map(|y| (y.year, y.total)).collect();
+            let lo: Vec<(i32, f64, String, f64)> = annual::ytd_lows(&pts).into_iter().filter(|l| done.contains_key(&l.0)).collect();
+            let hl: Vec<i32> = o.get("highlight").map(|v| v.split(',').filter_map(|x| x.parse().ok()).collect()).unwrap_or_default();
+            let rows: Vec<(String, Vec<(i32, bool)>)> = o.get("depths").map(String::as_str).unwrap_or("0.05,0.1,0.15,0.2").split(',').filter_map(|x| x.parse::<f64>().ok()).map(|d| {
+                let v: Vec<(i32, bool)> = lo.iter().filter(|l| l.1 <= -d).map(|l| (l.0, done[&l.0] < 0.0)).collect();
+                (format!("{:.0}% or more below last year's close: {} years, {} ended down", d * 100.0, v.len(), v.iter().filter(|x| x.1).count()), v)
+            }).collect();
+            csv = format!("year,low_vs_last_close,low_date,price_change,total_return\n{}", lo.iter().map(|l| format!("{},{:.4},{},{:.4},{:.4}\n", l.0, l.1, l.2, l.3, done[&l.0])).collect::<String>());
+            viz::fates(&rows, &hl, ["Ended the year down", "Ended the year up"], &title)
+        }
         "yearbins" => {
             // annual 명령과 같은 해마다 수익률(--field total|real|price, --from 첫 해, 진행 중인 해 빼고)을 --bin 칸에 쌓는다. --near 평균에서 이만큼 안이면 파랑
             let price = annual::month_ends(&pts);
@@ -2448,7 +2465,55 @@ fn annual_cmd(path: &str, o: &HashMap<String, String>) -> Result<String, String>
         let (p, t, r) = (c(&|y| Some(y.price)), c(&|y| Some(y.total)), c(&|y| y.real));
         format!("{{\"decade\":{d},\"first\":{},\"last\":{},\"n\":{},\"price\":{},\"total\":{},\"real\":{},\"dividend_add\":{}}}", v[0].year, v[v.len() - 1].year, v.len(), num(p), num(t), num(r), num(t.zip(p).map(|(a, b)| a - b)))
     }).collect();
-    Ok(format!("{{\"years\":[{}],{},{},{},\"decades\":[{}]{}}}", rows.join(","), summary("price", &|y| Some(y.price)), summary("total", &|y| Some(y.total)), summary("real", &|y| y.real), decades.join(","), monthly))
+    // --lows 0.05,0.1,…: 해마다 작년 말 종가 아래 가장 깊은 곳(가격), 그 깊이를 찍은 해 중 손실(배당 포함)로 끝난 해, 손실 해 다음 해(2026-12-11 T59)
+    let lows = match o.get("lows") {
+        Some(ds) => {
+            let daily = series::load(path)?;
+            let lo = annual::ytd_lows(&daily);
+            let hf: std::collections::HashMap<i32, (f64, String, f64)> = annual::high_falls(&daily).into_iter().map(|h| (h.0, (h.1, h.2, h.3))).collect();
+            let by: std::collections::HashMap<i32, &annual::Year> = ys.iter().map(|y| (y.year, y)).collect();
+            let rows: Vec<String> = lo.iter().filter(|l| l.0 >= from).map(|(y, low, d, end)| {
+                let nx = by.get(&(y + 1)).filter(|n| !n.partial).map(|n| n.total);
+                format!("{{\"year\":{y},\"low\":{},\"low_date\":{},\"price\":{},\"total\":{},\"real\":{},\"next_total\":{},\"partial\":{},\"high_fall\":{},\"high_fall_date\":{},\"high_fall_vs_prior\":{}}}", num(Some(*low)), s(d), num(Some(*end)), num(by.get(y).map(|v| v.total)), num(by.get(y).and_then(|v| v.real)), num(nx), by.get(y).map_or(true, |v| v.partial), num(hf.get(y).map(|h| h.0)), hf.get(y).map_or("null".into(), |h| s(&h.1)), num(hf.get(y).map(|h| h.2)))
+            }).collect();
+            let done: Vec<&(i32, f64, String, f64)> = lo.iter().filter(|l| l.0 >= from && by.get(&l.0).map_or(false, |v| !v.partial)).collect();
+            let reach: Vec<String> = ds.split(',').filter_map(|x| x.parse::<f64>().ok()).map(|d| {
+                let hit: Vec<i32> = done.iter().filter(|l| l.1 <= -d).map(|l| l.0).collect();
+                let down: Vec<String> = hit.iter().filter(|y| by[y].total < 0.0).map(|y| y.to_string()).collect();
+                let down_p = hit.iter().filter(|y| by[y].price < 0.0).count();
+                // 같은 깊이를 그해 고점에서 잰 해 수(조정 글의 기준): 고점 대비로는 이 깊이였지만 작년 말 아래로는 안 간 해가 차이
+                let from_high = done.iter().filter(|l| hf.get(&l.0).map_or(false, |h| h.0 <= -d)).count();
+                format!("{{\"depth\":{},\"years\":[{}],\"ended_down\":[{}],\"ended_down_price\":{down_p},\"from_high_years\":{from_high}}}", num(Some(d)), hit.iter().map(|y| y.to_string()).collect::<Vec<_>>().join(","), down.join(","))
+            }).collect();
+            // 다음 해(둘 다 끝난 해): 손실 해 뒤와 이익 해 뒤
+            let nexts = |f: &dyn Fn(f64) -> bool| -> String {
+                let v: Vec<f64> = full.iter().filter(|y| f(y.total)).filter_map(|y| by.get(&(y.year + 1)).filter(|n| !n.partial).map(|n| n.total)).collect();
+                format!("{{\"n\":{},\"up\":{},\"median\":{},\"worst\":{},\"best\":{}}}", v.len(), v.iter().filter(|r| **r >= 0.0).count(), num(stats::median(&v)), num(v.iter().cloned().reduce(f64::min)), num(v.iter().cloned().reduce(f64::max)))
+            };
+            // 손실 해의 크기(배당 포함 평균·중간값), 10년대마다 손실 해 수, 손실 없이 이어진 7년 이상, --rec(침체 달 0/1, NBER)로 해마다 침체 달 수
+            let losses: Vec<f64> = full.iter().filter(|y| y.total < 0.0).map(|y| y.total).collect();
+            let mut dec: std::collections::BTreeMap<i32, (usize, usize)> = Default::default();
+            for y in &full { let e = dec.entry(y.year / 10 * 10).or_default(); e.0 += 1; if y.total < 0.0 { e.1 += 1; } }
+            let mut runs: Vec<(i32, usize)> = Vec::new();
+            let mut cur: Option<(i32, usize)> = None;
+            for y in &full { if y.total >= 0.0 { cur = Some(cur.map_or((y.year, 1), |(a, n)| (a, n + 1))); } else if let Some(c) = cur.take() { runs.push(c); } }
+            if let Some(c) = cur { runs.push(c); }
+            // 손실이 2년 이상 이어진 구간과 그 구간의 누적 변화(배당 포함): 한 해 손실과 크기를 견준다
+            let mut lruns: Vec<(i32, usize, f64)> = Vec::new();
+            let mut lc: Option<(i32, usize, f64)> = None;
+            for y in &full { if y.total < 0.0 { lc = Some(lc.map_or((y.year, 1, 1.0 + y.total), |(a, n, g)| (a, n + 1, g * (1.0 + y.total)))); } else if let Some(c) = lc.take() { lruns.push(c); } }
+            if let Some(c) = lc { lruns.push(c); }
+            let loss_runs: Vec<String> = lruns.iter().filter(|r| r.1 >= 2).map(|(a, n, g)| format!("{{\"start\":{a},\"years\":{n},\"total\":{}}}", num(Some(g - 1.0)))).collect();
+            let rec: std::collections::BTreeMap<String, f64> = match o.get("rec") { Some(f) => series::load(f)?.into_iter().map(|p| (p.date[..7].to_string(), p.value)).collect(), None => Default::default() };
+            let recs: Vec<String> = if rec.is_empty() { vec![] } else { full.iter().map(|y| format!("{{\"year\":{},\"months\":{}}}", y.year, (1..=12).filter(|m| rec.get(&format!("{}-{:02}", y.year, m)).map_or(false, |v| *v > 0.5)).count())).collect() };
+            format!(",\"lows\":{{\"years\":[{}],\"reach\":[{}],\"after_loss\":{},\"after_gain\":{},\"loss_mean\":{},\"loss_median\":{},\"by_decade\":[{}],\"gain_runs\":[{}],\"loss_runs\":[{}],\"recession_months\":[{}]}}", rows.join(","), reach.join(","), nexts(&|r| r < 0.0), nexts(&|r| r >= 0.0),
+                num(if losses.is_empty() { None } else { Some(losses.iter().sum::<f64>() / losses.len() as f64) }), num(stats::median(&losses)),
+                dec.iter().map(|(d, (n, l))| format!("{{\"decade\":{d},\"years\":{n},\"losing\":{l}}}")).collect::<Vec<_>>().join(","),
+                runs.iter().filter(|r| r.1 >= 7).map(|(a, n)| format!("{{\"start\":{a},\"years\":{n}}}")).collect::<Vec<_>>().join(","), loss_runs.join(","), recs.join(","))
+        }
+        None => String::new(),
+    };
+    Ok(format!("{{\"years\":[{}],{},{},{},\"decades\":[{}]{}{}}}", rows.join(","), summary("price", &|y| Some(y.price)), summary("total", &|y| Some(y.total)), summary("real", &|y| y.real), decades.join(","), monthly, lows))
 }
 
 fn follow_cmd(paths: &str, o: &HashMap<String, String>) -> Result<String, String> {
@@ -2707,6 +2772,7 @@ fn with_meta(j: String, cmd: &str, path: &str, o: &HashMap<String, String>) -> S
         "rowdots" => "Values given on the command line, one row per item, drawn on one percentage axis (or, with --unit pt, an axis of percentage points) with a zero line; each row's marks are joined by a light bar from lowest to highest.",
         "holds" => "Calendar-year returns as in annual (the year in progress left out). For each holding period of n calendar years, every run of n consecutive years (start year moved one at a time) compounded per year: the worst, best and median run, and the run ending in the latest full year, and how many runs lost money.",
         "decades" => "Calendar-year returns as in annual (the year in progress left out), compounded within each decade: the price return, the dividends added (return with dividends minus price return) and the return after inflation, all per year.",
+        "fates" => "For each calendar year, the lowest close measured against the prior year's last close (price only); years are grouped by how far below that close they went, and a year counts as ended down when its return with dividends reinvested (as in annual) was below zero. The year in progress is left out.",
         "yearbins" => "Calendar-year returns as in annual (the year in progress left out), each year a box stacked in its 10-point band of return; the dashed line is the simple average of those years, and blue boxes are the years within the given distance of it.",
         "intrayear" => "For each calendar year: the deepest fall from that year's highest close to a later close in the same year, and the change from the prior year's last close to the year's last close (the first year starts from its first close; the latest year is year to date).",
         "ladder" => "Every completed decline of at least the first depth from a prior record close (peak to trough, then a new record): how many reached each deeper depth, and the median days from peak to new record for declines whose trough fell between that depth and the next, and the median days from that record to the trough. The decline still under way is reported separately and not counted.",
