@@ -35,7 +35,9 @@
 | [home-affordability-index](https://mkviz.com/home-affordability-index/) | [home-affordability-index](home-affordability-index/home-affordability-index.csv) | tracker | fred_MEHOINUSA646N.csv, fred_MORTGAGE30US.csv, fred_MSPUS.csv |
 | [home-affordability-index](https://mkviz.com/home-affordability-index/) | [home-affordability-states](home-affordability-index/home-affordability-states.csv) | tiles |  |
 | [inflation-rate-tracker](https://mkviz.com/inflation-rate-tracker/) | [inflation-recent](inflation-rate-tracker/inflation-recent.csv) | recent | fred_CPIAUCSL.csv |
+| [inflation-rate-tracker](https://mkviz.com/inflation-rate-tracker/) | [inflation-rent-hold](inflation-rate-tracker/inflation-rent-hold.csv) | hbars |  |
 | [inflation-rate-tracker](https://mkviz.com/inflation-rate-tracker/) | [inflation-tracker](inflation-rate-tracker/inflation-tracker.csv) | tracker | fred_CPIAUCSL.csv |
+| [inflation-rate-tracker](https://mkviz.com/inflation-rate-tracker/) | [inflation-by-year](inflation-rate-tracker/inflation-by-year.csv) | yearchange | fred_CPIAUCNS.csv |
 | [mortgage-rates-history](https://mkviz.com/mortgage-rates-history/) | [mortgage-rate-recent](mortgage-rates-history/mortgage-rate-recent.csv) | recent | fred_MORTGAGE30US.csv |
 | [mortgage-rates-history](https://mkviz.com/mortgage-rates-history/) | [mortgage-rate-history](mortgage-rates-history/mortgage-rate-history.csv) | tracker | fred_MORTGAGE30US.csv |
 | [mortgage-rates-history](https://mkviz.com/mortgage-rates-history/) | [mortgage-last-10-years](mortgage-rates-history/mortgage-last-10-years.csv) | recent | fred_MORTGAGE30US.csv |
@@ -100,8 +102,6 @@
 | [mortgage-rates-back-to-3-percent](https://mkviz.com/mortgage-rates-back-to-3-percent/) | [m3-savings](mortgage-rates-back-to-3-percent/m3-savings.csv) | savings | fred_MORTGAGE30US.csv |
 | [nasdaq-correction-history](https://mkviz.com/nasdaq-correction-history/) | [nasdaq-drops-dots](nasdaq-correction-history/nasdaq-drops-dots.csv) | dots |  |
 | [nasdaq-correction-history](https://mkviz.com/nasdaq-correction-history/) | [nasdaq-depth-ladder](nasdaq-correction-history/nasdaq-depth-ladder.csv) | ladder |  |
-| [october-inflation-rate](https://mkviz.com/october-inflation-rate/) | [october-inflation-misses](october-inflation-rate/october-inflation-misses.csv) | misses | bls_CUUR0000SA0.csv |
-| [october-inflation-rate](https://mkviz.com/october-inflation-rate/) | [october-inflation-shift](october-inflation-rate/october-inflation-shift.csv) | shift | bls_CUUR0000SA0.csv |
 | [is-a-recession-coming](https://mkviz.com/is-a-recession-coming/) | [rw-board](is-a-recession-coming/rw-board.csv) | board |  |
 | [is-a-recession-coming](https://mkviz.com/is-a-recession-coming/) | [rw-lossyears](is-a-recession-coming/rw-lossyears.csv) | years |  |
 | [is-a-recession-coming](https://mkviz.com/is-a-recession-coming/) | [rw-forecasters](is-a-recession-coming/rw-forecasters.csv) | pictogram |  |

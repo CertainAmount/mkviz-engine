@@ -23,6 +23,7 @@
 //!   drawdowns <csv> [--threshold 0.10] [--deep 0.20] [--flag <csv>] [--forward 91,182,365]
 //!       최고점 대비 threshold 이상 하락한 사례 전부, 바닥·회복·기간, deep 이상(하락장) 갈래 요약,
 //!       flag(예: 경기침체) 겹침, 하락선을 넘은 날 이후 N일 변화율.
+//!   holdgap <csv> --hold YYYY-MM --catch YYYY-MM [--window 6 --weights "all=0.356,core=0.445"]   앞달 값을 둔 달이 지수를 낮춘 크기(부족분·따라잡은 초과분), 상위 지수 1년 변화율에 미친 몫
 //!   position <csv> [--change 12] [--from YYYY-MM-DD] [--to YYYY-MM-DD]
 //!       지금 값이 역사 속 어디쯤인지(순위 비율, 최저·최고와 날짜, 중앙값). --change N: N행 전 대비 변화율로 본다(월간 12 = 1년).
 //!   turning <csv> [--window 8 --censor 6 --min-phase 4 --min-cycle 16 --big 0.20]
@@ -682,6 +683,21 @@ fn gapfill_cmd(path: &str, o: &HashMap<String, String>) -> Result<String, String
     }
     if parts.is_empty() { return Err("메울 값이나 시험할 달이 없음".into()); }
     Ok(format!("{{\"missing\":{},\"end\":{},\"prev_change\":{},{}}}", s(&gapfill::label(miss)), s(&gapfill::label(miss + lag)), num(prev), parts.join(",")))
+}
+
+/// holdgap: 조사를 못 해 앞달 값을 둔 달이 지수를 얼마나 낮췄나(빈 달 건너뛴 변화의 부족분, 따라잡은 달의 초과분), --weights로 상위 지수의 1년 변화율에 미친 크기
+fn holdgap_cmd(path: &str, o: &HashMap<String, String>) -> Result<String, String> {
+    let m: gapfill::Months = series::load(path)?.iter().filter_map(|p| Some((gapfill::key(&p.date)?, p.value))).collect();
+    let k = |n: &str| o.get(n).and_then(|d| gapfill::key(d)).ok_or(format!("--{n} YYYY-MM"));
+    let (hold, catch) = (k("hold")?, k("catch")?);
+    let window: i64 = o.get("window").and_then(|v| v.parse().ok()).unwrap_or(6);
+    let (b, gap, short, a, c, ex) = gapfill::hold_gap(&m, hold, catch, window).ok_or("앞뒤 달 값이 모자람")?;
+    let mid = (short + ex) / 2.0;
+    let w = o.get("weights").map(|v| v.split(',').filter_map(|x| x.split_once('=')).filter_map(|(n, w)| Some((n.trim().to_string(), w.trim().parse::<f64>().ok()?))).collect::<Vec<_>>()).unwrap_or_default();
+    let effects = w.iter().map(|(n, x)| format!("{}:{{\"weight\":{},\"low\":{},\"mid\":{},\"high\":{}}}", s(n), num(Some(*x)), num(Some(short.min(ex) * x)), num(Some(mid * x)), num(Some(short.max(ex) * x)))).collect::<Vec<_>>().join(",");
+    Ok(format!("{{\"hold\":{},\"catch\":{},\"typical_before\":{},\"two_month_change\":{},\"shortfall\":{},\"typical_after\":{},\"catch_change\":{},\"catch_excess\":{},\"mid\":{},\"lean_from\":{},\"lean_to\":{},\"effects\":{{{effects}}}}}",
+        s(&gapfill::label(hold)), s(&gapfill::label(catch)), num(Some(b)), num(Some(gap)), num(Some(short)), num(Some(a)), num(Some(c)), num(Some(ex)), num(Some(mid)),
+        s(&gapfill::label(hold + 13)), s(&gapfill::label(catch + 11))))
 }
 
 /// accel: 최근 --short달 속도(연율)가 1년 변화율보다 --gap 이상 빠른 달마다 --ahead달 뒤 1년 변화율이 더 높았나. 마지막 달의 두 값도
@@ -1830,7 +1846,7 @@ fn figure_cmd(frame: &str, path: &str, o: &HashMap<String, String>) -> Result<St
                 (y0..=y1).map(|y| (y, ends.iter().find(|e| e.0 == y).map_or(f64::NAN, |e| e.1 * scale * 100.0), false)).collect() }
                 else { ends.windows(2).filter(|w| w[1].0 >= from).map(|w| (w[1].0, (w[1].1 / w[0].1 - 1.0) * scale * 100.0, false)).collect() };
             csv = format!("year,value_pct\n{}", ys.iter().map(|(y, v, _)| if v.is_finite() { format!("{y},{v:.2}\n") } else { format!("{y},\n") }).collect::<String>());
-            viz::years(&ys, o.get("suffix").map(String::as_str).unwrap_or("%"), o.get("marks").and_then(|v| v.parse().ok()).unwrap_or(3), o.get("label-last").and_then(|v| v.parse().ok()).unwrap_or(0), &title)
+            viz::years(&ys, o.get("suffix").map(String::as_str).unwrap_or("%"), o.get("marks").and_then(|v| v.parse().ok()).unwrap_or(3), o.get("label-last").and_then(|v| v.parse().ok()).unwrap_or(0), o.get("decimals").and_then(|v| v.parse().ok()).unwrap_or(0), &title)
         }
         "years" => {
             // revisions 명령과 같은 해마다 평균 수정치, 경기침체 해 음영(--flag), 가장 낮은 해 --marks개 이름표
@@ -1838,7 +1854,7 @@ fn figure_cmd(frame: &str, path: &str, o: &HashMap<String, String>) -> Result<St
             let rec = flag_years(o)?;
             let ys: Vec<(i32, f64, bool)> = revisions::by_year(&rows, 10).into_iter().map(|(y, m, _)| (y, m, rec.contains(&y))).collect();
             csv = format!("year,mean_revision,recession\n{}", ys.iter().map(|(y, m, r)| format!("{y},{m:.1},{}\n", *r as u8)).collect::<String>());
-            viz::years(&ys, o.get("suffix").map(String::as_str).unwrap_or(""), o.get("marks").and_then(|v| v.parse().ok()).unwrap_or(3), o.get("label-last").and_then(|v| v.parse().ok()).unwrap_or(0), &title)
+            viz::years(&ys, o.get("suffix").map(String::as_str).unwrap_or(""), o.get("marks").and_then(|v| v.parse().ok()).unwrap_or(3), o.get("label-last").and_then(|v| v.parse().ok()).unwrap_or(0), o.get("decimals").and_then(|v| v.parse().ok()).unwrap_or(0), &title)
         }
         "lead" => {
             // lead 명령과 같은 구간: 줄마다 신호 시작(0)부터 사건 시작까지 막대, 사건이 아직 없으면 파랑 'so far'
@@ -2698,6 +2714,7 @@ fn with_meta(j: String, cmd: &str, path: &str, o: &HashMap<String, String>) -> S
         "catchup" => "For every drawdown of the bond fund index (threshold below the prior high), the no-change path grows from the high at the yield of that month (semiannual compounding); catch-up is the first later month the actual index is back at or above that path, compared with the modified duration of a par bond at that yield. Months to a new high are counted from the same high.",
         "accel" => "Pace: the change over the last n months, annualized, compared with the 12-month change. For every month the pace ran at least the gap above the 12-month change, we looked up the 12-month change the given months later and counted how often it was higher.",
         "gapfill" => "A missing month is filled with the geometric mean of the months before and after it (the approximation BLS describes for missing CPI data), and, separately, with the month before it raised by one-twelfth of the prior 12-month change (Treasury's fallback rule for inflation-protected bonds); the n-month change is measured from each filled value. To test each method, every earlier same calendar month with data was treated as missing in the same way and its filled change compared with the actual one; the mean error is the method's usual bias, and its smallest and largest errors give the range.",
+        "holdgap" => "For a month the survey skipped and filled by carrying the prior month forward: (a) the shortfall = the typical monthly change (median of the window months before) compounded over two months, against the actual change across the skipped month; (b) the catch-up excess = the change in the catch-up month against the typical change of the window months on either side after the skipped month. Mid is their average. Each weight (relative importance as a share of the parent index) times the shortfall gives the approximate lift to the parent's 12-month change for months whose year-earlier base sits between the skipped month and the catch-up month.",
         "seasonal" => "Each month's average as a percent above or below that calendar year's average, for every complete year; then the median by month and the share of years each month was above its year's average. With --detrend, each month is instead divided by a centered 2x12 moving average (classical ratio-to-moving-average decomposition), which removes steady trends; --base and --ahead then give, year by year, the change from the base month to each later month net of trend, reported as the median and the share of years it fell.",
         "during" => "For every fall of the threshold or more in the other series (peak to lowest close), the change in this series over the same dates.",
         "around" => "For each date, the first observation on or after it is the first day; every change is measured from the last observation before that day (the pivot): the window before runs from the last observation on or before the given days before the first day to the pivot; the first-day change is the first day against the pivot; each later window runs from the pivot to the last observation on or before n days after the first day.",
@@ -2733,6 +2750,7 @@ fn main() {
         ("spells", Some(p), _) => spells_cmd(p, &opt).map(|j| with_meta(j, cmd, p, &opt)),
         ("accel", Some(p), _) => accel_cmd(p, &opt).map(|j| with_meta(j, cmd, p, &opt)),
         ("gapfill", Some(p), _) => gapfill_cmd(p, &opt).map(|j| with_meta(j, cmd, p, &opt)),
+        ("holdgap", Some(p), _) => holdgap_cmd(p, &opt).map(|j| with_meta(j, cmd, p, &opt)),
         ("seasonal", Some(p), _) => seasonal_cmd(p, &opt).map(|j| with_meta(j, cmd, p, &opt)),
         ("during", Some(p), _) => during_cmd(p, &opt).map(|j| with_meta(j, cmd, p, &opt)),
         ("events", Some(p), _) => events_cmd(p, &opt).map(|j| with_meta(j, cmd, p, &opt)),

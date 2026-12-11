@@ -292,7 +292,10 @@ pub fn tracker(all: &[Point], drawn: &[Point], title: &str, suffix: &str, peaks:
     let _ = write!(s, "<rect x=\"{left}\" y=\"{:.1}\" width=\"{:.1}\" height=\"{:.1}\" fill=\"{SHADE}\"/>", y(q(qb)), W - left - R, y(q(qa)) - y(q(qb)));
     let _ = write!(s, "<line x1=\"{left}\" x2=\"{}\" y1=\"{:.1}\" y2=\"{:.1}\" stroke=\"{INK}\" stroke-dasharray=\"4 3\"/>", W - R, y(q(0.5)), y(q(0.5)));
     // 그림 안 이름표: 점선과 음영이 무엇인지(2026-12-08 콜드 리드: "5.37%가 뭔지 몰랐다")
-    let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" font-size=\"12\" fill=\"{INK}\" {HALO}>Median</text><text x=\"{:.1}\" y=\"{:.1}\" font-size=\"12\" fill=\"{INK}\" {HALO}>Middle {:.0}% of days</text>", left + 0.66 * (W - left - R), y(q(0.5)) - 5.0, left + 0.66 * (W - left - R), y(q(qb)) + 15.0, mid * 100.0);  // 2010년대 쪽: 낮은 구간이라 선과 덜 겹친다
+    // 띠 이름의 단위는 자료 간격으로(월간 물가에 'days'가 붙었다, 2026-12-11)
+    let gap = match (all.first().and_then(|p| day_number(&p.date)), all.last().and_then(|p| day_number(&p.date))) { (Some(a), Some(b)) if all.len() > 1 => (b - a) as f64 / (all.len() - 1) as f64, _ => 1.0 };
+    let unit = if gap > 20.0 { "months" } else if gap > 5.0 { "weeks" } else { "days" };
+    let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" font-size=\"12\" fill=\"{INK}\" {HALO}>Median</text><text x=\"{:.1}\" y=\"{:.1}\" font-size=\"12\" fill=\"{INK}\" {HALO}>Middle {:.0}% of {unit}</text>", left + 0.66 * (W - left - R), y(q(0.5)) - 5.0, left + 0.66 * (W - left - R), y(q(qb)) + 15.0, mid * 100.0);  // 2010년대 쪽: 낮은 구간이라 선과 덜 겹친다
     let mut last_y = f64::MIN;
     for v in [q(qb), q(0.5), q(qa)] {
         if y(v) - last_y < 14.0 { continue; }
@@ -1122,7 +1125,7 @@ pub fn fit(rows: &[(String, f64, f64)], train_end: &str, labels: (&str, &str), t
 
 /// 해마다 막대(0 위·아래): 해마다 평균 수정치처럼 부호가 뜻을 갖는 값. 아래(음수)는 주황, 위는 회색, 경기침체가 있던 해는 음영,
 /// 가장 낮은 해 marks개에 '연도 값' 이름표(Cleveland & McGill: 같은 축 위치, 강조는 몇 개만).
-pub fn years(rows: &[(i32, f64, bool)], suffix: &str, marks: usize, last: usize, title: &str) -> String {
+pub fn years(rows: &[(i32, f64, bool)], suffix: &str, marks: usize, last: usize, dec: usize, title: &str) -> String {
     const ORANGE: &str = "#eb6834";
     // 값이 NaN인 해 = 자료 없음(자리만 두고 n/a, 2026-11-30 메모리 가격: 공시에 수치가 없는 해)
     let lo = rows.iter().map(|r| r.1).filter(|v| v.is_finite()).fold(0.0, f64::min);
@@ -1154,16 +1157,21 @@ pub fn years(rows: &[(i32, f64, bool)], suffix: &str, marks: usize, last: usize,
         let (top, h) = if r.1 >= 0.0 { (y(r.1), y(0.0) - y(r.1)) } else { (y(0.0), y(r.1) - y(0.0)) };
         // --label-last N: 글이 말하는 최근 해를 파랑으로 칠하고 값을 단다(독자: 2025-26이 그림에서 안 보인다, 2026-12-05 recession-watch 세 회차)
         let recent = last > 0 && i + last >= rows.len();
-        let _ = write!(s, "<rect x=\"{:.1}\" y=\"{top:.1}\" width=\"{:.1}\" height=\"{h:.1}\" fill=\"{}\"><title>{}: {:.0}{suffix}</title></rect>", x(i) + 1.0, (bw - 2.0).max(1.0), if recent { BLUE } else if r.1 < 0.0 { ORANGE } else { GRAY }, r.0, r.1);
+        let _ = write!(s, "<rect x=\"{:.1}\" y=\"{top:.1}\" width=\"{:.1}\" height=\"{h:.1}\" fill=\"{}\"><title>{}: {:.dec$}{suffix}</title></rect>", x(i) + 1.0, (bw - 2.0).max(1.0), if recent { BLUE } else if r.1 < 0.0 { ORANGE } else { GRAY }, r.0, r.1);
     }
     if last > 0 && rows.len() >= last {
         // 최근 해들은 이름표 하나로 묶어 가장 높은 막대 위에 단다(해마다 따로 달면 옆 막대와 겹쳤다, 2026-12-05)
         let rec = &rows[rows.len() - last..];
         // 해마다 한 줄씩 쌓고, 이름표가 가로로 덮는 막대 중 가장 높은 것 위에 단다(한 줄로 길게 쓰면 옆의 높은 막대를 가렸다, 2026-12-05)
-        let lines: Vec<String> = rec.iter().map(|r| format!("{}: {:.0}{suffix}", r.0, r.1)).collect();
+        let lines: Vec<String> = rec.iter().map(|r| format!("{}: {:.dec$}{suffix}", r.0, r.1)).collect();
         let tw = lines.iter().map(|l| l.chars().count()).max().unwrap_or(0) as f64 * 8.0;
         let xr = x(rows.len() - 1) + bw;
-        let top = rows.iter().enumerate().filter(|(i, _)| x(*i) + bw > xr - tw).map(|(_, r)| y(r.1.max(0.0))).fold(f64::MAX, f64::min);
+        let mut top = rows.iter().enumerate().filter(|(i, _)| x(*i) + bw > xr - tw).map(|(_, r)| y(r.1.max(0.0))).fold(f64::MAX, f64::min);
+        // 가장 큰 상승 막대의 이름표(아래)와 가로로 겹치면 그 위로 올린다(2021 7.0%와 2026: 3.7%가 겹쳤다, 2026-12-11)
+        if let Some(i) = (0..rows.len()).filter(|&i| rows[i].1.is_finite() && rows[i].1 > 0.0 && rows[i].1 > -lo.min(0.0)).max_by(|&a, &b| rows[a].1.partial_cmp(&rows[b].1).unwrap()) {
+            let pw = (format!("{} {:.dec$}", rows[i].0, rows[i].1).chars().count() + suffix.chars().count() + 1) as f64 * 8.0;
+            if x(i) + bw / 2.0 + pw / 2.0 > xr - tw { top = top.min(y(rows[i].1) - 14.0); }
+        }
         for (k, l) in lines.iter().enumerate() {
             let _ = write!(s, "<text x=\"{xr:.1}\" y=\"{:.1}\" text-anchor=\"end\" fill=\"{BLUE}\" font-size=\"13\" font-weight=\"600\">{l}</text>", top - 8.0 - (lines.len() - 1 - k) as f64 * 16.0);
         }
@@ -1179,13 +1187,13 @@ pub fn years(rows: &[(i32, f64, bool)], suffix: &str, marks: usize, last: usize,
         if let Some((px, py)) = prev { if x(i) - px < 80.0 && (ly - py).abs() < 15.0 { ly = py + 16.0; } }
         prev = Some((x(i), ly));
         let anchor = if x(i) > W - 70.0 { "end" } else if x(i) < L + 40.0 { "start" } else { "middle" };
-        let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"{anchor}\" fill=\"{INK}\" font-size=\"13\" font-weight=\"600\">{} {:.0}{suffix}</text>", x(i) + bw / 2.0, ly, r.0, r.1);
+        let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"{anchor}\" fill=\"{INK}\" font-size=\"13\" font-weight=\"600\">{} {:.dec$}{suffix}</text>", x(i) + bw / 2.0, ly, r.0, r.1);
     }
     // 가장 큰 상승이 가장 큰 하락보다 크면 그 막대 위에도 이름표(2026-11-30)
     if let Some(i) = (0..rows.len()).filter(|&i| rows[i].1.is_finite() && rows[i].1 > 0.0).max_by(|&a, &b| rows[a].1.partial_cmp(&rows[b].1).unwrap()) {
         if rows[i].1 > -lo.min(0.0) {
             let anchor = if x(i) > W - 70.0 { "end" } else { "middle" };
-            let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"{anchor}\" fill=\"{INK}\" font-size=\"13\" font-weight=\"600\">{} {plus}{:.0}{suffix}</text>", if anchor == "end" { x(i) + bw } else { x(i) + bw / 2.0 }, y(rows[i].1) - 6.0, rows[i].0, rows[i].1);
+            let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"{anchor}\" fill=\"{INK}\" font-size=\"13\" font-weight=\"600\">{} {plus}{:.dec$}{suffix}</text>", if anchor == "end" { x(i) + bw } else { x(i) + bw / 2.0 }, y(rows[i].1) - 6.0, rows[i].0, rows[i].1);
         }
     }
     let (first, last) = (rows[0].0, rows.last().unwrap().0);
@@ -1255,7 +1263,7 @@ mod years_tests {
     #[test]
     fn years_colors_negative_and_marks_lowest() {
         let rows = vec![(2007, 5.0, false), (2008, -73.0, true), (2009, 12.0, true), (2025, -58.0, false)];
-        let s = super::years(&rows, "K", 2, 0, "t");
+        let s = super::years(&rows, "K", 2, 0, 0, "t");
         assert_eq!(s.matches("#eb6834").count(), 2);
         assert!(s.contains("2008 -73K") && s.contains("2025 -58K"));
         assert_eq!(s.matches("recession</title>").count(), 2);
@@ -1264,7 +1272,7 @@ mod years_tests {
     #[test]
     fn years_label_last_paints_recent_blue() {
         let rows = vec![(2003, 4.0, false), (2008, 12.0, true), (2025, 8.0, false), (2026, 4.0, false)];
-        let s = super::years(&rows, "", 0, 2, "t");
+        let s = super::years(&rows, "", 0, 2, 0, "t");
         assert!(s.contains(">2025: 8</text>") && s.contains(">2026: 4</text>"));
         assert_eq!(s.matches("fill=\"#2563eb\"><title>").count(), 2);
     }

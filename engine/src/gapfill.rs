@@ -36,6 +36,26 @@ pub fn backtest(m: &Months, lag: i64, from: i64, to: i64, fill: fn(&Months, i64)
         .collect()
 }
 
+/// 조사 없이 앞달 값을 그대로 둔 달(hold)이 지수 수준을 얼마나 낮췄나, 두 갈래로 잰다.
+/// (가) 빈 달을 건너뛴 두 달 변화가 그 전 window달 보통 변화(중앙값) 두 달치에 못 미친 만큼
+/// (나) 따라잡은 달(catch)의 변화가 그 앞뒤 window달 보통 변화(hold 뒤 달만)를 넘은 만큼
+/// 돌려주는 값: (전 보통, 두 달 변화, 부족분, 뒤 보통, 따라잡은 달 변화, 초과분)
+pub fn hold_gap(m: &Months, hold: i64, catch: i64, window: i64) -> Option<(f64, f64, f64, f64, f64, f64)> {
+    let ch = |k: i64| Some(m.get(&k)? / m.get(&(k - 1))? - 1.0);
+    let med = |mut v: Vec<f64>| -> Option<f64> {
+        if v.is_empty() { return None; }
+        v.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        let n = v.len();
+        Some(if n % 2 == 1 { v[n / 2] } else { (v[n / 2 - 1] + v[n / 2]) / 2.0 })
+    };
+    let before = med(((hold - window)..hold).filter_map(ch).collect())?;
+    let gap = m.get(&(hold + 1))? / m.get(&(hold - 1))? - 1.0;
+    let short = (1.0 + before).powi(2) / (1.0 + gap) - 1.0;
+    let after = med(((catch - window)..=(catch + window)).filter(|k| *k != catch && *k > hold + 1).filter_map(ch).collect())?;
+    let c = ch(catch)?;
+    Some((before, gap, short, after, c, (1.0 + c) / (1.0 + after) - 1.0))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -59,4 +79,21 @@ mod tests {
         t.insert(key("2025-09").unwrap(), 324.8);
         assert!((trend(&t, key("2025-10").unwrap()).unwrap() - 325.604).abs() < 1e-3);
     }
+
+    #[test]
+    fn hold_gap_measures_shortfall_and_catchup() {
+        // 매달 1% 오르다 5월(hold)을 건너뛰어 6월은 두 달에 1%만, 9월에 2% 따라잡음
+        let mut m = Months::new();
+        let mut v = 100.0;
+        for k in 0..12 {
+            if k == 5 { continue; }
+            v *= match k { 6 => 1.01, 9 => 1.02, _ => 1.01 };
+            m.insert(k, v);
+        }
+        let (b, _, short, a, _, ex) = hold_gap(&m, 5, 9, 4).unwrap();
+        assert!((b - 0.01).abs() < 1e-9 && (a - 0.01).abs() < 1e-9);
+        assert!((short - 0.01).abs() < 1e-9, "{short}");
+        assert!((ex - (1.02 / 1.01 - 1.0)).abs() < 1e-9);
+    }
 }
+
