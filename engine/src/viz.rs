@@ -295,7 +295,22 @@ pub fn tracker(all: &[Point], drawn: &[Point], title: &str, suffix: &str, peaks:
     // 띠 이름의 단위는 자료 간격으로(월간 물가에 'days'가 붙었다, 2026-12-11)
     let gap = match (all.first().and_then(|p| day_number(&p.date)), all.last().and_then(|p| day_number(&p.date))) { (Some(a), Some(b)) if all.len() > 1 => (b - a) as f64 / (all.len() - 1) as f64, _ => 1.0 };
     let unit = if gap > 20.0 { "months" } else if gap > 5.0 { "weeks" } else { "days" };
-    let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" font-size=\"12\" fill=\"{INK}\" {HALO}>Median</text><text x=\"{:.1}\" y=\"{:.1}\" font-size=\"12\" fill=\"{INK}\" {HALO}>Middle {:.0}% of {unit}</text>", left + 0.66 * (W - left - R), y(q(0.5)) - 5.0, left + 0.66 * (W - left - R), y(q(qb)) + 15.0, mid * 100.0);  // 2010년대 쪽: 낮은 구간이라 선과 덜 겹친다
+    // 띠 이름표 자리: 선이 가장 덜 지나가는 가로 위치(2026-12-12 콜드 리드: 물가 뺀 금리 그림에서 선 위에 앉아 글자가 뭉개졌다)
+    let crossing = |bx: f64| drawn.iter().filter(|p| {
+        let (px, py) = (x(p.day as f64), y(p.value));
+        px > bx - 4.0 && px < bx + 140.0 && ((py > y(q(0.5)) - 19.0 && py < y(q(0.5)) + 1.0) || (py > y(q(qb)) + 1.0 && py < y(q(qb)) + 20.0))
+    }).count();
+    let bx = [0.66, 0.36, 0.06, 0.5, 0.2].iter().map(|f| left + f * (W - left - R)).min_by_key(|bx| crossing(*bx)).unwrap_or(left + 0.66 * (W - left - R));
+    // 어디에 두어도 선이 지나가면(월별 물가 뺀 금리처럼 띠 안을 선이 꽉 채울 때) 그림 안 이름표 대신 왼쪽 위에 범례 한 줄(2026-12-12 콜드 리드 두 번: 글자가 뭉개졌다)
+    let legend = crossing(bx) > 12;
+    let bx = if legend { -1000.0 } else { bx };
+    if legend {
+        let (lx, ly) = (W - R - 150.0, top + 12.0);  // 오른쪽 위 두 줄: 고점 이름표(가운데 위)와 겹치지 않게
+        let _ = write!(s, "<line x1=\"{:.1}\" x2=\"{:.1}\" y1=\"{:.1}\" y2=\"{:.1}\" stroke=\"{INK}\" stroke-dasharray=\"4 3\"/><text x=\"{:.1}\" y=\"{:.1}\" font-size=\"12\" fill=\"{INK}\">Median</text><rect x=\"{:.1}\" y=\"{:.1}\" width=\"18\" height=\"10\" fill=\"{SHADE}\"/><text x=\"{:.1}\" y=\"{:.1}\" font-size=\"12\" fill=\"{INK}\">Middle {:.0}% of {unit}</text>",
+            lx, lx + 18.0, ly - 4.0, ly - 4.0, lx + 24.0, ly, lx, ly + 9.0, lx + 24.0, ly + 18.0, mid * 100.0);
+    } else {
+        let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" font-size=\"12\" fill=\"{INK}\" {HALO}>Median</text><text x=\"{:.1}\" y=\"{:.1}\" font-size=\"12\" fill=\"{INK}\" {HALO}>Middle {:.0}% of {unit}</text>", bx, y(q(0.5)) - 5.0, bx, y(q(qb)) + 15.0, mid * 100.0);
+    }
     let mut last_y = f64::MIN;
     for v in [q(qb), q(0.5), q(qa)] {
         if y(v) - last_y < 14.0 { continue; }
@@ -325,6 +340,9 @@ pub fn tracker(all: &[Point], drawn: &[Point], title: &str, suffix: &str, peaks:
     }
     let lows: Vec<bool> = years.iter().map(|y| y.starts_with("low:")).collect();
     let mut boxes: Vec<(f64, f64, f64, f64)> = Vec::new(); // 이름표 자리: '지금' 이름표가 겹치면 점 아래로 내린다
+    // 띠 이름표(Median, Middle …)도 자리로 센다: 지금 값이 중앙값 근처면 'Now'가 그 위에 앉았다(2026-12-12 연준 4.14%)
+    boxes.push((bx, bx + 6.5 * 7.0, y(q(0.5)) - 17.0, y(q(0.5)) - 2.0));
+    boxes.push((bx, bx + 20.0 * 7.0, y(q(qb)) + 3.0, y(q(qb)) + 18.0));
     for (i, p) in picked.iter().enumerate() {
         let px = x(p.day as f64).clamp(left + 18.0, W - R - 18.0);
         let py = if lows.get(i).copied().unwrap_or(false) { y(p.value) + 18.0 } else { y(p.value) - 7.0 };
@@ -3288,7 +3306,7 @@ pub fn eras_from(lines: &[(String, Vec<(f64, f64)>)], start_years: &[f64], years
         if i + 1 == n && lx < W - r - 40.0 {
             lx -= 16.0; ly = y(lastv) - 22.0; anchor = "end";
         }
-        let _ = write!(s, "<text x=\"{lx:.1}\" y=\"{:.1}\" text-anchor=\"{anchor}\" fill=\"{c}\" font-size=\"13\" font-weight=\"600\">{}</text><text x=\"{lx:.1}\" y=\"{:.1}\" text-anchor=\"{anchor}\" fill=\"{INK}\" font-size=\"12\">{}</text>",
+        let _ = write!(s, "<text x=\"{lx:.1}\" y=\"{:.1}\" text-anchor=\"{anchor}\" fill=\"{c}\" font-size=\"13\" font-weight=\"600\" stroke=\"#fff\" stroke-width=\"4\" paint-order=\"stroke\">{}</text><text x=\"{lx:.1}\" y=\"{:.1}\" text-anchor=\"{anchor}\" fill=\"{INK}\" font-size=\"12\" stroke=\"#fff\" stroke-width=\"4\" paint-order=\"stroke\">{}</text>",
             ly, name.replace('&', "&amp;"), ly + 14.0, if i + 1 == n { format!("Now {:.*}{suffix}", decimals, lastv) } else if pts.iter().all(|p| p.1 <= lastv + 1e-12) { format!("Peak {:.*}{suffix}", decimals, lastv) } else { format!("{:.*}{suffix} at end", decimals, lastv) });
     }
     s.push_str("</svg>");

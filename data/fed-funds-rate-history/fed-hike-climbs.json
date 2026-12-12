@@ -1,0 +1,1 @@
+{"frame":"climbs","input":"data/series/fred_DFEDTARU.csv","params":{"dir":"up","min-moves":"2","prepend":"data/series/fred_DFEDTAR.csv","since":"1989","title":"Points the Fed added after its first hike, each hiking cycle since 1989","years":"3"}}

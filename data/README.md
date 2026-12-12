@@ -21,10 +21,13 @@
 | [cd-rates-history](https://mkviz.com/cd-rates-history/) | [cd-moves-early](cd-rates-history/cd-moves-early.csv) | lines | fred_CD12NRNJ.csv, fred_DFEDTARU.csv, fred_DGS1.csv, fred_NDR12MCD.csv |
 | [cd-rates-history](https://mkviz.com/cd-rates-history/) | [cd-tbill-gap](cd-rates-history/cd-tbill-gap.csv) | lines | fred_CD12NRNJ.csv, fred_NDR12MCD.csv, fred_TB3MS.csv |
 | [crypto-crash-history](https://mkviz.com/crypto-crash-history/) | [bitcoin-underwater](crypto-crash-history/bitcoin-underwater.csv) | underwater | fred_CBBTCUSD.csv |
+| [crypto-crash-history](https://mkviz.com/crypto-crash-history/) | [exchange-hacks-timeline](crypto-crash-history/exchange-hacks-timeline.csv) | timeline |  |
+| [crypto-crash-history](https://mkviz.com/crypto-crash-history/) | [exchange-hack-recovery](crypto-crash-history/exchange-hack-recovery.csv) | hbars |  |
 | [crypto-crash-history](https://mkviz.com/crypto-crash-history/) | [bitcoin-bear-paths](crypto-crash-history/bitcoin-bear-paths.csv) | paths | fred_CBBTCUSD.csv |
 | [fed-funds-rate-history](https://mkviz.com/fed-funds-rate-history/) | [fed-funds-tracker](fed-funds-rate-history/fed-funds-tracker.csv) | tracker | fred_DFF.csv |
 | [fed-funds-rate-history](https://mkviz.com/fed-funds-rate-history/) | [fed-real-rate-tracker](fed-funds-rate-history/fed-real-rate-tracker.csv) | tracker | fred_CPIAUCSL.csv, fred_FEDFUNDS.csv |
 | [fed-funds-rate-history](https://mkviz.com/fed-funds-rate-history/) | [fed-cycles-arrows](fed-funds-rate-history/fed-cycles-arrows.csv) | arrows | fred_DFF.csv |
+| [fed-funds-rate-history](https://mkviz.com/fed-funds-rate-history/) | [fed-hike-climbs](fed-funds-rate-history/fed-hike-climbs.csv) | climbs | fred_DFEDTAR.csv, fred_DFEDTARU.csv |
 | [gas-prices-vs-oil](https://mkviz.com/gas-prices-vs-oil/) | [gas-recent](gas-prices-vs-oil/gas-recent.csv) | recent | fred_GASREGW.csv |
 | [gas-prices-vs-oil](https://mkviz.com/gas-prices-vs-oil/) | [gas-real-tracker](gas-prices-vs-oil/gas-real-tracker.csv) | tracker | fred_CPIAUCSL.csv, fred_GASREGW.csv |
 | [gas-prices-vs-oil](https://mkviz.com/gas-prices-vs-oil/) | [gas-gap-tracker](gas-prices-vs-oil/gas-gap-tracker.csv) | tracker | fred_DCOILWTICO.csv, fred_GASREGW.csv |
@@ -60,8 +63,6 @@
 | [ai-stocks](https://mkviz.com/ai-stocks/) | [ai-cloud-profit](ai-stocks/ai-cloud-profit.csv) | lines | sec_amzn_googl_capex_ttm_bn.csv, sec_cloud_oi_ttm_bn.csv |
 | [ai-stocks](https://mkviz.com/ai-stocks/) | [ai-who-pays](ai-stocks/ai-who-pays.csv) | lines | sec_big4_borrow_share_pct.csv, sec_big4_buyback_share_pct.csv |
 | [ai-stocks](https://mkviz.com/ai-stocks/) | [ai-boom-falls](ai-stocks/ai-boom-falls.csv) | boomfalls |  |
-| [binance-hack](https://mkviz.com/binance-hack/) | [exchange-hacks-timeline](binance-hack/exchange-hacks-timeline.csv) | timeline |  |
-| [binance-hack](https://mkviz.com/binance-hack/) | [exchange-hack-recovery](binance-hack/exchange-hack-recovery.csv) | hbars |  |
 | [black-friday-deals](https://mkviz.com/black-friday-deals/) | [bf-trend-vs-sale](black-friday-deals/bf-trend-vs-sale.csv) | rowdots | bls_CUUR0000SA0.csv |
 | [black-friday-deals](https://mkviz.com/black-friday-deals/) | [holiday-price-season](black-friday-deals/holiday-price-season.csv) | season | bls_CUUR0000SA0.csv, bls_CUUR0000SAA.csv, bls_CUUR0000SEEE01.csv, bls_CUUR0000SEEE04.csv, bls_CUUR0000SEHK.csv, bls_CUUR0000SERA01.csv, bls_CUUR0000SERE01.csv |
 | [bond-funds](https://mkviz.com/bond-funds/) | [bond-fund-breakeven](bond-funds/bond-fund-breakeven.csv) | breakeven | fred_DGS10.csv |

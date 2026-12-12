@@ -1290,6 +1290,18 @@ fn figure_cmd(frame: &str, path: &str, o: &HashMap<String, String>) -> Result<St
                 viz::dollar_with(&c2, &title, !o.contains_key("no-borrow"))
             } else { viz::uses(&cols, &title) }
         }
+        "climbs" => {
+            // 같은 방향 사이클마다 계단(첫 변화 전 수준에서 %p, 첫 변화부터 해): --dir up|down --since 1989 --years 3 --labels "1994,…"(없으면 시작 해)
+            // 정책 금리 DFEDTARU에 --prepend DFEDTAR. 마지막 줄(지금 사이클)은 주황 'Now'. 2026-12-12 연준 금리 역사: 두 번째 인상까지 간 사이클은 모두 더 올렸다
+            let up = o.get("dir").map(String::as_str) != Some("down");
+            let since = o.get("since").cloned().unwrap_or_default();
+            let cs: Vec<cycles::Cycle> = cycles::cycles(&pts).into_iter().filter(|c| c.up == up && c.start >= since && c.moves >= o.get("min-moves").and_then(|v| v.parse().ok()).unwrap_or(1)).collect();
+            let labels: Vec<String> = o.get("labels").map(|v| v.split(',').map(String::from).collect()).unwrap_or_else(|| cs.iter().map(|c| c.start[..4].to_string()).collect());
+            let lines: Vec<(String, Vec<(f64, f64)>)> = cs.iter().zip(labels.iter()).map(|(c, n)| (n.clone(), cycles::steps(c, &pts).into_iter().map(|(t, v)| (t, if up { v } else { -v })).collect())).collect();
+            csv = format!("cycle,years_from_first_move,change_points\n{}", lines.iter().flat_map(|(n, ps)| ps.iter().map(move |(t, v)| format!("{n},{t:.3},{v}\n"))).collect::<String>());
+            let y0s: Vec<f64> = cs.iter().filter_map(|c| c.start[..4].parse().ok()).collect();
+            viz::eras_from(&lines, &y0s, opt_f(o, "years", 3.0), o.get("suffix").map(String::as_str).unwrap_or(""), o.get("decimals").and_then(|v| v.parse().ok()).unwrap_or(2), &title)
+        }
         "arrows" => {
             // 줄마다 시작 → 끝 화살표: --rows "1952:0.0297,0.0026;…" (수준값 비율), --open "2026, so far" 아직 안 끝난 줄(회색 점선), --names "Lower,Higher", --decimals 2(정책 금리 0.25%p 단위), --unit usd-b(값이 십억 달러)
             let rows: Vec<(String, f64, f64)> = o.get("rows").ok_or("--rows 가 필요")?.split(';').filter_map(|r| { let (n, v) = r.split_once(':')?; let (a, b) = v.split_once(',')?; Some((n.to_string(), a.trim().parse().ok()?, b.trim().parse().ok()?)) }).collect();
@@ -2757,6 +2769,7 @@ fn with_meta(j: String, cmd: &str, path: &str, o: &HashMap<String, String>) -> S
         "versus" => "Values given on the command line: for each measure, today's value divided by the same measure at the earlier era's peak, drawn as a bar against a dashed line at 100%.",
         "eras" => "Each era is the series from its start date for the given number of years, drawn as a level (not a change) against years since its start, so two booms sit on one clock; the earlier era's highest point and the latest value are marked.",
         "uses" => "For each date, two stacked bars from the same four-quarter totals: money in (cash from operations, plus net borrowing when positive) and money out (capital spending, buybacks, dividends, plus net debt repaid when borrowing is negative). The gap between the bars is cash left over or drawn from savings.",
+        "climbs" => "Each policy-rate cycle in one direction (consecutive target changes, as in cycles) drawn as a staircase: how many percentage points the target had moved from its level before the first change, against years since that first change; the latest cycle is drawn last.",
         "arrows" => "Values given on the command line, one row per item: an arrow from the first value to the second on one percentage axis, blue when the second is lower, orange when higher, gray dashed for rows still under way.",
         "tiles" => "Values given on the command line, one square per state in a grid that keeps each state near its place on the map; the shade of blue is the value's band (legend), and the value is printed in the square.",
         "flow" => "A diagram, not data: the steps, notes and highlight are given on the command line and drawn as a chain of labeled steps joined by arrows.",

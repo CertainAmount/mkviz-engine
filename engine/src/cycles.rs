@@ -36,6 +36,21 @@ pub fn cycles(pts: &[Point]) -> Vec<Cycle> {
     out
 }
 
+/// 사이클의 계단(2026-12-12 연준 금리 역사: 두 번째 인상 뒤 과거 사이클은 얼마나 더 올렸나): 첫 변화 전 수준에서 몇 %p 움직였나를
+/// 첫 변화부터 지난 해(365.25일)마다 계단으로. 변화마다 (그날, 앞 수준)과 (그날, 새 수준) 두 점이라 선이 수직으로 오른다. 첫 점은 (0, 0)
+pub fn steps(c: &Cycle, pts: &[Point]) -> Vec<(f64, f64)> {
+    use crate::series::day_number;
+    let (a, b) = match (day_number(&c.start), day_number(&c.end)) { (Some(a), Some(b)) => (a, b), _ => return vec![] };
+    let mut out = vec![(0.0, 0.0)];
+    for w in pts.windows(2) {
+        if w[1].day < a || w[1].day > b || (w[1].value - w[0].value).abs() < 1e-9 { continue; }
+        let t = (w[1].day - a) as f64 / 365.25;
+        if t > 0.0 { out.push((t, w[0].value - c.from)); }
+        out.push((t, w[1].value - c.from));
+    }
+    out
+}
+
 /// 예금 베타(deposit beta): 사이클 첫 변화 전날부터 마지막 변화 뒤 after일까지 따라가는 금리(은행 CD·저축)가 움직인 폭과
 /// 그것이 정책 금리 변화의 몇 배인지. 따라가는 계열이 그 구간을 다 덮지 못하면(끝이 자료 뒤) 마지막 값까지 재고 complete=false.
 /// (따라간 시작값, 끝값, 베타, complete). 시작 전 자료가 없으면 None. (2026-12-07 CD 금리 역사: 은행 평균은 연준을 몇 %나 따라오나)
@@ -78,6 +93,16 @@ pub fn follow(lead: &[Point], f: &[Point], window: i64, early: i64) -> (Vec<Foll
 mod tests {
     use super::*;
     use crate::series::parse;
+
+    #[test]
+    fn steps_rise_vertically_from_zero() {
+        let pts = parse("date,value\n2026-09-01,3.75\n2026-09-17,4.0\n2026-12-10,4.25\n2026-12-11,4.25\n");
+        let c = &cycles(&pts)[0];
+        let st = steps(c, &pts);
+        assert_eq!(st.len(), 4, "{st:?}");
+        assert_eq!(st[0], (0.0, 0.0));
+        assert!((st[1].1 - 0.25).abs() < 1e-9 && (st[2].1 - 0.25).abs() < 1e-9 && (st[3].1 - 0.5).abs() < 1e-9 && (st[2].0 - 84.0 / 365.25).abs() < 1e-9, "{st:?}");
+    }
 
     #[test]
     fn groups_moves_by_direction() {

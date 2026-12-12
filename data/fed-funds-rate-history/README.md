@@ -4,7 +4,7 @@
 
 **Question.** Where does today's federal funds rate sit against every day since 1954, before and after inflation, and how does the cycle that ended in 2025 and the September 2026 hike compare with every Fed rate cycle since 1989?
 
-**Short answer.** The effective fed funds rate was 3.88% on Nov. 26, 2026, inside the Fed's 3.75% to 4.00% target range. That is below the median of 4.25% for every day since July 1954 (45% of days were at or below it), but above 75% of days since 2000. After 12-month CPI inflation (3.7% in October 2026) the rate was 0.16%; only 35% of months since 1954 were at or below it, and it is near the median since 1990 (0.21%). The September 2026 hike came 280 days after the last cut of 2024-25, the shortest wait after a cutting cycle of a point or more since 1989.
+**Short answer.** The effective fed funds rate was 4.14% on Dec. 10, 2026, inside the Fed's 4.00% to 4.25% target range. That is below the median of 4.25% for every day since July 1954 (49% of days were at or below it), but above 77% of days since 2000. After 12-month CPI inflation (3.7% in October 2026) the rate was 0.15%; only 35% of months since 1954 were at or below it, and it is near the median since 1990 (0.21%). The September 2026 hike came 280 days after the last cut of 2024-25, the shortest wait after a cutting cycle of a point or more since 1989.
 
 ### Definitions
 - Fed funds rate: the effective federal funds rate (FRED DFF, daily from July 1, 1954; FEDFUNDS for the monthly average). The target the Fed sets is a single number to Dec. 15, 2008 (DFEDTAR, from Sept. 27, 1982) and a range since (DFEDTARU and DFEDTARL); the effective rate trades inside it.
@@ -16,7 +16,7 @@
 - Re-scan: all 26,447 daily readings from July 1, 1954 to Nov. 26, 2026 and all 868 months to October 2026 were used; none dropped. The cycle scan found 32 cycles since 1982; the 14 since 1989 are all in the table, including the small 1997 and 1998 ones. Cutting cycles of a point or more since 1989: five (1989-92, 2001-03, 2007-08, 2019-20, 2024-25); the 1998 cuts (0.75 point) are counted separately in the text.
 
 ### Data
-- Federal Reserve via FRED: DFF (daily) to Nov. 26, 2026; FEDFUNDS (monthly) to October 2026; DFEDTAR (1982-2008), DFEDTARU and DFEDTARL (2008-) to Nov. 27, 2026. BLS via FRED: CPIAUCSL to October 2026. NBER recession dates via FRED (USREC).
+- Federal Reserve via FRED: DFF (daily) to Dec. 10, 2026; FEDFUNDS (monthly) to November 2026; DFEDTAR (1982-2008), DFEDTARU and DFEDTARL (2008-) to Dec. 11, 2026. BLS via FRED: CPIAUCSL to November 2026. Federal Reserve: FOMC statement and Summary of Economic Projections of Dec. 9, 2026. NBER recession dates via FRED (USREC).
 
 ### Method
 
@@ -29,20 +29,21 @@
 ./engine/target/release/mkviz-engine cycles data/macro/fred_DFEDTAR.csv,data/macro/fred_DFEDTARU.csv --flag data/macro/fred_USREC.csv --within 730
 ./engine/target/release/mkviz-engine yearly data/macro/fred_DFF.csv
 ./engine/target/release/mkviz-engine figure tracker data/macro/fred_FEDFUNDS.csv --minus data/macro/fred_CPIAUCSL.csv --minus-pct-change 12 --fill-gaps --suffix '%' --years 1981,low:2022 --out fed-real-rate-tracker.svg
+./engine/target/release/mkviz-engine figure climbs data/macro/fred_DFEDTARU.csv --prepend data/macro/fred_DFEDTAR.csv --since 1989 --dir up --min-moves 2 --years 3 --out fed-hike-climbs.svg
 ./engine/target/release/mkviz-engine figure arrows data/macro/fred_DFF.csv --rows "<cycle rows from cycles>" --open "2026, so far" --names "Cuts,Hikes" --decimals 2 --out fed-cycles-arrows.svg
 ```
-(`--minus-pct-change`, `gap_days` on `cycles` and `--decimals` on `figure arrows` were added to the engine on Nov. 28, 2026.)
+(`--minus-pct-change`, `gap_days` on `cycles` and `--decimals` on `figure arrows` were added to the engine on Nov. 28, 2026; `figure climbs` (each cycle as a staircase of points added since its first move) on Dec. 12, 2026.)
 
 ### Results
 
 | Measure | Value |
 |---|---|
-| Effective rate, Nov. 26, 2026 / target range | 3.88% / 3.75% to 4.00% |
-| Median since July 1954 / days at or below now | 4.25% / +45% |
-| Median since 2000 / days at or below now | 1.42% / +75% |
+| Effective rate, Dec. 10, 2026 / target range | 4.14% / 4.00% to 4.25% |
+| Median since July 1954 / days at or below now | 4.25% / +49% |
+| Median since 2000 / days at or below now | 1.42% / +77% |
 | Days below 0.5%, 2009-2021 | +75% |
 | Highest monthly average (June 1981) | 19.10% |
-| Real rate, October 2026 (CPI 3.7%) | 0.16% |
+| Real rate, November 2026 (CPI 3.7%) | 0.15% |
 | Real rate: median since 1954 / months at or below now | 1.17% / +35% |
 | Real rate: median since 1990 / months at or below now | 0.21% / +48% |
 | Real rate: highest (June 1981) / lowest (March 2022) | 9.40% / -8.37% |
@@ -51,6 +52,24 @@
 | After the 1998 cuts (0.75 point) | 225 days to the June 30, 1999 hike |
 
 The yearly table (1955-2026) is on the page; the same numbers are in the engine output and the package (ext.hist.ff_ymean_YYYY, ext.hist.ff_ylow_YYYY, ext.hist.ff_yhigh_YYYY).
+
+### After a second hike (added Dec. 12, 2026)
+
+Hiking cycles since 1989 from the same `cycles` scan (target DFEDTAR to 2008, top of the range after), counted from the announcement-day change in the target file:
+
+| Cycle | Hikes | Points added | Months, first to last hike |
+|---|---|---|---|
+| 1994-95 | 7 | 3 | 12 |
+| 1997 | 1 | 0.25 | 0 |
+| 1999-2000 | 6 | 1.75 | 11 |
+| 2004-06 | 17 | 4.25 | 24 |
+| 2015-18 | 9 | 2.25 | 36 |
+| 2022-23 | 11 | 5.25 | 16 |
+| 2026, so far | 2 | 0.5 | 3 |
+
+All five cycles that reached a second hike went on to at least six hikes and 1.75. The FOMC's December 2026 median projections are 4.1% (end-2026), 4.6% (end-2027), 4.1% (end-2028) and 3.4% (longer run). The end-2027 median is 0.98 points above the 3.625% midpoint of the range before September, about two quarter-point hikes beyond today's 4.00-4.25% range.
+
+Limits: five cycles are a small sample; the 1980s cycles are left out because the target was unannounced and moved in small steps; the projection is a median of individual views, revised four times a year, not a Fed commitment.
 
 ### Limits
 - Past CPI is a backward-looking yardstick; what matters for borrowers is inflation over the life of a loan, which nobody observes.
@@ -103,5 +122,15 @@ Data: [fed-cycles-arrows.csv](fed-cycles-arrows.csv) · settings: [fed-cycles-ar
 ![fed-cycles-arrows](fed-cycles-arrows.svg)
 
 ```
-./engine/target/release/mkviz-engine figure arrows data/series/fred_DFF.csv --decimals 2 --names Cuts,Hikes --open '2026, so far' --rows '1989-92:0.098125,0.03;1994-95:0.03,0.06;1995-96:0.06,0.0525;1997:0.0525,0.055;1998:0.055,0.0475;1999-2000:0.0475,0.065;2001-03:0.065,0.01;2004-06:0.01,0.0525;2007-08:0.0525,0.0025;2015-18:0.0025,0.025;2019-20:0.025,0.0025;2022-23:0.0025,0.055;2024-25:0.055,0.0375;2026, so far:0.0375,0.04' --title 'Fed target rate, first to last move of each cycle' --out fed-cycles-arrows.svg
+./engine/target/release/mkviz-engine figure arrows data/series/fred_DFF.csv --decimals 2 --names Cuts,Hikes --open '2026, so far' --rows '1989-92:0.098125,0.03;1994-95:0.03,0.06;1995-96:0.06,0.0525;1997:0.0525,0.055;1998:0.055,0.0475;1999-2000:0.0475,0.065;2001-03:0.065,0.01;2004-06:0.01,0.0525;2007-08:0.0525,0.0025;2015-18:0.0025,0.025;2019-20:0.025,0.0025;2022-23:0.0025,0.055;2024-25:0.055,0.0375;2026, so far:0.0375,0.0425' --title 'Fed target rate, first to last move of each cycle' --out fed-cycles-arrows.svg
+```
+
+## fed-hike-climbs
+
+Data: [fed-hike-climbs.csv](fed-hike-climbs.csv) · settings: [fed-hike-climbs.json](fed-hike-climbs.json)
+
+![fed-hike-climbs](fed-hike-climbs.svg)
+
+```
+./engine/target/release/mkviz-engine figure climbs data/series/fred_DFEDTARU.csv --dir up --min-moves 2 --prepend data/series/fred_DFEDTAR.csv --since 1989 --title 'Points the Fed added after its first hike, each hiking cycle since 1989' --years 3 --out fed-hike-climbs.svg
 ```
