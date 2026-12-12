@@ -294,7 +294,7 @@ pub fn tracker(all: &[Point], drawn: &[Point], title: &str, suffix: &str, peaks:
     // 그림 안 이름표: 점선과 음영이 무엇인지(2026-12-08 콜드 리드: "5.37%가 뭔지 몰랐다")
     // 띠 이름의 단위는 자료 간격으로(월간 물가에 'days'가 붙었다, 2026-12-11)
     let gap = match (all.first().and_then(|p| day_number(&p.date)), all.last().and_then(|p| day_number(&p.date))) { (Some(a), Some(b)) if all.len() > 1 => (b - a) as f64 / (all.len() - 1) as f64, _ => 1.0 };
-    let unit = if gap > 20.0 { "months" } else if gap > 5.0 { "weeks" } else { "days" };
+    let unit = if gap > 60.0 { "quarters" } else if gap > 20.0 { "months" } else if gap > 5.0 { "weeks" } else { "days" };
     // 띠 이름표 자리: 선이 가장 덜 지나가는 가로 위치(2026-12-12 콜드 리드: 물가 뺀 금리 그림에서 선 위에 앉아 글자가 뭉개졌다)
     let crossing = |bx: f64| drawn.iter().filter(|p| {
         let (px, py) = (x(p.day as f64), y(p.value));

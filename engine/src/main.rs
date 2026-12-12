@@ -2571,6 +2571,24 @@ mod max_loan_test {
     }
 }
 
+/// 기간 months개월 고정금리 할부의 (월 납입금, 총이자)
+fn term_cost(loan: f64, annual_pct: f64, months: f64) -> (f64, f64) {
+    let pay = monthly_payment(loan, annual_pct, months / 12.0);
+    (pay, pay * months - loan)
+}
+
+#[cfg(test)]
+mod term_cost_test {
+    #[test]
+    fn longer_term_lowers_payment_raises_interest() {
+        let (p36, i36) = super::term_cost(30000.0, 7.47, 36.0);
+        let (p60, i60) = super::term_cost(30000.0, 7.47, 60.0);
+        assert!(p60 < p36 && i60 > i36);
+        assert!((p60 - 601.0).abs() < 1.0, "{p60}");
+        assert!((super::term_cost(1200.0, 0.0, 12.0).1).abs() < 1e-9);
+    }
+}
+
 fn payment_cmd(o: &HashMap<String, String>) -> Result<String, String> {
     let loan = opt_f(o, "loan", 300000.0);
     let years = opt_f(o, "years", 30.0);
@@ -2589,6 +2607,14 @@ fn payment_cmd(o: &HashMap<String, String>) -> Result<String, String> {
             format!("{{\"income\":{i},\"rate\":{r},\"payment\":{},\"loan\":{},\"price\":{}}}", (i / 12.0 * share - other).max(0.0).round(), l.round(), (l / (1.0 - down)).round())
         }).collect();
         return Ok(format!("{{\"share\":{share},\"down\":{down},\"years\":{years},\"rows\":[{}],\"method\":\"Largest loan whose fixed monthly payment equals share x income / 12: payment x (1 - (1 + r)^-n) / r; price = loan / (1 - down). Principal and interest only.\"}}", rows.join(",")));
+    }
+    // --terms 36,48,60,72: 기간(개월)마다 월 납입금과 총이자(자동차 대출: 월 납입금이 싼 긴 기간이 총이자로는 비싸다, 2026-12-12)
+    if let Some(t) = o.get("terms") {
+        let rows: Vec<String> = t.split(',').filter_map(|x| x.trim().parse::<f64>().ok()).flat_map(|m| rates.iter().map(move |r| (m, *r))).map(|(m, r)| {
+            let (pay, int) = term_cost(loan, r, m);
+            format!("{{\"months\":{m},\"rate\":{r},\"monthly\":{},\"total_interest\":{}}}", num(Some((pay * 100.0).round() / 100.0)), num(Some(int.round())))
+        }).collect();
+        return Ok(format!("{{\"loan\":{loan},\"rows\":[{}],\"method\":\"Fixed-rate installment loan: monthly payment = loan x r / (1 - (1 + r)^-n), r = annual rate / 12, n = months; total interest = payment x n - loan.\"}}", rows.join(",")));
     }
     let p: Vec<String> = rates.iter().map(|r| format!("{{\"rate\":{r},\"monthly\":{}}}", num(Some((monthly_payment(loan, *r, years) * 100.0).round() / 100.0)))).collect();
     Ok(format!("{{\"loan\":{loan},\"years\":{years},\"payments\":[{}],\"method\":\"Fixed-rate monthly payment: loan x r / (1 - (1 + r)^-n), r = annual rate / 12, n = months.\"}}", p.join(",")))
