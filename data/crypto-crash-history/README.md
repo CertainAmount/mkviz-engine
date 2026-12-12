@@ -116,6 +116,16 @@ Data: [bitcoin-underwater.csv](bitcoin-underwater.csv) · settings: [bitcoin-und
 ./engine/target/release/mkviz-engine figure underwater data/series/fred_CBBTCUSD.csv --lines 0.5 --title 'Bitcoin below its record high, daily since 2014' --out bitcoin-underwater.svg
 ```
 
+## bitcoin-bear-paths
+
+Data: [bitcoin-bear-paths.csv](bitcoin-bear-paths.csv) · settings: [bitcoin-bear-paths.json](bitcoin-bear-paths.json)
+
+![bitcoin-bear-paths](bitcoin-bear-paths.svg)
+
+```
+./engine/target/release/mkviz-engine figure paths data/series/fred_CBBTCUSD.csv --dates 2017-12-16,2021-11-08,2025-10-05 --days 1100 --labels 2017-18,2021-22,2025-26 --title 'Bitcoin after its last three record highs' --out bitcoin-bear-paths.svg
+```
+
 ## exchange-hacks-timeline
 
 Data: [exchange-hacks-timeline.csv](exchange-hacks-timeline.csv) · settings: [exchange-hacks-timeline.json](exchange-hacks-timeline.json)
@@ -134,14 +144,4 @@ Data: [exchange-hack-recovery.csv](exchange-hack-recovery.csv) · settings: [exc
 
 ```
 ./engine/target/release/mkviz-engine figure hbars - --highlight 'Binance 2026 · frozen, not returned' --rows 'Poly Network 2021 · hacker returned it:1.0;Bitfinex 2016 · seized 5.5 yrs later:0.79;Binance 2026 · frozen, not returned:0.43;Upbit 2025 · frozen:0.06;Bybit 2025 · recovered or frozen:0.05;Ronin 2022 · seized:0.05;Coincheck 2018:0;Binance 2019:0;Mt. Gox 2014:0' --title 'Share of stolen crypto returned, seized or frozen' --unit share --out exchange-hack-recovery.svg
-```
-
-## bitcoin-bear-paths
-
-Data: [bitcoin-bear-paths.csv](bitcoin-bear-paths.csv) · settings: [bitcoin-bear-paths.json](bitcoin-bear-paths.json)
-
-![bitcoin-bear-paths](bitcoin-bear-paths.svg)
-
-```
-./engine/target/release/mkviz-engine figure paths data/series/fred_CBBTCUSD.csv --dates 2017-12-16,2021-11-08,2025-10-05 --days 1100 --labels 2017-18,2021-22,2025-26 --title 'Bitcoin after its last three record highs' --out bitcoin-bear-paths.svg
 ```
