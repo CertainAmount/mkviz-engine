@@ -15,6 +15,7 @@
 //!   figure arrows --rows "이름:시작,끝;…" [--open 이름 --names "Lower,Higher" --unit usd-b]   줄마다 시작→끝 화살표(내려가면 파랑, 오르면 주황, 열린 줄 회색 점선)
 //!   figure boomfalls - --rows "분야:하락,…[|open];…" [--line -0.2 --line-label …]   투자 붐마다 꼭대기에서의 최대 하락 점(문턱 넘으면 주황), 안 끝난 붐 회색 고리, 꺾인 수/붐 수
 //!   figure versus - --rows "잣대:지금,정점,값 글자;…" --ref "Dot-com peak"   잣대마다 지금 값이 비교 시대 정점의 몇 %인지 가로 막대, 100% 점선
+//!   figure spread <upper.csv> --lower <lower.csv> [--name a --lower-name b --from YYYY-MM-DD --at "d|글자;d" --every 8]   두 금리 사이 간격을 칠하고 날짜마다 간격 괄호
 //!   figure eras <csv> --starts d1,d2 [--labels a,b --years 10 --suffix % --decimals 2]   두 시대를 '시작 뒤 몇 년' 한 시계에 수준값으로 겹친다(앞 시대 최고점, 지금 점)
 //!   figure uses <ocf.csv> --borrow <csv> --capex <csv> --buybacks <csv> --dividends <csv> --dates d1,d2,… [--labels … --per-dollar --no-borrow]   돈의 출처(영업현금+순차입)와 쓰임(설비투자+자사주+상환) 막대 쌍, 기간마다
 //!   figure flow [-] --rows "단계:짧은 설명;…" [--notes "화살표 메모;…" --highlight 단계 --vertical --title …] --out <svg>   흐름 도식(2~6단계, 상자 없이 글자·화살표, 3단계 이하 가로·4단계 이상 세로, 강조 단계 파랑). 자료 csv 없음
@@ -997,7 +998,7 @@ fn figure_cmd(frame: &str, path: &str, o: &HashMap<String, String>) -> Result<St
             let w = &pts[pts.len().saturating_sub(n)..];
             csv = format!("date,value\n{}", w.iter().map(|p| format!("{},{}\n", p.date, p.value)).collect::<String>());
             viz::recent(w, &title, o.get("suffix").map(String::as_str).unwrap_or(""), o.get("decimals").and_then(|v| v.parse().ok()).unwrap_or(2), o.get("now").map(String::as_str).unwrap_or("Now"), o.get("line").and_then(|v| v.split_once('|')).and_then(|(a, b)| Some((a.parse().ok()?, b)))) }
-        "tracker" => viz::tracker(&pts, &turning::monthly(&pts), &title, o.get("suffix").map(String::as_str).unwrap_or(""), o.get("peaks").and_then(|v| v.parse().ok()).unwrap_or(3), &o.get("years").map(|v| v.split(',').map(String::from).collect::<Vec<_>>()).unwrap_or_default(), o.get("note").map(String::as_str).unwrap_or(""), opt_f(o, "mid", 0.8), o.get("now").map(String::as_str).unwrap_or("Now"), o.get("decimals").and_then(|v| v.parse().ok()).unwrap_or(1)),
+        "tracker" => viz::tracker_since(&pts, &turning::monthly(&pts), &title, o.get("suffix").map(String::as_str).unwrap_or(""), o.get("peaks").and_then(|v| v.parse().ok()).unwrap_or(3), &o.get("years").map(|v| v.split(',').map(String::from).collect::<Vec<_>>()).unwrap_or_default(), o.get("note").map(String::as_str).unwrap_or(""), opt_f(o, "mid", 0.8), o.get("now").map(String::as_str).unwrap_or("Now"), o.get("decimals").and_then(|v| v.parse().ok()).unwrap_or(1), o.get("since").map(String::as_str)),
         "band" => viz::band(&turning::monthly(&pts), &title, o.contains_key("pct"), o.get("suffix").map(String::as_str).unwrap_or("")),
         "comeback" => {
             // 하락마다 한 줄: 고점 해, 고점에서 다시 그 고점까지 걸린 해(진행 중이면 지금까지, 열린 줄). 'recover'와 달리 금리 없이(2026-11-28 달러 글: 긴 추락은 깊이가 아니라 기간)
@@ -1172,6 +1173,28 @@ fn figure_cmd(frame: &str, path: &str, o: &HashMap<String, String>) -> Result<St
                 let hl: Vec<(String, String)> = o.get("highlight").map(String::as_str).unwrap_or("").split(';').filter_map(|h| h.split_once('|')).map(|(d, n)| (d.to_string(), n.to_string())).collect();
                 viz::around(&paths, before, after, o.get("unit").map(String::as_str).unwrap_or(" pt"), o.get("event-label").map(String::as_str).unwrap_or("Event"), &title, &hl)
             }
+        }
+        "spread" => {
+            // 두 금리 사이 간격: 이 명령의 csv가 위 선, --lower <csv> 아래 선, --name/--lower-name, --from, --at "YYYY-MM-DD[|글자];…"(간격 괄호), 눈금은 연도(--every 해 간격, 기본 8)
+            let from = o.get("from").and_then(|d| series::day_number(d)).unwrap_or(i64::MIN);
+            let low = load_with(o.get("lower").ok_or("--lower <csv> 가 필요")?, o)?;
+            let up: Vec<(i64, f64)> = pts.iter().filter(|p| p.day >= from).map(|p| (p.day, p.value)).collect();
+            let lw: Vec<(i64, f64)> = low.iter().filter(|p| p.day >= from).map(|p| (p.day, p.value)).collect();
+            let at: Vec<(i64, String)> = o.get("at").map(String::as_str).unwrap_or("").split(';').filter(|x| !x.is_empty()).filter_map(|a| {
+                let (d, lab) = a.split_once('|').unwrap_or((a, ""));
+                series::day_number(d).map(|n| (n, lab.to_string()))
+            }).collect();
+            let every: i32 = o.get("every").and_then(|x| x.parse().ok()).unwrap_or(8);
+            let mut ticks = Vec::new();
+            let mut seen = std::collections::HashSet::new();
+            for p in pts.iter().filter(|p| p.day >= from) {
+                let yr: i32 = p.date[..4].parse().unwrap_or(0);
+                if yr % every == 0 && seen.insert(yr) { ticks.push((p.day, yr.to_string())); }
+            }
+            let names = (o.get("name").cloned().unwrap_or("Upper".into()), o.get("lower-name").cloned().unwrap_or("Lower".into()));
+            let lmap: std::collections::HashMap<i64, f64> = lw.iter().cloned().collect();
+            csv = format!("date,{},{},gap\n{}", names.0, names.1, pts.iter().filter(|p| p.day >= from).filter_map(|p| lmap.get(&p.day).map(|l| format!("{},{},{l},{:.2}\n", p.date, p.value, p.value - l))).collect::<String>());
+            viz::spread(&(names.0, up), &(names.1, lw), &at, &ticks, &title)
         }
         "lines" => {
             // 여러 계열 선(수준): --series "경로|이름;경로|이름" (이 명령의 csv가 첫 계열), --from --to, --mark "YYYY-MM-DD|이름", --unit usd-b(값이 십억 달러)
@@ -2577,6 +2600,22 @@ fn term_cost(loan: f64, annual_pct: f64, months: f64) -> (f64, f64) {
     (pay, pay * months - loan)
 }
 
+/// 잔액 balance를 연이율 annual_pct로 달마다 pay씩 갚을 때 (걸린 달, 낸 이자). 이자가 납입금 이상이면 None(영영 못 갚음)
+fn payoff(balance: f64, annual_pct: f64, pay: f64) -> Option<(u32, f64)> {
+    let r = annual_pct / 100.0 / 12.0;
+    if balance * r >= pay {
+        return None;
+    }
+    let (mut b, mut months, mut interest) = (balance, 0u32, 0.0);
+    while b > 1e-9 {
+        let i = b * r;
+        interest += i;
+        b = b + i - pay.min(b + i);
+        months += 1;
+    }
+    Some((months, interest))
+}
+
 #[cfg(test)]
 mod term_cost_test {
     #[test]
@@ -2586,6 +2625,19 @@ mod term_cost_test {
         assert!(p60 < p36 && i60 > i36);
         assert!((p60 - 601.0).abs() < 1.0, "{p60}");
         assert!((super::term_cost(1200.0, 0.0, 12.0).1).abs() < 1e-9);
+    }
+
+    #[test]
+    fn payoff_matches_installment_and_flags_never() {
+        // 할부 공식의 납입금으로 같은 금리 잔액을 갚으면 같은 달 수·같은 이자
+        let (pay, int) = super::term_cost(10000.0, 11.9, 24.0);
+        let (m, i) = super::payoff(10000.0, 11.9, pay).unwrap();
+        assert_eq!(m, 24);
+        assert!((i - int).abs() < 0.5, "{i} vs {int}");
+        // 더 높은 금리는 같은 납입금으로 더 오래, 더 많은 이자
+        let (m2, i2) = super::payoff(10000.0, 22.36, pay).unwrap();
+        assert!(m2 > 24 && i2 > int);
+        assert!(super::payoff(10000.0, 24.0, 200.0).is_none());
     }
 }
 
@@ -2614,6 +2666,19 @@ fn payment_cmd(o: &HashMap<String, String>) -> Result<String, String> {
             let (pay, int) = term_cost(loan, r, m);
             format!("{{\"months\":{m},\"rate\":{r},\"monthly\":{},\"total_interest\":{}}}", num(Some((pay * 100.0).round() / 100.0)), num(Some(int.round())))
         }).collect();
+        // --versus 22.36: 같은 월 납입금으로 그 금리의 잔액(카드)을 갚을 때 걸리는 달과 이자(부채 통합: 개인 대출 대 카드, 2026-12-13)
+        if let Some(v) = o.get("versus").and_then(|x| x.parse::<f64>().ok()) {
+            let rows: Vec<String> = t.split(',').filter_map(|x| x.trim().parse::<f64>().ok()).flat_map(|m| rates.iter().map(move |r| (m, *r))).map(|(m, r)| {
+                // --fee f: 대출 수수료(받는 돈에서 떼임)를 감안해 loan/(1-f)을 빌린다. 비용 = 이자 + 수수료, 카드는 같은 월 납입금으로
+                let fee = opt_f(o, "fee", 0.0);
+                let gross = loan / (1.0 - fee);
+                let (pay, int) = term_cost(gross, r, m);
+                let int = int + (gross - loan);
+                let other = match payoff(loan, v, pay) { Some((n, i)) => format!("{{\"months\":{n},\"total_interest\":{}}}", num(Some(i.round()))), None => "null".into() };
+                format!("{{\"months\":{m},\"rate\":{r},\"monthly\":{},\"total_interest\":{},\"versus\":{other}}}", num(Some((pay * 100.0).round() / 100.0)), num(Some(int.round())))
+            }).collect();
+            return Ok(format!("{{\"loan\":{loan},\"versus_rate\":{v},\"rows\":[{}],\"method\":\"Installment loan as in --terms; versus: the same balance at the versus rate, paid down with the same monthly payment, interest charged monthly on the remaining balance (no new charges, no fees), months until paid off and interest paid.\"}}", rows.join(",")));
+        }
         return Ok(format!("{{\"loan\":{loan},\"rows\":[{}],\"method\":\"Fixed-rate installment loan: monthly payment = loan x r / (1 - (1 + r)^-n), r = annual rate / 12, n = months; total interest = payment x n - loan.\"}}", rows.join(",")));
     }
     let p: Vec<String> = rates.iter().map(|r| format!("{{\"rate\":{r},\"monthly\":{}}}", num(Some((monthly_payment(loan, *r, years) * 100.0).round() / 100.0)))).collect();
@@ -2804,6 +2869,7 @@ fn with_meta(j: String, cmd: &str, path: &str, o: &HashMap<String, String>) -> S
         "windows" => "For each lookback (last n years to the latest observation): lowest and highest value, median, the latest value, and the share of observations below the latest value.",
         "shares" => "Stacked shares per year from a date,bucket,share file (one month per year, --month), buckets stacked bottom to top in the order given; the last bucket in orange.",
         "condbars" => "Pairs from cond (change in x over n months against the percent change in the main series, or the monthly payment with --payment) grouped by the x change; each bar is the share of pairs in which the main series fell; the latest pair is not counted.",
+        "spread" => "Two rates on the same dates: the upper and lower lines, the gap between them shaded, and the gap in percentage points marked on chosen dates.",
         "diverge" => "Values given on the command line: one bar per row from a zero line, falls to the left in orange, rises to the right (the highlighted row in blue).",
         "hits" => "One dot per survey (one survey a year with --quarter): blue when the actual average moved the way the forecast did, orange when it did not, a hollow ring for a forecast of no change, a dashed ring when the outcome has not arrived; the headline counts forecasts that called a direction.",
         "hedgehog" => "Actual quarterly average as a line; each survey's forecast drawn as a short line from its current-quarter estimate to its forecast n quarters ahead; blue when the actual average then moved the way the forecast did, orange when it did not, dashed black for the newest forecast whose outcome has not arrived.",

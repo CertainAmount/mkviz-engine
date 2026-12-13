@@ -10,7 +10,9 @@
 | [10-year-treasury-yield-history](https://mkviz.com/10-year-treasury-yield-history/) | [ty-real-lines](10-year-treasury-yield-history/ty-real-lines.csv) | lines | fred_DFII10.csv, fred_T10YIE.csv |
 | [10-year-treasury-yield-history](https://mkviz.com/10-year-treasury-yield-history/) | [ty-tracker](10-year-treasury-yield-history/ty-tracker.csv) | tracker | fred_DGS10.csv |
 | [ai-spending-tracker](https://mkviz.com/ai-spending-tracker/) | [ai-cash-dollar](ai-spending-tracker/ai-cash-dollar.csv) | uses | sec_big4_buybacks_ttm_bn.csv, sec_big4_capex_ttm_bn.csv, sec_big4_dividends_ttm_bn.csv, sec_big4_netborrow_ttm_bn.csv, sec_big4_ocf_ttm_bn.csv |
+| [ai-spending-tracker](https://mkviz.com/ai-spending-tracker/) | [ai-cloud-profit](ai-spending-tracker/ai-cloud-profit.csv) | lines | sec_amzn_googl_capex_ttm_bn.csv, sec_cloud_oi_ttm_bn.csv |
 | [ai-spending-tracker](https://mkviz.com/ai-spending-tracker/) | [ai-dotcom-eras](ai-spending-tracker/ai-dotcom-eras.csv) | eras | bea_infoequip_share_gdp.csv |
+| [ai-spending-tracker](https://mkviz.com/ai-spending-tracker/) | [ai-boom-falls](ai-spending-tracker/ai-boom-falls.csv) | boomfalls |  |
 | [bond-fund-calculator](https://mkviz.com/bond-fund-calculator/) | [bond-yield-recent](bond-fund-calculator/bond-yield-recent.csv) | recent | fred_DGS7.csv |
 | [bond-fund-calculator](https://mkviz.com/bond-fund-calculator/) | [bond-fund-underwater](bond-fund-calculator/bond-fund-underwater.csv) | underwater | fred_DGS7.csv |
 | [bond-fund-calculator](https://mkviz.com/bond-fund-calculator/) | [bond-fund-recovery](bond-fund-calculator/bond-fund-recovery.csv) | recover | fred_DGS7.csv |
@@ -57,12 +59,6 @@
 | [stock-market-corrections-history](https://mkviz.com/stock-market-corrections-history/) | [sp500-dip-ladder](stock-market-corrections-history/sp500-dip-ladder.csv) | ladder | index_gspc_long.csv |
 | [stock-market-corrections-history](https://mkviz.com/stock-market-corrections-history/) | [sp500-underwater](stock-market-corrections-history/sp500-underwater.csv) | underwater | fred_USREC.csv, index_gspc_long.csv |
 | [stock-market-corrections-history](https://mkviz.com/stock-market-corrections-history/) | [sp500-correction-speed](stock-market-corrections-history/sp500-correction-speed.csv) | speed | index_gspc_long.csv |
-| [ai-stocks](https://mkviz.com/ai-stocks/) | [ai-bubble-versus](ai-stocks/ai-bubble-versus.csv) | versus |  |
-| [ai-stocks](https://mkviz.com/ai-stocks/) | [ai-vs-dotcom](ai-stocks/ai-vs-dotcom.csv) | paths | fred_NASDAQ100.csv |
-| [ai-stocks](https://mkviz.com/ai-stocks/) | [ai-spending-eras](ai-stocks/ai-spending-eras.csv) | eras | bea_infoequip_share_gdp.csv |
-| [ai-stocks](https://mkviz.com/ai-stocks/) | [ai-cloud-profit](ai-stocks/ai-cloud-profit.csv) | lines | sec_amzn_googl_capex_ttm_bn.csv, sec_cloud_oi_ttm_bn.csv |
-| [ai-stocks](https://mkviz.com/ai-stocks/) | [ai-who-pays](ai-stocks/ai-who-pays.csv) | lines | sec_big4_borrow_share_pct.csv, sec_big4_buyback_share_pct.csv |
-| [ai-stocks](https://mkviz.com/ai-stocks/) | [ai-boom-falls](ai-stocks/ai-boom-falls.csv) | boomfalls |  |
 | [black-friday-deals](https://mkviz.com/black-friday-deals/) | [bf-trend-vs-sale](black-friday-deals/bf-trend-vs-sale.csv) | rowdots | bls_CUUR0000SA0.csv |
 | [black-friday-deals](https://mkviz.com/black-friday-deals/) | [holiday-price-season](black-friday-deals/holiday-price-season.csv) | season | bls_CUUR0000SA0.csv, bls_CUUR0000SAA.csv, bls_CUUR0000SEEE01.csv, bls_CUUR0000SEEE04.csv, bls_CUUR0000SEHK.csv, bls_CUUR0000SERA01.csv, bls_CUUR0000SERE01.csv |
 | [bond-funds](https://mkviz.com/bond-funds/) | [bond-fund-breakeven](bond-funds/bond-fund-breakeven.csv) | breakeven | fred_DGS10.csv |
@@ -105,6 +101,8 @@
 | [mortgage-rates-back-to-3-percent](https://mkviz.com/mortgage-rates-back-to-3-percent/) | [m3-savings](mortgage-rates-back-to-3-percent/m3-savings.csv) | savings | fred_MORTGAGE30US.csv |
 | [nasdaq-correction-history](https://mkviz.com/nasdaq-correction-history/) | [nasdaq-drops-dots](nasdaq-correction-history/nasdaq-drops-dots.csv) | dots |  |
 | [nasdaq-correction-history](https://mkviz.com/nasdaq-correction-history/) | [nasdaq-depth-ladder](nasdaq-correction-history/nasdaq-depth-ladder.csv) | ladder |  |
+| [personal-loan-rates-history](https://mkviz.com/personal-loan-rates-history/) | [personal-loan-tracker](personal-loan-rates-history/personal-loan-tracker.csv) | tracker | fred_TERMCBPER24NS.csv |
+| [personal-loan-rates-history](https://mkviz.com/personal-loan-rates-history/) | [personal-loan-vs-cards](personal-loan-rates-history/personal-loan-vs-cards.csv) | spread | fred_TERMCBCCINTNS.csv, fred_TERMCBPER24NS.csv |
 | [is-a-recession-coming](https://mkviz.com/is-a-recession-coming/) | [rw-board](is-a-recession-coming/rw-board.csv) | board |  |
 | [is-a-recession-coming](https://mkviz.com/is-a-recession-coming/) | [rw-lossyears](is-a-recession-coming/rw-lossyears.csv) | years |  |
 | [is-a-recession-coming](https://mkviz.com/is-a-recession-coming/) | [rw-forecasters](is-a-recession-coming/rw-forecasters.csv) | pictogram |  |

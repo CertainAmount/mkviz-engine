@@ -1,4 +1,4 @@
-# [10-Year Treasury Yield History: Where 5% Ranks, What's Inside It](https://mkviz.com/10-year-treasury-yield-history/)
+# [10-Year Treasury Yield History: Where Today's Yield Ranks, What's Inside It](https://mkviz.com/10-year-treasury-yield-history/)
 
 ## Research note
 
@@ -26,7 +26,7 @@ FRED: DGS10, DFII10, T10YIE, THREEFYTP10, DGS2, DFF. Daily through Dec. 4, 2026 
 ./engine/target/release/mkviz-engine position data/macro/fred_THREEFYTP10.csv
 ./engine/target/release/mkviz-engine yearly data/macro/fred_DGS10.csv
 ./engine/target/release/mkviz-engine figure tracker data/macro/fred_DGS10.csv --suffix "%" --years 1981,low:2020 --decimals 2 --out ty-tracker.svg
-./engine/target/release/mkviz-engine figure layers data/macro/fred_DGS10.csv --parts data/macro/fred_DFII10.csv --dates 2006-06-30,2023-10-19,2025-12-04,2026-12-04 --labels "June 2006,Oct. 2023,Dec. 2025,Dec. 2026" --names "Real yield,Expected inflation and other" --out ty-layers.svg
+./engine/target/release/mkviz-engine figure layers data/macro/fred_DGS10.csv --parts data/macro/fred_DFII10.csv --dates 2006-06-30,2023-10-19,2025-12-10,2026-12-10 --labels "June 2006,Oct. 2023,Dec. 2025,Dec. 2026" --names "Real yield,Expected inflation and other" --out ty-layers.svg
 ```
 
 ### Results
@@ -79,7 +79,7 @@ Data: [ty-layers.csv](ty-layers.csv) · settings: [ty-layers.json](ty-layers.jso
 ![ty-layers](ty-layers.svg)
 
 ```
-./engine/target/release/mkviz-engine figure layers data/series/fred_DGS10.csv --dates 2006-06-30,2023-10-19,2025-12-04,2026-12-04 --labels 'June 2006,Oct. 2023,Dec. 2025,Dec. 2026' --names 'Real yield,Expected inflation' --parts data/series/fred_DFII10.csv --title 'What'\''s inside the 10-year yield' --out ty-layers.svg
+./engine/target/release/mkviz-engine figure layers data/series/fred_DGS10.csv --dates 2006-06-30,2023-10-19,2025-12-10,2026-12-10 --labels 'June 2006,Oct. 2023,Dec. 2025,Dec. 2026' --names 'Real yield,Expected inflation and other' --parts data/series/fred_DFII10.csv --out ty-layers.svg
 ```
 
 ## ty-real-lines
@@ -89,7 +89,7 @@ Data: [ty-real-lines.csv](ty-real-lines.csv) · settings: [ty-real-lines.json](t
 ![ty-real-lines](ty-real-lines.svg)
 
 ```
-./engine/target/release/mkviz-engine figure lines data/series/fred_DFII10.csv --from 2003-01-01 --mark '2026-08-26|Real above since Aug. 26' --name 'Real yield' --series 'data/series/fred_T10YIE.csv|Expected inflation' --title 'Real yield vs. expected inflation, 10-year, 2003-2026' --to 2026-12-04 --out ty-real-lines.svg
+./engine/target/release/mkviz-engine figure lines data/series/fred_DFII10.csv --from 2003-01-01 --mark '2026-08-26|Real above since Aug. 26' --name 'Real yield' --series 'data/series/fred_T10YIE.csv|Expected inflation' --title 'Real yield vs. expected inflation, 10-year, 2003-2026' --to 2026-12-10 --out ty-real-lines.svg
 ```
 
 ## ty-tracker
@@ -99,5 +99,5 @@ Data: [ty-tracker.csv](ty-tracker.csv) · settings: [ty-tracker.json](ty-tracker
 ![ty-tracker](ty-tracker.svg)
 
 ```
-./engine/target/release/mkviz-engine figure tracker data/series/fred_DGS10.csv --decimals 2 --suffix '%' --title '10-year Treasury yield since 1962' --years 1981,low:2020 --out ty-tracker.svg
+./engine/target/release/mkviz-engine figure tracker data/series/fred_DGS10.csv --decimals 2 --suffix '%' --years 1981,low:2020 --out ty-tracker.svg
 ```

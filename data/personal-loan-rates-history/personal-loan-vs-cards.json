@@ -1,0 +1,1 @@
+{"frame":"spread","input":"data/series/fred_TERMCBCCINTNS.csv","params":{"at":"1998-08-01;2008-08-01;2026-08-01","lower":"data/series/fred_TERMCBPER24NS.csv","lower-name":"Personal loans","name":"Cards"}}

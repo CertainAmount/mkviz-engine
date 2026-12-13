@@ -114,6 +114,14 @@ Data: [ai-cash-dollar.csv](ai-cash-dollar.csv) · settings: [ai-cash-dollar.json
 
 Drawn from market prices we don't redistribute; the chart data is in the CSV.
 
+## ai-cloud-profit
+
+Data: [ai-cloud-profit.csv](ai-cloud-profit.csv) · settings: [ai-cloud-profit.json](ai-cloud-profit.json)
+
+![ai-cloud-profit](ai-cloud-profit.svg)
+
+Drawn from market prices we don't redistribute; the chart data is in the CSV.
+
 ## ai-dotcom-eras
 
 Data: [ai-dotcom-eras.csv](ai-dotcom-eras.csv) · settings: [ai-dotcom-eras.json](ai-dotcom-eras.json)
@@ -121,3 +129,13 @@ Data: [ai-dotcom-eras.csv](ai-dotcom-eras.csv) · settings: [ai-dotcom-eras.json
 ![ai-dotcom-eras](ai-dotcom-eras.svg)
 
 Drawn from market prices we don't redistribute; the chart data is in the CSV.
+
+## ai-boom-falls
+
+Data: [ai-boom-falls.csv](ai-boom-falls.csv) · settings: [ai-boom-falls.json](ai-boom-falls.json)
+
+![ai-boom-falls](ai-boom-falls.svg)
+
+```
+./engine/target/release/mkviz-engine figure boomfalls - --line -0.2 --line-label 'A fifth below the top' --rows 'Oil and gas wells:-0.87,-0.447,-0.295,-0.5,-0.787,-0.606|open;Homes:-0.263,-0.355,-0.458,-0.336,-0.265;Business structures:-0.386,-0.402,-0.179;Transport equipment:-0.36,-0.275,-0.391,-0.405,-0.506|open;Industrial machinery:-0.273;Computers:-0.152,-0.294,-0.389@Dot-com|open;Information equipment:-0.106,-0.189|open' --title 'How far spending fell after each US investment boom' --out ai-boom-falls.svg
+```

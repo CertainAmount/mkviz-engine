@@ -269,6 +269,11 @@ pub fn val_label(v: f64, suffix: &str, d: usize) -> String {
 }
 
 pub fn tracker(all: &[Point], drawn: &[Point], title: &str, suffix: &str, peaks: usize, years: &[String], note: &str, mid: f64, now_label: &str, decimals: usize) -> String {
+    tracker_since(all, drawn, title, suffix, peaks, years, note, mid, now_label, decimals, None)
+}
+
+/// tracker + since: 그 날짜 이후 자료만의 중앙값을 그날부터 오른쪽 끝까지 짧은 점선으로(두 잣대가 왜 갈리는지 그림 안에서, 2026-12-13 설계 리뷰)
+pub fn tracker_since(all: &[Point], drawn: &[Point], title: &str, suffix: &str, peaks: usize, years: &[String], note: &str, mid: f64, now_label: &str, decimals: usize, since: Option<&str>) -> String {
     let (qa, qb) = ((1.0 - mid) / 2.0, 1.0 - (1.0 - mid) / 2.0); // 음영: 가운데 mid 몫(0.5면 사분위 범위)
     const HALO: &str = "stroke=\"#fff\" stroke-width=\"4\" paint-order=\"stroke\"";
     let mut vals: Vec<f64> = all.iter().map(|p| p.value).collect();
@@ -311,6 +316,19 @@ pub fn tracker(all: &[Point], drawn: &[Point], title: &str, suffix: &str, peaks:
     } else {
         let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" font-size=\"12\" fill=\"{INK}\" {HALO}>Median</text><text x=\"{:.1}\" y=\"{:.1}\" font-size=\"12\" fill=\"{INK}\" {HALO}>Middle {:.0}% of {unit}</text>", bx, y(q(0.5)) - 5.0, bx, y(q(qb)) + 15.0, mid * 100.0);
     }
+    let mut since_box: Option<(f64, f64, f64, f64)> = None;
+    if let Some(sd) = since {
+        let mut sv: Vec<f64> = all.iter().filter(|p| p.date.as_str() >= sd).map(|p| p.value).collect();
+        sv.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        if let (Some(day), false) = (day_number(sd), sv.is_empty()) {
+            let xm = (sv.len() - 1) as f64 * 0.5;
+            let m = sv[xm.floor() as usize] + (sv[(xm.floor() as usize + 1).min(sv.len() - 1)] - sv[xm.floor() as usize]) * (xm - xm.floor());
+            let xs = x(day as f64).max(left);
+            let _ = write!(s, "<line x1=\"{xs:.1}\" x2=\"{:.1}\" y1=\"{:.1}\" y2=\"{:.1}\" stroke=\"{BLUE}\" stroke-width=\"1.5\" stroke-dasharray=\"5 3\"/><text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"end\" font-size=\"12\" fill=\"{BLUE}\" {HALO}>Median since {} {}</text>", W - R, y(m), y(m), xs - 4.0, y(m) + 4.0, &sd[..4], lab(m));
+            // 이름표는 선 시작점 왼쪽(그 뒤 해들은 선이 이 높이를 오가 글자가 뭉개졌다)
+            since_box = Some((xs, W - R, y(m) - 8.0, y(m) + 8.0)); // '지금' 이름표가 이 선을 피하게
+        }
+    }
     let mut last_y = f64::MIN;
     for v in [q(qb), q(0.5), q(qa)] {
         if y(v) - last_y < 14.0 { continue; }
@@ -342,6 +360,7 @@ pub fn tracker(all: &[Point], drawn: &[Point], title: &str, suffix: &str, peaks:
     let mut boxes: Vec<(f64, f64, f64, f64)> = Vec::new(); // 이름표 자리: '지금' 이름표가 겹치면 점 아래로 내린다
     // 띠 이름표(Median, Middle …)도 자리로 센다: 지금 값이 중앙값 근처면 'Now'가 그 위에 앉았다(2026-12-12 연준 4.14%)
     boxes.push((bx, bx + 6.5 * 7.0, y(q(0.5)) - 17.0, y(q(0.5)) - 2.0));
+    if let Some(b) = since_box { boxes.push(b); }
     boxes.push((bx, bx + 20.0 * 7.0, y(q(qb)) + 3.0, y(q(qb)) + 18.0));
     for (i, p) in picked.iter().enumerate() {
         let px = x(p.day as f64).clamp(left + 18.0, W - R - 18.0);
@@ -2306,6 +2325,90 @@ pub fn lines_unit(series: &[(String, Vec<(i64, f64)>)], mark: Option<(i64, &str)
     }
     s.push_str("</svg>");
     s
+}
+
+/// 두 금리와 그 사이 간격(색칠): 위 선(upper)과 아래 선(lower)을 같은 날짜끼리 짝지어, 사이를 칠하고
+/// at의 날짜마다 간격을 '+x.x pts' 괄호로 짚는다(개인 대출 대 카드: 간격이 2포인트에서 9포인트로 벌어짐, 2026-12-13)
+pub fn spread(upper: &(String, Vec<(i64, f64)>), lower: &(String, Vec<(i64, f64)>), at: &[(i64, String)], ticks: &[(i64, String)], title: &str) -> String {
+    let lmap: std::collections::HashMap<i64, f64> = lower.1.iter().cloned().collect();
+    let pairs: Vec<(i64, f64, f64)> = upper.1.iter().filter_map(|&(d, u)| lmap.get(&d).map(|&l| (d, u, l))).collect();
+    if pairs.is_empty() { return format!("{}</svg>", head(title)); }
+    let lo = pairs.iter().map(|p| p.2).fold(f64::MAX, f64::min);
+    let hi = pairs.iter().map(|p| p.1).fold(f64::MIN, f64::max);
+    let (lo, hi) = ((lo - 1.0).floor().max(0.0), (hi + 1.0).ceil());
+    let longest = [&upper.0, &lower.0].iter().map(|n| n.chars().count() + 7).max().unwrap_or(10) as f64;
+    let (l, r, t, b) = (44.0, (12.0 + longest * 7.4).max(120.0), T + 22.0, 30.0);
+    let (d0, d1) = (pairs[0].0, pairs[pairs.len() - 1].0);
+    let x = |d: i64| l + (d - d0) as f64 / (d1 - d0).max(1) as f64 * (W - l - r);
+    let y = |v: f64| t + (hi - v) / (hi - lo) * (H - t - b);
+    let mut s = head(title);
+    let step = if hi - lo > 12.0 { 5.0 } else if hi - lo > 6.0 { 2.0 } else { 1.0 };
+    let mut v = (lo / step).ceil() * step;
+    while v <= hi + 1e-9 {
+        let _ = write!(s, "<line x1=\"{l}\" x2=\"{:.1}\" y1=\"{:.1}\" y2=\"{:.1}\" stroke=\"#eef2f7\"/><text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"end\" fill=\"{INK}\" font-size=\"13\">{v:.0}%</text>", W - r, y(v), y(v), l - 4.0, y(v) + 4.0);
+        v += step;
+    }
+    // 사이 칠: 위 선을 따라 가고 아래 선을 거꾸로 돌아온다
+    let mut poly: Vec<String> = pairs.iter().map(|p| format!("{:.1},{:.1}", x(p.0), y(p.1))).collect();
+    poly.extend(pairs.iter().rev().map(|p| format!("{:.1},{:.1}", x(p.0), y(p.2))));
+    let _ = write!(s, "<polygon points=\"{}\" fill=\"#fde7dc\"/>", poly.join(" "));
+    for (pts, c) in [(pairs.iter().map(|p| (p.0, p.1)).collect::<Vec<_>>(), "#eb6834"), (pairs.iter().map(|p| (p.0, p.2)).collect(), BLUE)] {
+        let d: Vec<String> = pts.iter().map(|p| format!("{:.1},{:.1}", x(p.0), y(p.1))).collect();
+        let _ = write!(s, "<polyline points=\"{}\" fill=\"none\" stroke=\"{c}\" stroke-width=\"2.5\"/>", d.join(" "));
+    }
+    // 간격 괄호: 그날(없으면 가장 가까운 앞 날짜)의 두 값 사이 세로선과 글자
+    for (d, lab) in at {
+        let Some(p) = pairs.iter().rev().find(|p| p.0 <= *d).or(pairs.first()) else { continue };
+        let xp = x(p.0);
+        let (yu, yl) = (y(p.1), y(p.2));
+        let text = if lab.is_empty() { format!("+{:.1} pts", p.1 - p.2) } else { lab.replace('&', "&amp;") };
+        // 글자는 칠한 칸 가운데, 오른쪽 끝 괄호면 왼쪽으로
+        let anchor = if xp > W - r - 60.0 { "end" } else { "start" };
+        let tx = if anchor == "end" { xp - 6.0 } else { xp + 6.0 };
+        // 칸이 좁으면(50px 미만) 글자를 아래 선 밑 빈 곳에: 칸 안에 두면 위아래 선을 덮었다(2026-12-13)
+        // 글자 폭(약 80px) 안에서 아래 선이 가장 낮은 곳 밑으로(선이 오른쪽으로 내려가면 글자를 지나갔다)
+        let span = |q: f64| if anchor == "end" { q >= tx - 80.0 && q <= tx } else { q >= tx && q <= tx + 80.0 };
+        let floor = pairs.iter().filter(|q| span(x(q.0))).map(|q| y(q.2)).fold(yl, f64::max);
+        // 넓으면 글자 폭 안에서 위 선의 가장 낮은 점과 아래 선의 가장 높은 점 사이 빈 칸 가운데: 괄호 높이 가운데에 두면 위 선이 지나갔다(2026-12-13 콜드 리드)
+        let tw = text.len() as f64 * 7.0;
+        let near = |q: f64| if anchor == "end" { q >= tx - tw && q <= tx } else { q >= tx && q <= tx + tw };
+        let ceil = pairs.iter().filter(|q| near(x(q.0))).map(|q| y(q.1)).fold(yu, f64::max);
+        let roof = pairs.iter().filter(|q| near(x(q.0))).map(|q| y(q.2)).fold(yl, f64::min);
+        let (ty, halo) = if yl - yu < 50.0 { (floor + 18.0, "#fff") } else if roof - ceil >= 15.0 { ((ceil + roof) / 2.0 + 4.0, "#fde7dc") } else { ((yu + yl) / 2.0 + 4.0, "#fde7dc") };
+        let _ = write!(s, "<line x1=\"{xp:.1}\" x2=\"{xp:.1}\" y1=\"{yu:.1}\" y2=\"{yl:.1}\" stroke=\"{INK}\" stroke-width=\"1.5\"/><text x=\"{tx:.1}\" y=\"{:.1}\" text-anchor=\"{anchor}\" fill=\"{INK}\" font-size=\"13\" font-weight=\"600\" stroke=\"{halo}\" stroke-width=\"4\" paint-order=\"stroke\">{text}</text>", ty);
+    }
+    let last = pairs[pairs.len() - 1];
+    let (mut yu, mut yl) = (y(last.1) + 4.0, y(last.2) + 4.0);
+    if yl - yu < 18.0 { let m = (yu + yl) / 2.0; yu = m - 9.0; yl = m + 9.0; }
+    let _ = write!(s, "<text x=\"{:.1}\" y=\"{yu:.1}\" fill=\"#eb6834\" font-size=\"13\" font-weight=\"600\">{} {:.2}%</text>", W - r + 6.0, upper.0.replace('&', "&amp;"), last.1);
+    let _ = write!(s, "<text x=\"{:.1}\" y=\"{yl:.1}\" fill=\"{BLUE}\" font-size=\"13\" font-weight=\"600\">{} {:.2}%</text>", W - r + 6.0, lower.0.replace('&', "&amp;"), last.2);
+    for (d, lab) in ticks {
+        let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"middle\" fill=\"{INK}\" font-size=\"13\">{lab}</text>", x(*d), H - 8.0);
+    }
+    s.push_str("</svg>");
+    s
+}
+
+#[cfg(test)]
+mod tracker_since_test {
+    #[test]
+    fn since_draws_second_median() {
+        let pts: Vec<crate::series::Point> = (0..40).map(|i| crate::series::Point { date: format!("{}-01-01", 1980 + i), day: crate::series::day_number(&format!("{}-01-01", 1980 + i)).unwrap(), value: if i < 20 { 15.0 } else { 10.0 } }).collect();
+        let svg = super::tracker_since(&pts, &pts, "t", "%", 1, &[], "", 0.8, "Now", 2, Some("2000-01-01"));
+        assert!(svg.contains("Median since 2000 10.00%"));
+        assert!(!super::tracker(&pts, &pts, "t", "%", 1, &[], "", 0.8, "Now", 2).contains("Median since"));
+    }
+}
+
+#[cfg(test)]
+mod spread_test {
+    #[test]
+    fn spread_shades_and_labels_gap() {
+        let u = ("Cards".to_string(), vec![(0, 16.0), (100, 15.0), (200, 21.0)]);
+        let l = ("Personal loans".to_string(), vec![(0, 14.0), (100, 13.0), (200, 12.0)]);
+        let svg = super::spread(&u, &l, &[(0, String::new()), (200, String::new())], &[(0, "1994".into())], "t");
+        assert!(svg.contains("+2.0 pts") && svg.contains("+9.0 pts") && svg.contains("<polygon") && svg.contains("Cards 21.00%") && svg.contains("Personal loans 12.00%"));
+    }
 }
 
 #[cfg(test)]
