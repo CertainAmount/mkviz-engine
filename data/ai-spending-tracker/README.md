@@ -102,6 +102,14 @@ Booms, low to next peak: 2012-14 2.5 times, 2016-18 2.9 times, 2019-22 1.8 times
 ### Cite
 MKViz, "AI spending tracker" research note, Nov. 29, 2026, https://mkviz.com/ai-spending-tracker/. Data and code: the public engine repository (CC BY 4.0).
 
+### Merged from /ai-stocks/ (2026-12-13, 301)
+
+The cloud payback, the 25 finished investment booms since 1947 and the Nasdaq-100 clock moved here with the page. Their definitions, data and engine commands stay in the [ai-stocks research note](ai-stocks.md). Refreshed for this page:
+- Nasdaq-100 from Nov. 30, 2022 to Dec. 11, 2026: 119% over 1,472 days, against 302% at the same age from Aug. 9, 1995; 15.7% below the Oct. 6, 2026 record (FRED NASDAQ100).
+- Computers' share of GDP since the boom crossed the 40% mark (2025 Q1, 0.736%) to 2026 Q3 (1.552%): up 111%, against a median further rise of 20% for finished booms (same starting point, so the two compare).
+- Tech booms (computers and information equipment): two of five fell a fifth or more against GDP, one in dollars (dot-com).
+- Not moved: the retirement-account loss table (outside this page's question) and the DRAM paragraph (the memory-chip-cycle page owns it; the Micron merge is on hold for the user's decision).
+
 ## Charts
 
 Run from the repository root after `cd engine && cargo build --release && cd ..`.

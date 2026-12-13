@@ -59,8 +59,6 @@
 | [stock-market-corrections-history](https://mkviz.com/stock-market-corrections-history/) | [sp500-dip-ladder](stock-market-corrections-history/sp500-dip-ladder.csv) | ladder | index_gspc_long.csv |
 | [stock-market-corrections-history](https://mkviz.com/stock-market-corrections-history/) | [sp500-underwater](stock-market-corrections-history/sp500-underwater.csv) | underwater | fred_USREC.csv, index_gspc_long.csv |
 | [stock-market-corrections-history](https://mkviz.com/stock-market-corrections-history/) | [sp500-correction-speed](stock-market-corrections-history/sp500-correction-speed.csv) | speed | index_gspc_long.csv |
-| [black-friday-deals](https://mkviz.com/black-friday-deals/) | [bf-trend-vs-sale](black-friday-deals/bf-trend-vs-sale.csv) | rowdots | bls_CUUR0000SA0.csv |
-| [black-friday-deals](https://mkviz.com/black-friday-deals/) | [holiday-price-season](black-friday-deals/holiday-price-season.csv) | season | bls_CUUR0000SA0.csv, bls_CUUR0000SAA.csv, bls_CUUR0000SEEE01.csv, bls_CUUR0000SEEE04.csv, bls_CUUR0000SEHK.csv, bls_CUUR0000SERA01.csv, bls_CUUR0000SERE01.csv |
 | [bond-funds](https://mkviz.com/bond-funds/) | [bond-fund-breakeven](bond-funds/bond-fund-breakeven.csv) | breakeven | fred_DGS10.csv |
 | [bond-funds](https://mkviz.com/bond-funds/) | [bond-fund-catchup](bond-funds/bond-fund-catchup.csv) | catchup | fred_DGS7.csv |
 | [car-loan-rates-history](https://mkviz.com/car-loan-rates-history/) | [car-loan-tracker](car-loan-rates-history/car-loan-tracker.csv) | tracker | fred_TERMCBAUTO48NS.csv |
