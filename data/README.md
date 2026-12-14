@@ -2,7 +2,6 @@
 
 | Article | Chart | Frame | Inputs |
 |---|---|---|---|
-| [micron-technology-stock](https://mkviz.com/micron-technology-stock/) | [dram-falls](micron-technology-stock/dram-falls.csv) | diverge |  |
 | [spacex-stock](https://mkviz.com/spacex-stock/) | [spacex-lockup-schedule](spacex-stock/spacex-lockup-schedule.csv) | hbars |  |
 | [spacex-stock](https://mkviz.com/spacex-stock/) | [ipo-lockups](spacex-stock/ipo-lockups.csv) | rowdots |  |
 | [electricity-bills-data-centers](https://mkviz.com/electricity-bills-data-centers/) | [power-pjm-timing](electricity-bills-data-centers/power-pjm-timing.csv) | lines |  |
@@ -79,6 +78,8 @@
 | [oil-prices-falling](https://mkviz.com/oil-prices-falling/) | [gas-margin](oil-prices-falling/gas-margin.csv) | recent | fred_DCOILWTICO.csv, fred_GASREGW.csv |
 | [gold-price](https://mkviz.com/gold-price/) | [gold-underwater](gold-price/gold-underwater.csv) | underwater |  |
 | [gold-price](https://mkviz.com/gold-price/) | [gold-after-peaks](gold-price/gold-after-peaks.csv) | paths |  |
+| [housing-market-crash-history](https://mkviz.com/housing-market-crash-history/) | [housing-crashes](housing-market-crash-history/housing-crashes.csv) | underwater | cpi_long.csv, fred_CSUSHPISA.csv, shiller_home.csv |
+| [housing-market-crash-history](https://mkviz.com/housing-market-crash-history/) | [housing-real-paths](housing-market-crash-history/housing-real-paths.csv) | paths | cpi_long.csv, fred_CSUSHPISA.csv, shiller_home.csv |
 | [how-bond-funds-lose-money](https://mkviz.com/how-bond-funds-lose-money/) | [bond-fund-split](how-bond-funds-lose-money/bond-fund-split.csv) | split | fred_DGS7.csv |
 | [how-long-do-corrections-last](https://mkviz.com/how-long-do-corrections-last/) | [sp-intrayear](how-long-do-corrections-last/sp-intrayear.csv) | intrayear | index_gspc_long.csv |
 | [how-long-do-recessions-last](https://mkviz.com/how-long-do-recessions-last/) | [recession-aftermath](how-long-do-recessions-last/recession-aftermath.csv) | aftermath | fred_PAYEMS.csv, fred_UNRATE.csv, fred_USREC.csv |

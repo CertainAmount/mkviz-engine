@@ -1,0 +1,1 @@
+{"frame":"paths","input":"data/series/fred_CSUSHPISA.csv","params":{"dates":"1979-08-01,1989-02-01,2024-12-01","days":"2830","deflate":"data/series/cpi_long.csv","labels":"1979,1989,Now","splice":"data/series/shiller_home.csv","title":"Home prices after inflation, from each peak"}}

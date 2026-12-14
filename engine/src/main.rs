@@ -35,9 +35,9 @@
 //!   revisions <first.csv> --final <later.csv> [--flag <usrec.csv> --now 165 --from YYYY-MM-DD]
 //!       첫 발표 대비 나중 추정의 수정치 분포, 해마다 평균, 새 첫 발표의 10~90% 범위. figure years는 해마다 막대.
 //!   sahm <unrate.csv>     Sahm 규칙(실업률 3개월 평균 - 직전 12개월 최저, 0.50%p 신호)과 지난 신호 날짜.
-//!   events <csv> --dates d1,d2,... [--forward 91,182,365]
+//!   events <csv> --dates d1,d2,... [--forward 91,182,365] [--since YYYY-MM-DD --step 1]
 //!       사건 뒤 N일 변화와 같은 길이 아무 구간(기저율) 비교.
-//!   figure underwater|paths <csv> --out <svg> [--title …] [--lines 0.1,0.2 --flag <csv>] [--dates d1,… --days 365 --diff --labels a,b,…]
+//!   figure underwater|paths <csv> --out <svg> [--title …] [--lines 0.1,0.2 --flag <csv> --real <cpi.csv>] [--dates d1,… --days 365 --diff --labels a,b,…]
 //!       비주얼 엔진 프레임(viz.rs)을 SVG 파일로.
 //!   booms "이름=경로[@시작일];…" [--window 16 --rise 0.4 --horizon 24 --fall 0.2]   투자 붐 기준율: 붐이 눈에 띈 점부터 horizon 안 최고·그 뒤 하락·오른 몫 절반 되돌림, 끝나지 않은 붐은 open
 //!   spikes <csv> [--window 63 --threshold 0.30 --forward 91,182,365 --drops]
@@ -328,7 +328,9 @@ fn around_cmd(path: &str, o: &HashMap<String, String>) -> Result<String, String>
 }
 
 fn events_cmd(path: &str, o: &HashMap<String, String>) -> Result<String, String> {
-    let pts = load_with(path, o)?;
+    let mut pts = load_with(path, o)?;
+    // --since YYYY-MM-DD: 그날부터의 값만(기저율을 월 자료 구간으로 좁힌다. 1953년 전 연 자료가 섞이면 5년 창 수가 달라진다, 2026-12-14 집값 글)
+    if let Some(s) = o.get("since").and_then(|d| series::day_number(d)) { pts.retain(|p| p.day >= s); }
     let dates: Vec<&str> = o.get("dates").map(|v| v.split(',').collect()).unwrap_or_default();
     let ev: Vec<i64> = dates.iter().filter_map(|d| series::day_number(d)).collect();
     if ev.is_empty() {
@@ -337,7 +339,9 @@ fn events_cmd(path: &str, o: &HashMap<String, String>) -> Result<String, String>
     let hz: Vec<i64> = o.get("forward").map(|v| v.split(',').filter_map(|x| x.parse().ok()).collect()).unwrap_or(vec![91, 182, 365]);
     let mut j = String::from("{\"windows\":[");
     let diff = o.contains_key("diff");
-    for (k, w) in events::study(&pts, &ev, &hz, diff).iter().enumerate() {
+    // --step n: 기저율 시작점 간격(기본 21, 일별 약 한 달). 월 자료는 1
+    let step = o.get("step").and_then(|v| v.parse().ok()).unwrap_or(21usize);
+    for (k, w) in events::study_step(&pts, &ev, &hz, diff, step).iter().enumerate() {
         let per: Vec<String> = dates.iter().zip(&w.per_event).map(|(d, v)| format!("{}:{}", s(d), num(*v))).collect();
         let worst: Vec<f64> = w.worst.iter().flatten().cloned().collect();
         let ws: Vec<String> = dates.iter().zip(&w.worst).map(|(d, v)| format!("{}:{}", s(d), num(*v))).collect();
@@ -986,7 +990,9 @@ fn figure_cmd(frame: &str, path: &str, o: &HashMap<String, String>) -> Result<St
             let marks: Vec<(i64, f64)> = if cut < f64::MAX {
                 episodes::drawdowns(&pts, cut).iter().filter(|e| e.recovered.is_some() || e.low_date != pts.last().map(|p| p.date.clone()).unwrap_or_default()).map(|e| (series::day_number(&e.low_date).unwrap_or(0), e.low)).collect()
             } else { vec![] };
-            viz::underwater(&series::monthly_drawdown(&pts), &lines, &flag, &marks, &title)
+            // --real <cpi.csv>: 같은 계열을 물가로 나눈 하락선을 겹친다(명목은 그대로인데 실질로 잠기는 구간)
+            let real = match o.get("real") { Some(c) => series::monthly_drawdown(&series::deflate(&pts, &series::load(c)?)), None => vec![] };
+            viz::underwater_real(&series::monthly_drawdown(&pts), &real, &lines, &flag, &marks, &title)
         }
         "paths" => {
             let d: Vec<String> = o.get("dates").map(|v| v.split(',').map(String::from).collect()).unwrap_or_default();

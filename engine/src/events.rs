@@ -17,14 +17,19 @@ pub struct Window {
 }
 
 pub fn study(pts: &[Point], events: &[i64], horizons: &[i64], diff: bool) -> Vec<Window> {
+    study_step(pts, events, horizons, diff, 21)
+}
+
+/// 기저율 시작점 간격(step)을 정하는 판: 월 자료는 1(모든 달에서 시작), 일별은 21(약 한 달)
+pub fn study_step(pts: &[Point], events: &[i64], horizons: &[i64], diff: bool, step: usize) -> Vec<Window> {
     let f = |p: &[Point], a: i64, h: i64| if diff { after_diff(p, a, h) } else { after(p, a, h) };
     horizons
         .iter()
         .map(|&h| {
             let per: Vec<Option<f64>> = events.iter().map(|&e| f(pts, e, h)).collect();
             let got: Vec<f64> = per.iter().flatten().cloned().collect();
-            // 기저율: 첫 점부터 21번째 점마다 시작한 같은 길이 구간 전부(겹침을 줄이려 간격을 둔다)
-            let base: Vec<f64> = pts.iter().step_by(21).filter_map(|p| f(pts, p.day, h)).collect();
+            // 기저율: 첫 점부터 step번째 점마다 시작한 같은 길이 구간 전부(겹침을 줄이려 간격을 둔다)
+            let base: Vec<f64> = pts.iter().step_by(step.max(1)).filter_map(|p| f(pts, p.day, h)).collect();
             Window {
                 days: h,
                 median: median(&got),
@@ -54,6 +59,7 @@ mod tests {
         let w = &study(&p, &[day_number("2000-01-11").unwrap()], &[30], false)[0];
         assert_eq!((w.n, w.up), (1, 1));
         assert!(w.base_up_share.unwrap() > 0.99);
+        assert_eq!(study_step(&p, &[p[0].day], &[30], false, 1)[0].base_up_share, w.base_up_share); // 오르기만 하는 계열은 간격과 상관없이 같다
     }
 
     fn crate_date(k: i64) -> String {

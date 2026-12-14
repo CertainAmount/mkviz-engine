@@ -30,10 +30,17 @@ fn pct(v: f64) -> String {
 
 /// 고점 대비 하락폭(물속 그림): 0선 아래로 얼마나 잠겼는지. 기준선(예: -10%, -20%)과 flag(경기침체) 음영.
 pub fn underwater(pts: &[Point], lines: &[f64], flag: &[Point], marks_in: &[(i64, f64)], title: &str) -> String {
+    underwater_real(pts, &[], lines, flag, marks_in, title)
+}
+
+/// 물속 그림 + 물가를 뺀 같은 계열의 하락선(real, 비우면 없음). 명목 값은 기록 근처인데 실질로는 잠기는 '조용한 하락'을 한눈에(2026-12-14 집값 폭락 역사)
+pub fn underwater_real(pts: &[Point], real: &[Point], lines: &[f64], flag: &[Point], marks_in: &[(i64, f64)], title: &str) -> String {
     let mut peak = f64::MIN;
     let dd: Vec<(i64, f64)> = pts.iter().map(|p| { peak = peak.max(p.value); (p.day, p.value / peak - 1.0) }).collect();
+    let mut rpeak = f64::MIN;
+    let rd: Vec<(i64, f64)> = real.iter().map(|p| { rpeak = rpeak.max(p.value); (p.day, p.value / rpeak - 1.0) }).collect();
     let (x0, x1) = (dd[0].0 as f64, dd.last().unwrap().0 as f64);
-    let lo = dd.iter().map(|d| d.1).fold(0.0, f64::min).min(-0.1);
+    let lo = dd.iter().chain(rd.iter()).map(|d| d.1).fold(0.0, f64::min).min(-0.1);
     let lo = (lo * 10.0).floor() / 10.0;
     let x = |d: f64| L + (d - x0) / (x1 - x0).max(1.0) * (W - L - R);
     let y = |v: f64| T + (0.0 - v) / (0.0 - lo) * (H - T - B);
@@ -59,6 +66,16 @@ pub fn underwater(pts: &[Point], lines: &[f64], flag: &[Point], marks_in: &[(i64
     }
     let _ = write!(path, "L{:.1},{:.1}Z", x(x1), y(0.0));
     let _ = write!(s, "<path d=\"{path}\" fill=\"{BLUE}\" fill-opacity=\"0.25\" stroke=\"{BLUE}\" stroke-width=\"1.2\"/>");
+    if !rd.is_empty() {
+        let mut rp = String::new();
+        for (i, (d, v)) in rd.iter().filter(|p| p.0 as f64 >= x0 && p.0 as f64 <= x1).enumerate() {
+            let _ = write!(rp, "{}{:.1},{:.1}", if i == 0 { "M" } else { "L" }, x(*d as f64), y(*v));
+        }
+        // 범례: 아래 가운데(긴 역사에서 왼쪽 아래는 옛 깊은 하락선이 지나간다), 색만으로 구분하지 않게 채움/선 모양도 다르다
+        let lx = L + (W - L - R) * 0.45;
+        let _ = write!(s, "<path d=\"{rp}\" fill=\"none\" stroke=\"#0f172a\" stroke-width=\"1.6\"/><rect x=\"{:.1}\" y=\"{:.1}\" width=\"14\" height=\"10\" fill=\"{BLUE}\" fill-opacity=\"0.25\" stroke=\"{BLUE}\"/><text x=\"{:.1}\" y=\"{:.1}\" fill=\"{INK}\" font-size=\"13\">Before inflation</text><line x1=\"{:.1}\" x2=\"{:.1}\" y1=\"{:.1}\" y2=\"{:.1}\" stroke=\"#0f172a\" stroke-width=\"1.6\"/><text x=\"{:.1}\" y=\"{:.1}\" fill=\"{INK}\" font-size=\"13\">After inflation</text>",
+            lx, H - B - 46.0, lx + 20.0, H - B - 37.0, lx, lx + 14.0, H - B - 19.0, H - B - 19.0, lx + 20.0, H - B - 15.0);
+    }
     // 기준선(가장 얕은 lines)보다 깊었던 하락마다 바닥 아래에 그 해를 적는다(그림만 떼어 봐도 어느 하락인지 읽히게)
     let cut = lines.iter().cloned().fold(f64::MAX, f64::min);
     if cut < f64::MAX {
@@ -78,13 +95,37 @@ pub fn underwater(pts: &[Point], lines: &[f64], flag: &[Point], marks_in: &[(i64
         // 이름표가 겹치면(가로 44 이내) 뒤의 것을 한 줄 아래로 내린다(지금 진행 중인 하락도 빠지지 않게)
         let mut placed: Vec<(f64, f64)> = vec![];
         for (d, v) in marks {
-            let mut ly = (y(v) + 18.0).min(H - B - 4.0);
-            while placed.iter().any(|&(px, py)| (x(d as f64) - px).abs() < 70.0 && (ly - py).abs() < 16.0) { ly += 17.0; }
-            placed.push((x(d as f64), ly));
-            // 바닥이 든 달(달 첫 관측일 ≤ 바닥일인 마지막 점): 1987-12-04 바닥이 다음 달 점을 집어 1988로 적혔다
+            // 실질선을 겹치면 바닥 아래는 그 선이 지나가는 자리라(2026-12-14 콜드 리드: '1896 -21%'가 선과 겹침) 음영 안쪽, 바닥 바로 위에 둔다
             let year = pts.iter().filter(|p| p.day <= d).last().or(pts.first()).map(|p| &p.date[..4]).unwrap_or("");
+            let label = format!("{year} {}", pct(v));
+            let tw = label.chars().count() as f64 * 7.6;
+            let cx = x(d as f64).clamp(L + 30.0, W - R - 30.0);
+            let (mut lx, mut ly, mut anchor) = (cx, (y(v) + 18.0).min(H - B - 4.0), "middle");
+            if !rd.is_empty() {
+                // 실질선을 겹치면 어디에 두어도 선을 가렸다(2026-12-14 콜드 리드 세 번: '1896 -21%'·'2012 -26%'가 선과 기준선에 걸림).
+                // 바닥 둘레 여러 자리 중 두 선·기준선과 가장 덜 겹치는 자리를 고른다
+                let segs: Vec<((f64, f64), (f64, f64))> = [&dd, &rd].iter().flat_map(|ser| ser.windows(2).map(|w| ((x(w[0].0 as f64), y(w[0].1)), (x(w[1].0 as f64), y(w[1].1)))).collect::<Vec<_>>()).collect();
+                let hits = |bx: f64, by: f64| -> usize {
+                    let (x0b, x1b, y0b, y1b) = (bx - 3.0, bx + tw + 3.0, by - 15.0, by + 4.0);
+                    let mut n = lines.iter().filter(|&&t| y(-t) > y0b && y(-t) < y1b).count() * 5;
+                    for &((ax, ay), (bx2, by2)) in &segs {
+                        if ax.max(bx2) < x0b || ax.min(bx2) > x1b { continue; }
+                        let k = (((bx2 - ax).abs().max((by2 - ay).abs())) / 3.0).ceil().max(1.0) as usize;
+                        n += (0..=k).filter(|&i| { let f = i as f64 / k as f64; let (px, py) = (ax + (bx2 - ax) * f, ay + (by2 - ay) * f); px > x0b && px < x1b && py > y0b && py < y1b }).count();
+                    }
+                    n
+                };
+                let by = y(v);
+                let cands = [(cx - tw / 2.0, by - 8.0), (cx - tw / 2.0, by + 20.0), (cx + 8.0, by + 5.0), (cx - 8.0 - tw, by + 5.0), (cx + 8.0, by - 10.0), (cx - 8.0 - tw, by - 10.0), (cx + 8.0, by + 22.0), (cx - 8.0 - tw, by + 22.0)];
+                let best = cands.iter().filter(|c| c.0 >= L && c.0 + tw <= W - R && c.1 >= T + 14.0 && c.1 <= H - B - 4.0)
+                    .min_by_key(|c| hits(c.0, c.1)).cloned().unwrap_or((cx - tw / 2.0, by - 8.0));
+                lx = best.0; ly = best.1; anchor = "start";
+            }
+            while placed.iter().any(|&(px, py)| (lx - px).abs() < 70.0 && (ly - py).abs() < 16.0) { ly += 17.0; }
+            placed.push((lx, ly));
+            // 바닥이 든 달(달 첫 관측일 ≤ 바닥일인 마지막 점): 1987-12-04 바닥이 다음 달 점을 집어 1988로 적혔다
             // 해와 깊이를 함께(그림만 봐도 '얼마나'가 읽히게, 주석 연구: Borkin 외 2016)
-            let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"middle\" fill=\"{INK}\" font-size=\"14\">{year} {}</text>", x(d as f64).clamp(L + 30.0, W - R - 30.0), ly, pct(v));
+            let _ = write!(s, "<text x=\"{lx:.1}\" y=\"{ly:.1}\" text-anchor=\"{anchor}\" fill=\"{INK}\" font-size=\"14\"{}>{label}</text>", if rd.is_empty() { "" } else { " stroke=\"#fff\" stroke-width=\"4\" paint-order=\"stroke\"" });
         }
     }
     // 지금 위치: 마지막 점에 점과 'Now'(독자가 '지금은 어디냐'를 바로 찾게)
@@ -210,6 +251,8 @@ mod tests {
     fn frames_are_valid_small_svg() {
         let p = parse("d,v\n2000-01-01,100\n2000-06-01,70\n2001-01-01,110\n");
         let u = underwater(&p, &[0.1, 0.2], &parse("d,v\n2000-03-01,1\n"), &[], "t");
+        let r = underwater_real(&p, &p, &[0.1, 0.2], &[], &[], "t");
+        assert!(r.contains("After inflation") && !u.contains("After inflation"));
         assert!(u.starts_with("<svg") && u.ends_with("</svg>") && u.contains("-20%") && u.contains("<rect"));
         let q = paths_with(&p, &["2000-01-01".into()], 400, "t", false, &[]);
         assert!(q.contains("polyline") && q.len() < 20_000);
