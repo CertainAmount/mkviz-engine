@@ -47,6 +47,7 @@
 | [mortgage-rates-history](https://mkviz.com/mortgage-rates-history/) | [mortgage-last-10-years](mortgage-rates-history/mortgage-last-10-years.csv) | recent | fred_MORTGAGE30US.csv |
 | [mortgage-rates-history](https://mkviz.com/mortgage-rates-history/) | [mortgage-windows](mortgage-rates-history/mortgage-windows.csv) | windows | fred_MORTGAGE30US.csv |
 | [mortgage-rates-history](https://mkviz.com/mortgage-rates-history/) | [mortgage-locked](mortgage-rates-history/mortgage-locked.csv) | shares | fhfa_nmdb_rate_shares.csv |
+| [mortgage-rates-history](https://mkviz.com/mortgage-rates-history/) | [rates-10y-lines](mortgage-rates-history/rates-10y-lines.csv) | lines | fred_CD12NRNJ.csv, fred_DFF.csv, fred_DGS10.csv, fred_MORTGAGE30US.csv, fred_NDR12MCD.csv |
 | [mortgage-rates-history](https://mkviz.com/mortgage-rates-history/) | [mortgage-gap-history](mortgage-rates-history/mortgage-gap-history.csv) | tracker | fred_DGS10.csv, fred_MORTGAGE30US.csv |
 | [prime-rate-history](https://mkviz.com/prime-rate-history/) | [prime-tracker](prime-rate-history/prime-tracker.csv) | tracker | fred_DPRIME.csv |
 | [prime-rate-history](https://mkviz.com/prime-rate-history/) | [prime-fed-gap](prime-rate-history/prime-fed-gap.csv) | spells |  |

@@ -457,7 +457,19 @@ pub fn recent(pts: &[Point], title: &str, suffix: &str, decimals: usize, now_lab
     let now = pts.last().unwrap();
     let (vmin, vmax) = (lo.value, hi.value);
     let pad = (vmax - vmin).max(0.1) * 0.25;
-    let (top, left, right) = (T + 4.0, 16.0, 16.0);
+    let (top, right) = (T + 4.0, 16.0);
+    // 눈금 값: 선이 글자를 덮어 '4.00%'가 안 읽혔다(2026-12-14 콜드 리드). 값은 그림 왼쪽 여백에 두고 선은 그 오른쪽부터 그린다
+    let grid: Vec<f64> = {
+        let span = vmax - vmin + 2.0 * pad;
+        let raw = span / 4.0;
+        let mag = 10f64.powf(raw.log10().floor());
+        let step = [1.0, 2.0, 2.5, 5.0, 10.0].iter().map(|m| m * mag).find(|st| *st >= raw).unwrap_or(10.0 * mag);
+        let mut v = ((vmin - pad) / step).ceil() * step;
+        let mut g = vec![];
+        while v <= vmax + pad + 1e-9 { g.push(v); v += step; }
+        g
+    };
+    let left = 16.0 + grid.iter().map(|&v| val_label(v + 0.0, suffix, decimals.min(2)).chars().count()).max().unwrap_or(0) as f64 * 6.5 + 6.0;
     let (x0, x1) = (pts[0].day as f64, now.day as f64);
     let x = |d: f64| left + (d - x0) / (x1 - x0).max(1.0) * (W - left - right - 70.0);
     let y = |v: f64| top + (vmax + pad - v) / (vmax - vmin + 2.0 * pad) * (H - top - B - 10.0);
@@ -482,17 +494,9 @@ pub fn recent(pts: &[Point], title: &str, suffix: &str, decimals: usize, now_lab
         let _ = write!(s, "<line x1=\"{left}\" x2=\"{:.1}\" y1=\"{ly:.1}\" y2=\"{ly:.1}\" stroke=\"#eb6834\" stroke-width=\"1.5\" stroke-dasharray=\"4 3\"/><text x=\"{lx:.1}\" y=\"{lyy:.1}\" text-anchor=\"{anchor}\" font-size=\"13\" fill=\"#eb6834\" {HALO}>{}</text>", xr, name.replace('&', "&amp;"));
     }
     // 흐린 가로 눈금과 값(독자가 세로축이 없다고 짚었다, 2026-11-26 물가 추적기): 왼쪽 안쪽에 작게
-    {
-        let span = vmax - vmin + 2.0 * pad;
-        let raw = span / 4.0;
-        let mag = 10f64.powf(raw.log10().floor());
-        let step = [1.0, 2.0, 2.5, 5.0, 10.0].iter().map(|m| m * mag).find(|st| *st >= raw).unwrap_or(10.0 * mag);
-        let mut v = ((vmin - pad) / step).ceil() * step;
-        while v <= vmax + pad + 1e-9 {
-            let gy = y(v);
-            let _ = write!(s, "<line x1=\"{left}\" x2=\"{:.1}\" y1=\"{gy:.1}\" y2=\"{gy:.1}\" stroke=\"#eef2f7\"/><text x=\"{left}\" y=\"{:.1}\" font-size=\"11\" fill=\"#94a3b8\" {HALO}>{}</text>", W - right - 70.0, gy - 3.0, val_label(v + 0.0, suffix, decimals.min(2)));
-            v += step;
-        }
+    for &v in &grid {
+        let gy = y(v);
+        let _ = write!(s, "<line x1=\"{left}\" x2=\"{:.1}\" y1=\"{gy:.1}\" y2=\"{gy:.1}\" stroke=\"#eef2f7\"/><text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"end\" font-size=\"11\" fill=\"#94a3b8\">{}</text>", W - right - 70.0, left - 6.0, gy + 4.0, val_label(v + 0.0, suffix, decimals.min(2)));
     }
     let long = true; // 이름표에 늘 연도(독자: 'Low 2.3% (Apr)'가 어느 해인지 모름, 2026-11-26)
     let d: Vec<String> = pts.iter().map(|p| format!("{:.1},{:.1}", x(p.day as f64), y(p.value))).collect();

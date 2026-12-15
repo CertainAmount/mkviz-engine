@@ -1,0 +1,1 @@
+{"frame":"lines","input":"data/series/fred_MORTGAGE30US.csv","params":{"from":"2016-12-01","name":"30-year mortgage","series":"data/series/fred_DGS10.csv|10-year Treasury;data/series/fred_DFF.csv|Fed funds;data/series/fred_CD12NRNJ.csv,data/series/fred_NDR12MCD.csv|12-month CD","title":"Borrowing vs. saving rates, 2016-2026","to":"2026-12-03"}}

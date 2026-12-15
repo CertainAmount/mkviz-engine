@@ -1,4 +1,4 @@
-# [Mortgage Rates History Since 1971: Is a 7% Rate High?](https://mkviz.com/mortgage-rates-history/)
+# [Mortgage Rates History Since 1971 and the Last 10 Years: Is 7% High?](https://mkviz.com/mortgage-rates-history/)
 
 ## Research note
 
@@ -102,7 +102,7 @@ Data: [mortgage-last-10-years.csv](mortgage-last-10-years.csv) · settings: [mor
 ![mortgage-last-10-years](mortgage-last-10-years.svg)
 
 ```
-./engine/target/release/mkviz-engine figure recent data/series/fred_MORTGAGE30US.csv --decimals 2 --suffix '%' --title '30-year fixed mortgage rate, every week of the last ten years' --weeks 522 --out mortgage-last-10-years.svg
+./engine/target/release/mkviz-engine figure recent data/series/fred_MORTGAGE30US.csv --decimals 2 --suffix '%' --title '30-year fixed mortgage rate, every week of the last ten years' --weeks 522 --to 2026-12-03 --out mortgage-last-10-years.svg
 ```
 
 ## mortgage-windows
@@ -122,6 +122,16 @@ Data: [mortgage-locked.csv](mortgage-locked.csv) · settings: [mortgage-locked.j
 ![mortgage-locked](mortgage-locked.svg)
 
 Drawn from market prices we don't redistribute; the chart data is in the CSV.
+
+## rates-10y-lines
+
+Data: [rates-10y-lines.csv](rates-10y-lines.csv) · settings: [rates-10y-lines.json](rates-10y-lines.json)
+
+![rates-10y-lines](rates-10y-lines.svg)
+
+```
+./engine/target/release/mkviz-engine figure lines data/series/fred_MORTGAGE30US.csv --from 2016-12-01 --name '30-year mortgage' --series 'data/series/fred_DGS10.csv|10-year Treasury;data/series/fred_DFF.csv|Fed funds;data/series/fred_CD12NRNJ.csv,data/series/fred_NDR12MCD.csv|12-month CD' --title 'Borrowing vs. saving rates, 2016-2026' --to 2026-12-03 --out rates-10y-lines.svg
+```
 
 ## mortgage-gap-history
 
