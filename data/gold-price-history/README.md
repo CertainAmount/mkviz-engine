@@ -78,13 +78,13 @@ Higher one year later in two of five, five years later in three. After inflation
 
 **Every holding period.** `figure holds gold-monthly-input.csv --cpi fred_CPIAUCSL.csv --field real|price --since 1972 --years 1,5,10,20,30`: each run of n calendar years (December average to December average, start year moved one at a time), compounded per year. Runs overlap, so the counts are not independent.
 
-| Held | Runs | Lost dollars | Lost buying power | Median yearly gain after inflation |
-|---|---|---|---|---|
-| 1 year | 54 | 20 | 24 | +3.1% |
-| 5 years | 50 | 15 | 22 | +2.9% |
-| 10 years | 45 | 12 | 19 | +1.3% |
-| 20 years | 35 | 4 | 12 | +2.4% |
-| 30 years | 25 | 0 | 3 | +1.3% |
+| Held | Runs | Lost dollars | Lost buying power | Median yearly gain after inflation | Worst | Best |
+|---|---|---|---|---|---|---|
+| 1 year | 54 | 20 | 24 | +3.1% | -30.0% | +93.2% |
+| 5 years | 50 | 15 | 22 | +2.9% | -13.9% | +20.0% |
+| 10 years | 45 | 12 | 19 | +1.3% | -8.2% | +16.6% |
+| 20 years | 35 | 4 | 12 | +2.4% | -6.7% | +8.5% |
+| 30 years | 25 | 0 | 3 | +1.3% | -1.4% | +5.7% |
 
 **By year bought.** New engine frame `figure starts gold-monthly-input.csv --cpi fred_CPIAUCSL.csv --hold 10 --since 1971 --top 0.9 --min-years 5`: for every December from 1971 to 2015, the yearly change after inflation over the next ten years. A start is marked "near record" when that December's inflation-adjusted average was higher than 90% of all earlier months since August 1971 (only earlier data, so no look-ahead), counted only once five years of history had built up (December 1974 topped 90% of just three years of months, so it is left with the others). Six starts qualify (1979, 1980, 2009, 2010, 2011, 2012); four lost buying power and the best gained +1.2% a year. Of the other 39 starts, 15 lost buying power. Worst start: 1987 (-8.2% a year); best: 2001 (+16.6%). The six near-record starts come from two episodes (1979-80 and 2009-12), so this is two stories, not six tests. The 45 ten-year bars overlap and hold about four or five separate decades. The 2015 start ends in 2025, so its gain includes the 2025 spike. Losing decades also began in 1981-1994, after the 1980 peak, when gold was no longer near a record but still falling in real terms.
 
