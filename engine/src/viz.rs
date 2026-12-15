@@ -1210,6 +1210,11 @@ pub fn fit(rows: &[(String, f64, f64)], train_end: &str, labels: (&str, &str), t
 /// 해마다 막대(0 위·아래): 해마다 평균 수정치처럼 부호가 뜻을 갖는 값. 아래(음수)는 주황, 위는 회색, 경기침체가 있던 해는 음영,
 /// 가장 낮은 해 marks개에 '연도 값' 이름표(Cleveland & McGill: 같은 축 위치, 강조는 몇 개만).
 pub fn years(rows: &[(i32, f64, bool)], suffix: &str, marks: usize, last: usize, dec: usize, title: &str) -> String {
+    years_with(rows, suffix, marks, last, dec, title, "recession years", "recession", "")
+}
+
+/// years와 같은 막대, 음영의 뜻만 바꾼다(starts: 기록 근처에서 시작한 해, 2026-12-15 금값 보유 기간)
+pub fn years_with(rows: &[(i32, f64, bool)], suffix: &str, marks: usize, last: usize, dec: usize, title: &str, shade: &str, shade_tip: &str, neg: &str) -> String {
     const ORANGE: &str = "#eb6834";
     // 값이 NaN인 해 = 자료 없음(자리만 두고 n/a, 2026-11-30 메모리 가격: 공시에 수치가 없는 해)
     let lo = rows.iter().map(|r| r.1).filter(|v| v.is_finite()).fold(0.0, f64::min);
@@ -1225,10 +1230,16 @@ pub fn years(rows: &[(i32, f64, bool)], suffix: &str, marks: usize, last: usize,
     let plus = if lo < 0.0 { "+" } else { "" }; // 모두 0 이상(횟수)이면 부호가 뜻이 없다: '+12'로 읽혔다(2026-12-05 recession-watch)
     let mut s = head(title);
     if rows.iter().any(|r| r.2) {
-        let _ = write!(s, "<rect x=\"{lw:.1}\" y=\"{}\" width=\"12\" height=\"12\" fill=\"{SHADE}\"/><text x=\"{:.1}\" y=\"{}\" fill=\"{INK}\" font-size=\"13\">Shaded: recession years</text>", T - 8.0, lw + 18.0, T + 2.0);
+        let _ = write!(s, "<rect x=\"{lw:.1}\" y=\"{}\" width=\"12\" height=\"12\" fill=\"{SHADE}\"/><text x=\"{:.1}\" y=\"{}\" fill=\"{INK}\" font-size=\"13\">Shaded: {shade}</text>", T - 8.0, lw + 18.0, T + 2.0);
+    }
+    // 주황 막대의 뜻도 범례에(설계 검토 2026-12-15: '주황 = 구매력 잃음'이 그림에 없다). 음영 범례 아래 한 줄
+    if !neg.is_empty() && rows.iter().any(|r| r.1 < 0.0) {
+        // 음영 범례와 같은 줄, 그 뒤에(아래 줄에 두면 그림 위 칸과 겹쳤다)
+        let nx = if rows.iter().any(|r| r.2) { lw + 18.0 + (format!("Shaded: {shade}").chars().count() as f64) * 7.0 + 18.0 } else { lw };
+        let _ = write!(s, "<rect x=\"{nx:.1}\" y=\"{}\" width=\"12\" height=\"12\" fill=\"{ORANGE}\"/><text x=\"{:.1}\" y=\"{}\" fill=\"{INK}\" font-size=\"13\">{neg}</text>", T - 8.0, nx + 18.0, T + 2.0);
     }
     for (i, r) in rows.iter().enumerate().filter(|(_, r)| r.2) {
-        let _ = write!(s, "<rect x=\"{:.1}\" y=\"{}\" width=\"{:.1}\" height=\"{:.1}\" fill=\"{SHADE}\"><title>{} recession</title></rect>", x(i), T + 16.0, bw, H - T - B - 16.0, r.0);
+        let _ = write!(s, "<rect x=\"{:.1}\" y=\"{}\" width=\"{:.1}\" height=\"{:.1}\" fill=\"{SHADE}\"><title>{} {shade_tip}</title></rect>", x(i), T + 16.0, bw, H - T - B - 16.0, r.0);
     }
     let mut v = lo;
     while v <= hi + 1e-9 {
@@ -1281,7 +1292,16 @@ pub fn years(rows: &[(i32, f64, bool)], suffix: &str, marks: usize, last: usize,
         }
     }
     let (first, last) = (rows[0].0, rows.last().unwrap().0);
-    let _ = write!(s, "<text x=\"{lw:.1}\" y=\"{}\" fill=\"{INK}\" font-size=\"13\">{first}</text><text x=\"{:.1}\" y=\"{}\" text-anchor=\"end\" fill=\"{INK}\" font-size=\"13\">{last}</text></svg>", H - 6.0, W - R, H - 6.0);
+    let _ = write!(s, "<text x=\"{lw:.1}\" y=\"{}\" fill=\"{INK}\" font-size=\"13\">{first}</text><text x=\"{:.1}\" y=\"{}\" text-anchor=\"end\" fill=\"{INK}\" font-size=\"13\">{last}</text>", H - 6.0, W - R, H - 6.0);
+    // 가운데 10년 눈금(설계 검토 2026-12-15: 1971과 2015 사이 해를 셀 수 없다). 양 끝 글자와 겹치는 눈금은 건너뛴다
+    if !neg.is_empty() {
+        for (i, r) in rows.iter().enumerate().filter(|(_, r)| r.0 % 10 == 0) {
+            let cx = x(i) + bw / 2.0;
+            if cx - lw < 50.0 || W - R - cx < 70.0 { continue; }
+            let _ = write!(s, "<text x=\"{cx:.1}\" y=\"{}\" text-anchor=\"middle\" fill=\"{INK}\" font-size=\"13\">{}</text>", H - 6.0, r.0);
+        }
+    }
+    s.push_str("</svg>");
     s
 }
 

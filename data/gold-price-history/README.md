@@ -74,11 +74,32 @@ Stock-down days, Oct. 7 to Nov. 23, 2026: the S&P 500 fell on 20 days; gold futu
 
 Higher one year later in two of five, five years later in three. After inflation the 1973, 1974 and 1980 cases keep their signs.
 
+### Added Dec. 15, 2026 (does gold's value increase over time?)
+
+**Every holding period.** `figure holds gold-monthly-input.csv --cpi fred_CPIAUCSL.csv --field real|price --since 1972 --years 1,5,10,20,30`: each run of n calendar years (December average to December average, start year moved one at a time), compounded per year. Runs overlap, so the counts are not independent.
+
+| Held | Runs | Lost dollars | Lost buying power | Median yearly gain after inflation |
+|---|---|---|---|---|
+| 1 year | 54 | 20 | 24 | +3.1% |
+| 5 years | 50 | 15 | 22 | +2.9% |
+| 10 years | 45 | 12 | 19 | +1.3% |
+| 20 years | 35 | 4 | 12 | +2.4% |
+| 30 years | 25 | 0 | 3 | +1.3% |
+
+**By year bought.** New engine frame `figure starts gold-monthly-input.csv --cpi fred_CPIAUCSL.csv --hold 10 --since 1971 --top 0.9 --min-years 5`: for every December from 1971 to 2015, the yearly change after inflation over the next ten years. A start is marked "near record" when that December's inflation-adjusted average was higher than 90% of all earlier months since August 1971 (only earlier data, so no look-ahead), counted only once five years of history had built up (December 1974 topped 90% of just three years of months, so it is left with the others). Six starts qualify (1979, 1980, 2009, 2010, 2011, 2012); four lost buying power and the best gained +1.2% a year. Of the other 39 starts, 15 lost buying power. Worst start: 1987 (-8.2% a year); best: 2001 (+16.6%). The six near-record starts come from two episodes (1979-80 and 2009-12), so this is two stories, not six tests. The 45 ten-year bars overlap and hold about four or five separate decades. The 2015 start ends in 2025, so its gain includes the 2025 spike. Losing decades also began in 1981-1994, after the 1980 peak, when gold was no longer near a record but still falling in real terms.
+
+**Whole period.** August 1971 to November 2026 (monthly averages), gold rose +4.4% a year after inflation. The start is the month the US ended dollar-gold convertibility, after decades of a fixed official price ($35 an ounce) that held the price down, so it flatters the long-run figure.
+
+**Research.** Erb and Harvey (2013, *Financial Analysts Journal*, "The Golden Dilemma") found that above-average real gold prices were followed by below-average real returns over the next decade, and noted that central-bank and emerging-market buying could push the real price higher still. Their 2017 follow-up ("The Golden Constant") repeats the 10-year pattern. Our count uses CPI, monthly World Bank averages and only earlier data for the "near record" test.
+
+**Sources (added).** Erb, C. and Harvey, C. (2013), The Golden Dilemma, NBER w18706: https://www.nber.org/papers/w18706 ; Duke copy of The Golden Constant: https://people.duke.edu/~charvey/Research/Published_Papers/P128_The_golden_constant.pdf
+
 ### Limits
 - CPI is one price index; another index would move the inflation-adjusted figures somewhat.
 - Monthly averages blur daily peaks; the November figure is a partial-month futures average, not the World Bank's.
 - Futures are not the price a coin or bar buyer pays; dealers add spreads and fees.
 - Thirty-four trading days of stock-down comparisons are a snapshot, not a rule.
+- Holding-period runs overlap; the near-record test has six starts from two episodes.
 - TIPS yields start in 2003, so the real-yield test covers about two decades and one regime of central-bank buying; five falls are too few for odds.
 
 ### Sources
@@ -128,6 +149,16 @@ Data: [gold-vs-stocks.csv](gold-vs-stocks.csv) · settings: [gold-vs-stocks.json
 ![gold-vs-stocks](gold-vs-stocks.svg)
 
 Drawn from market prices we don't redistribute; the chart data is in the CSV.
+
+## gold-starts
+
+Data: [gold-starts.csv](gold-starts.csv) · settings: [gold-starts.json](gold-starts.json)
+
+![gold-starts](gold-starts.svg)
+
+```
+./engine/target/release/mkviz-engine figure starts data/content/figures/gold-monthly-input.csv --cpi data/series/fred_CPIAUCSL.csv --hold 10 --marks 1 --min-years 5 --shade 'near a record' --since 1971 --title 'Gold after inflation: yearly change over the 10 years after the year bought' --top 0.9 --out gold-starts.svg
+```
 
 ## gold-real-yield
 

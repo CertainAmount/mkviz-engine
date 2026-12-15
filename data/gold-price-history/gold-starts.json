@@ -1,0 +1,1 @@
+{"frame":"starts","input":"data/content/figures/gold-monthly-input.csv","params":{"cpi":"data/series/fred_CPIAUCSL.csv","hold":"10","marks":"1","min-years":"5","shade":"near a record","since":"1971","title":"Gold after inflation: yearly change over the 10 years after the year bought","top":"0.9"}}

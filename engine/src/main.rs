@@ -48,6 +48,7 @@
 //!       과거 비슷한 달 k개(여러 지표의 표준화 값)와 target의 ahead개월 뒤 변화.
 //!   figure band|dots <csv> --out <svg> [--pct --suffix % --from YYYY-MM-DD] | [--threshold 0.10 --deep 0.20]
 //!   figure recent <csv> --out <svg> [--weeks 53 --suffix %]
+//!   figure starts <monthly.csv> --cpi <cpi.csv> --hold 10 --out <svg> [--since 1971 --top 0.9 --min-years 5 --shade "…" --neg "…" --marks 3]   산 해마다 n년 뒤 연 복리 막대, 그때까지 기록 근처에서 산 해 음영
 //!       최근 그림(데이터 페이지 맨 위): 최근 N개 관측의 선, 그 기간 최저·최고·지금에 점과 값.
 //!   figure tracker <csv> --out <svg> [--suffix " pt" --peaks 3 | --years 1980,2008 --note "…" --mid 0.5 --from YYYY-MM-DD]
 //!       추적기(데이터 페이지): 긴 역사 선, 모든 관측의 가운데 80% 띠·중앙값, 이름 붙은 고점, 지금 점과 값, 10년 눈금.
@@ -1914,6 +1915,27 @@ fn figure_cmd(frame: &str, path: &str, o: &HashMap<String, String>) -> Result<St
             csv = format!("year,mean_revision,recession\n{}", ys.iter().map(|(y, m, r)| format!("{y},{m:.1},{}\n", *r as u8)).collect::<String>());
             viz::years(&ys, o.get("suffix").map(String::as_str).unwrap_or(""), o.get("marks").and_then(|v| v.parse().ok()).unwrap_or(3), o.get("label-last").and_then(|v| v.parse().ok()).unwrap_or(0), o.get("decimals").and_then(|v| v.parse().ok()).unwrap_or(0), &title)
         }
+        "starts" => {
+            // 산 해마다 n년 뒤 연 복리(물가 뺀 값이 기본): 12월 값에서 n년 뒤 12월 값까지. 음영 = 그 12월 값이 그 전 모든 달의 top 몫보다 높았던 해(뒤 자료를 쓰지 않는다). 2026-12-15 금값: '금은 시간이 지나면 오르나'의 답이 산 때에 달렸다
+            let cpi: std::collections::BTreeMap<String, f64> = match o.get("cpi") { Some(f) => series::load(f)?.into_iter().map(|p| (p.date[..7].to_string(), p.value)).collect(), None => Default::default() };
+            let m: Vec<(String, f64)> = pts.iter().filter_map(|p| { let k = p.date[..7].to_string(); if cpi.is_empty() { Some((k, p.value)) } else { cpi.get(&k).map(|c| (k, p.value / c)) } }).collect();
+            let hold: i32 = o.get("hold").and_then(|v| v.parse().ok()).unwrap_or(10);
+            let top: f64 = o.get("top").and_then(|v| v.parse().ok()).unwrap_or(0.9);
+            let since: i32 = o.get("since").and_then(|v| v.parse().ok()).unwrap_or(0);
+            let at = |k: &str| m.iter().find(|x| x.0 == k).map(|x| x.1);
+            let mut rows = Vec::new();
+            for y in since.max(m.first().map_or(0, |x| x.0[..4].parse().unwrap_or(0)))..=m.last().map_or(0, |x| x.0[..4].parse().unwrap_or(0)) {
+                let (k, e) = (format!("{y}-12"), format!("{}-12", y + hold));
+                let (Some(a), Some(b)) = (at(&k), at(&e)) else { continue };
+                let prior: Vec<f64> = m.iter().filter(|x| x.0 < k).map(|x| x.1).collect();
+                // --min-years: 앞 자료가 이만큼 쌓이기 전에는 기록 근처라 부르지 않는다(1974는 3년치뿐이었다, 설계 검토 2026-12-15)
+                let near = prior.len() as f64 >= 12.0 * o.get("min-years").and_then(|v| v.parse::<f64>().ok()).unwrap_or(0.0) && !prior.is_empty() && prior.iter().filter(|&&v| v < a).count() as f64 / prior.len() as f64 >= top;
+                rows.push((y, ((b / a).powf(1.0 / hold as f64) - 1.0) * 100.0, near));
+            }
+            csv = format!("start_year,annual_return_pct,near_record\n{}", rows.iter().map(|(y, r, n)| format!("{y},{r:.2},{}\n", *n as u8)).collect::<String>());
+            let shade = o.get("shade").cloned().unwrap_or_else(|| format!("bought above {:.0}% of earlier months", top * 100.0));
+            viz::years_with(&rows, "%", o.get("marks").and_then(|v| v.parse().ok()).unwrap_or(3), 0, 1, &title, &shade, "near record", o.get("neg").map(String::as_str).unwrap_or("Orange: lost buying power"))
+        }
         "lead" => {
             // lead 명령과 같은 구간: 줄마다 신호 시작(0)부터 사건 시작까지 막대, 사건이 아직 없으면 파랑 'so far'
             let rows = lead_rows(path, o)?;
@@ -2881,6 +2903,7 @@ fn with_meta(j: String, cmd: &str, path: &str, o: &HashMap<String, String>) -> S
         "hedgehog" => "Actual quarterly average as a line; each survey's forecast drawn as a short line from its current-quarter estimate to its forecast n quarters ahead; blue when the actual average then moved the way the forecast did, orange when it did not, dashed black for the newest forecast whose outcome has not arrived.",
         "boomfalls" => "Values given on the command line (from booms): one row per kind of investment, one dot per finished boom at the largest fall from its top within the horizon; dots past the dashed threshold are orange, others blue; a dashed gray ring at zero marks a row whose current boom has not finished; the right column counts booms that fell past the threshold.",
         "rowdots" => "Values given on the command line, one row per item, drawn on one percentage axis (or, with --unit pt, an axis of percentage points) with a zero line; each row's marks are joined by a light bar from lowest to highest.",
+        "starts" => "For each start year, the compound yearly change from that December to the December n years later (after the CPI when given). A start is shaded when its December value was higher than the given share of all earlier months (no later data used).",
         "holds" => "Calendar-year returns as in annual (the year in progress left out). For each holding period of n calendar years, every run of n consecutive years (start year moved one at a time) compounded per year: the worst, best and median run, and the run ending in the latest full year, and how many runs lost money.",
         "decades" => "Calendar-year returns as in annual (the year in progress left out), compounded within each decade: the price return, the dividends added (return with dividends minus price return) and the return after inflation, all per year.",
         "fates" => "For each calendar year, the lowest close measured against the prior year's last close (price only); years are grouped by how far below that close they went, and a year counts as ended down when its return with dividends reinvested (as in annual) was below zero. The year in progress is left out.",
