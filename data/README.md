@@ -89,6 +89,7 @@
 | [how-long-do-recessions-last](https://mkviz.com/how-long-do-recessions-last/) | [recession-aftermath](how-long-do-recessions-last/recession-aftermath.csv) | aftermath | fred_PAYEMS.csv, fred_UNRATE.csv, fred_USREC.csv |
 | [how-long-fed-pauses](https://mkviz.com/how-long-fed-pauses/) | [fed-second-hike](how-long-fed-pauses/fed-second-hike.csv) | moves | fred_DFEDTAR.csv, fred_DFEDTARU.csv |
 | [how-long-fed-pauses](https://mkviz.com/how-long-fed-pauses/) | [fed-hike-passthrough](how-long-fed-pauses/fed-hike-passthrough.csv) | hbars |  |
+| [is-food-more-affordable](https://mkviz.com/is-food-more-affordable/) | [food-minutes-lines](is-food-more-affordable/food-minutes-lines.csv) | worklines | fred_APU0000702111.csv, fred_APU0000706111.csv, fred_APU0000708111.csv, fred_APU0000711211.csv, fred_APU0000715211.csv, fred_FEDMINNFRWG.csv, fred_LES1252881500Q.csv, fred_LEU0252911200Q.csv |
 | [is-inflation-going-down](https://mkviz.com/is-inflation-going-down/) | [inflation-rebound-outcomes](is-inflation-going-down/inflation-rebound-outcomes.csv) | arrows | fred_CPIAUCSL.csv |
 | [is-inflation-going-down](https://mkviz.com/is-inflation-going-down/) | [inflation-rebounds](is-inflation-going-down/inflation-rebounds.csv) | rebounds | fred_CPIAUCSL.csv, fred_CPILFESL.csv |
 | [jobs-report-revisions](https://mkviz.com/jobs-report-revisions/) | [jobs-revisions-years](jobs-report-revisions/jobs-revisions-years.csv) | years | bls_ces_first.csv, bls_ces_third.csv, fred_USREC.csv |

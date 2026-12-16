@@ -4032,3 +4032,71 @@ mod layers_test {
         assert!(s.contains("lost money in 16 of 75 runs") && s.contains("-37.0%") && s.contains("+0%") == false);
     }
 }
+
+
+/// 일한 분 선(장바구니 값 ÷ 시급 × 60): 0에서 재는 축(분), 선 끝에 '이름 n min', steps(첫 선의 시급이 오른 달)마다 첫 선 위에 작은 점과 '$7.25' 같은 새 시급.
+/// 최저임금 선은 오를 때 꺾여 내려갔다가 묶인 동안 올라가는 톱니가 된다(2026-12-17)
+pub fn worklines(series: &[(String, Vec<(i64, f64)>)], steps: &[(i64, f64)], ticks: &[(i64, String)], band: Option<(i64, &str)>, title: &str) -> String {
+    let colors = ["#eb6834", "#0f172a", "#2563eb", "#64748b"];
+    let hi = series.iter().flat_map(|s| s.1.iter().map(|p| p.1)).fold(0.0_f64, f64::max) * 1.12;
+    let d0 = series.iter().flat_map(|s| s.1.first().map(|p| p.0)).min().unwrap_or(0);
+    let d1 = series.iter().flat_map(|s| s.1.last().map(|p| p.0)).max().unwrap_or(1);
+    let longest = series.iter().map(|s| s.0.chars().count() + 8).max().unwrap_or(10) as f64;
+    let (l, r, t, b) = (46.0, (16.0 + longest * 8.2).max(120.0), T + 22.0, 30.0);
+    let x = |d: i64| l + (d - d0) as f64 / (d1 - d0).max(1) as f64 * (W - l - r);
+    let y = |v: f64| t + (hi - v) / hi * (H - t - b);
+    let mut s = head(title);
+    let step = [10.0, 20.0, 25.0, 50.0, 100.0].iter().cloned().find(|st| hi / st <= 6.0).unwrap_or(100.0);
+    let mut v = 0.0;
+    while v <= hi + 1e-9 {
+        let _ = write!(s, "<line x1=\"{l}\" x2=\"{:.1}\" y1=\"{:.1}\" y2=\"{:.1}\" stroke=\"{}\"/><text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"end\" fill=\"{INK}\" font-size=\"13\">{v:.0}</text>",
+                       W - r, y(v), y(v), if v == 0.0 { INK } else { "#eef2f7" }, l - 4.0, y(v) + 4.0);
+        v += step;
+    }
+    let _ = write!(s, "<text x=\"{l}\" y=\"{:.1}\" fill=\"{INK}\" font-size=\"13\">minutes of work</text>", t - 8.0);
+    // 묶인 구간(최저임금이 그대로인 2009년 7월~): 옅게 칠하고 그 안 위쪽에 이름
+    if let Some((bd, name)) = band {
+        let (bx, ex) = (x(bd.max(d0)), x(d1));
+        let _ = write!(s, "<rect x=\"{bx:.1}\" y=\"{t:.1}\" width=\"{:.1}\" height=\"{:.1}\" fill=\"{SHADE}\"/><text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"middle\" fill=\"{INK}\" font-size=\"12\">{}</text>",
+                       (ex - bx).max(2.0), H - t - b, (bx + ex) / 2.0, t + 14.0, name.replace('&', "&amp;"));
+    }
+    let mut ends: Vec<(usize, f64)> = series.iter().enumerate().filter_map(|(k, s)| s.1.last().map(|p| (k, y(p.1)))).collect();
+    ends.sort_by(|a, b| a.1.partial_cmp(&b.1).unwrap());
+    for k in 1..ends.len() { if ends[k].1 - ends[k - 1].1 < 18.0 { ends[k].1 = ends[k - 1].1 + 18.0; } }
+    for (k, (name, pts)) in series.iter().enumerate() {
+        let c = colors[k % colors.len()];
+        // 자료가 빈 달(커피 2008~09)은 선을 끊는다: 이어 그리면 없는 값을 지어낸 것처럼 보인다
+        let mut runs: Vec<Vec<String>> = vec![Vec::new()];
+        for (i, p) in pts.iter().enumerate() {
+            if i > 0 && p.0 - pts[i - 1].0 > 40 { runs.push(Vec::new()); }
+            runs.last_mut().unwrap().push(format!("{:.1},{:.1}", x(p.0), y(p.1)));
+        }
+        for run in runs.iter().filter(|r| r.len() > 1) {
+            let _ = write!(s, "<polyline points=\"{}\" fill=\"none\" stroke=\"{c}\" stroke-width=\"2\" stroke-linejoin=\"round\"/>", run.join(" "));
+        }
+        let ly = ends.iter().find(|e| e.0 == k).map(|e| e.1).unwrap_or(0.0);
+        let lastv = pts.last().map(|p| p.1).unwrap_or(0.0);
+        let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" fill=\"{c}\" font-size=\"13\" font-weight=\"600\">{} {lastv:.0} min</text>", W - r + 6.0, ly + 4.0, name.replace('&', "&amp;"));
+    }
+    if let Some((_, first)) = series.first() {
+        let at = |d: i64| first.iter().min_by_key(|p| (p.0 - d).abs()).map(|p| p.1).unwrap_or(0.0);
+        // 점마다 값을 달면 선과 겹쳤다: 점만 찍고, 마지막 인상만 이름표(그 뒤로 묶인 시급), 범례 한 줄
+        for (d, _) in steps {
+            let (px, py) = (x(*d), y(at(*d)));
+            let _ = write!(s, "<circle cx=\"{px:.1}\" cy=\"{py:.1}\" r=\"4\" fill=\"#fff\" stroke=\"{}\" stroke-width=\"2\"/>", colors[0]);
+        }
+        if band.is_none() { if let Some((d, w)) = steps.last() {
+            let (px, py) = (x(*d), y(at(*d)));
+            let _ = write!(s, "<text x=\"{px:.1}\" y=\"{:.1}\" text-anchor=\"middle\" fill=\"{INK}\" font-size=\"13\" font-weight=\"600\">${w:.2}</text>", py + 22.0);
+        } }
+        if !steps.is_empty() {
+            let lx = l + 170.0;
+            let _ = write!(s, "<circle cx=\"{lx:.1}\" cy=\"{:.1}\" r=\"4\" fill=\"#fff\" stroke=\"{}\" stroke-width=\"2\"/><text x=\"{:.1}\" y=\"{:.1}\" fill=\"{INK}\" font-size=\"13\">minimum wage raised</text>", t - 12.0, colors[0], lx + 9.0, t - 8.0);
+        }
+    }
+    for (d, lab) in ticks {
+        let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"middle\" fill=\"{INK}\" font-size=\"13\">{lab}</text>", x(*d), H - 8.0);
+    }
+    s.push_str("</svg>");
+    s
+}

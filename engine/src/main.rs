@@ -1426,6 +1426,39 @@ fn figure_cmd(frame: &str, path: &str, o: &HashMap<String, String>) -> Result<St
             let marks: Vec<String> = o.get("marks").map(|m| m.split(',').map(String::from).collect()).unwrap_or(at.clone());
             viz::rowdots(&rows, &marks, "min", None, &title)
         }
+        "worklines" => {
+            // 장바구니 값을 시급 둘 이상으로 나눈 일한 분, 달마다 선(path = 첫 시급 csv, --name 그 이름): --wages "Average wage=fred_AHETPI.csv" --items "Eggs=…;Coffee=…" --from 1980-01
+            // 품목 값이 모두 있는 달만 더한다. 첫 시급이 오른 달에 눈금(--steps): 최저임금은 오를 때 뚝 떨어졌다가 묶인 동안 다시 오르는 톱니(2026-12-17 음식이 싸졌나)
+            let from = o.get("from").cloned().unwrap_or_default();
+            let items: Vec<(String, std::collections::BTreeMap<String, f64>)> = o.get("items").ok_or("--items 가 필요")?.split(';').filter(|x| !x.is_empty())
+                .map(|it| -> Result<(String, std::collections::BTreeMap<String, f64>), String> { let (n, f) = it.split_once('=').ok_or("--items 는 이름=파일")?; Ok((n.to_string(), series::load(f.trim())?.into_iter().map(|p| (p.date[..7].to_string(), p.value)).collect())) })
+                .collect::<Result<_, String>>()?;
+            let basket: std::collections::BTreeMap<String, f64> = items[0].1.keys().filter(|k| k.as_str() >= from.as_str())
+                .filter_map(|k| { let v: Option<f64> = items.iter().map(|(_, m)| m.get(k)).sum(); v.map(|v| (k.clone(), v)) }).collect();
+            let mut wages: Vec<(String, std::collections::BTreeMap<String, f64>)> = vec![(o.get("name").cloned().unwrap_or("Wage".into()), pts.iter().map(|p| (p.date[..7].to_string(), p.value)).collect())];
+            // 이름=파일[|weekly]: weekly면 주급 ÷ 40시간. 분기 자료(CPS 주급 분위)는 다음 두 달을 같은 값으로 채운다(달마다 끊기지 않게)
+            for spec in o.get("wages").map(String::as_str).unwrap_or("").split(';').filter(|x| !x.is_empty()) {
+                let (n, rest) = spec.split_once('=').ok_or("--wages 는 이름=파일")?;
+                let (f, weekly) = match rest.split_once('|') { Some((f, w)) => (f, w.trim() == "weekly"), None => (rest, false) };
+                let mut m: std::collections::BTreeMap<String, f64> = series::load(f.trim())?.into_iter().map(|p| (p.date[..7].to_string(), if weekly { p.value / 40.0 } else { p.value })).collect();
+                let fill: Vec<(String, f64)> = m.iter().flat_map(|(k, v)| { let (y, mo): (i32, i32) = (k[..4].parse().unwrap_or(0), k[5..7].parse().unwrap_or(1)); (1..=2).map(move |a| { let t = y * 12 + mo - 1 + a; (format!("{}-{:02}", t / 12, t % 12 + 1), *v) }) }).collect();
+                for (k, v) in fill { m.entry(k).or_insert(v); }
+                wages.push((n.to_string(), m));
+            }
+            let day = |k: &str| series::day_number(&format!("{k}-01")).unwrap_or(0);
+            let sers: Vec<(String, Vec<(i64, f64)>)> = wages.iter().map(|(n, w)| (n.clone(), basket.iter().filter_map(|(k, b)| w.get(k).map(|wv| (day(k), b / wv * 60.0))).collect())).collect();
+            let steps: Vec<(i64, f64)> = if o.contains_key("steps") {
+                let w0 = &wages[0].1; let mut prev: Option<f64> = None; let mut out = Vec::new();
+                for (k, v) in w0.iter().filter(|(k, _)| k.as_str() >= from.as_str()) { if let Some(pv) = prev { if *v > pv + 1e-9 { out.push((day(k), *v)); } } prev = Some(*v); }
+                out
+            } else { Vec::new() };
+            csv = format!("series,month,minutes\n{}", wages.iter().map(|(n, w)| basket.iter().filter_map(|(k, b)| w.get(k).map(|wv| format!("{n},{k},{:.2}\n", b / wv * 60.0))).collect::<String>()).collect::<String>());
+            let y0: i32 = basket.keys().next().map(|k| k[..4].parse().unwrap_or(1980)).unwrap_or(1980);
+            let y1: i32 = basket.keys().last().map(|k| k[..4].parse().unwrap_or(2026)).unwrap_or(2026);
+            let ticks: Vec<(i64, String)> = (y0..=y1).filter(|y| y % 10 == 0).map(|y| (day(&format!("{y}-01")), y.to_string())).collect();
+            let band = o.get("band").and_then(|b| b.split_once('|')).map(|(d, n)| (day(d), n.to_string()));
+            viz::worklines(&sers, &steps, &ticks, band.as_ref().map(|(d, n)| (*d, n.as_str())), &title)
+        }
         "rowdots" => {
             // 줄마다 이름과 값들: --rows "Computers:-0.093,0.097,-0.007;Toys:…" --marks "Usual year,This year,Holiday dip" [--unit pt: 값이 %p, --unit yr: 값이 년, --unit level: 수준값(물가 상승률처럼 + 부호 없이), --line "2|Median": 기준 점선] (입력 csv는 쓰지 않는다)
             let rows: Vec<(String, Vec<f64>)> = o.get("rows").ok_or("--rows 가 필요")?.split(';').filter_map(|r| r.split_once(':')).map(|(n, v)| (n.to_string(), v.split(',').filter_map(|x| x.trim().parse().ok()).collect())).collect();
