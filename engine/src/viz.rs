@@ -2602,22 +2602,25 @@ pub fn rowdots(rows: &[(String, Vec<f64>)], marks: &[String], unit: &str, line: 
     const C: [&str; 4] = ["#94a3b8", "#2563eb", "#eb6834", "#0f172a"];
     let all: Vec<f64> = rows.iter().flat_map(|r| r.1.iter().cloned()).collect();
     let lo = all.iter().cloned().fold(0.0_f64, f64::min) * 1.1;
-    let share = unit == "share"; // 몫(0~1, 연준 움직임 중 따라간 몫): 눈금에 + 부호 없이, 기준선까지 축을 넓힌다(2026-12-07 예금 베타)
+    let share = unit == "share";
+    let mins = unit == "min"; // 일한 분(2026-12-16 장바구니 worktime): 눈금 1·2·5·10분, 부호 없이 // 몫(0~1, 연준 움직임 중 따라간 몫): 눈금에 + 부호 없이, 기준선까지 축을 넓힌다(2026-12-07 예금 베타)
     let hi = all.iter().cloned().fold(0.0_f64, f64::max).max(line.map_or(0.0, |l| l.0)) * 1.1;
-    let (l, r, t, b) = (118.0, 20.0, T + 22.0, 52.0);
+    // 왼쪽 여백은 가장 긴 이름을 따른다(13px 글자 약 7px, 2026-12-16 장바구니 품목 이름이 잘렸다)
+    let l = rows.iter().map(|r| r.0.chars().count()).max().unwrap_or(0) as f64 * 7.0 + 16.0;
+    let (l, r, t, b) = (l.max(118.0), 20.0, T + 22.0, 52.0);
     let x = |v: f64| l + (v - lo) / (hi - lo).max(1e-9) * (W - l - r);
     // 줄이 많으면(24줄 IPO 표) 줄마다 22px를 지키도록 높이를 늘린다(2026-12-01: 280px에 24줄이면 이름이 겹쳤다)
     let hh = H.max(t + b + rows.len() as f64 * 22.0);
     let rh = (hh - t - b) / rows.len().max(1) as f64;
     let mut s = head(title).replacen(&format!("viewBox=\"0 0 {W} {H}\" width=\"{W}\" height=\"{H}\""), &format!("viewBox=\"0 0 {W} {hh}\" width=\"{W}\" height=\"{hh}\""), 1);
     // points: 값이 %p(금리 변화)일 때 눈금을 1 pt 단위로
-    let steps: &[f64] = if points { &[0.5, 1.0, 2.0] } else if years { &[1.0, 2.0, 5.0] } else if share { &[0.1, 0.2, 0.25] } else { &[0.02, 0.05, 0.1] };
+    let steps: &[f64] = if mins { &[1.0, 2.0, 5.0, 10.0] } else if points { &[0.5, 1.0, 2.0] } else if years { &[1.0, 2.0, 5.0] } else if share { &[0.1, 0.2, 0.25] } else { &[0.02, 0.05, 0.1] };
     let step = steps.iter().cloned().find(|st| (hi - lo) / st <= 8.0).unwrap_or(steps[steps.len() - 1]);
     let mut v = (lo / step).ceil() * step;
     while v <= hi + 1e-9 {
         let _ = write!(s, "<line x1=\"{:.1}\" x2=\"{:.1}\" y1=\"{t}\" y2=\"{:.1}\" stroke=\"{}\"/><text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"middle\" fill=\"{INK}\" font-size=\"12\">{}</text>",
             x(v), x(v), hh - b, if v.abs() < 1e-9 { INK } else { "#eef2f7" }, x(v), hh - b + 14.0,
-            if v.abs() < 1e-9 { "0".to_string() } else if years { format!("{v} yr") } else if points { format!("{}{} pt", if v > 0.0 { "+" } else { "" }, v) } else { format!("{}{:.0}%", if v > 0.0 && unit != "level" && !share { "+" } else { "" }, v * 100.0) });
+            if v.abs() < 1e-9 { "0".to_string() } else if years { format!("{v} yr") } else if mins { format!("{v} min") } else if points { format!("{}{} pt", if v > 0.0 { "+" } else { "" }, v) } else { format!("{}{:.0}%", if v > 0.0 && unit != "level" && !share { "+" } else { "" }, v * 100.0) });
         v += step;
     }
     // --line "값|이름": 기준선(예: 중앙값) 점선과 위쪽 이름표. 점 아래에 깔리게 먼저 그린다
@@ -2646,7 +2649,9 @@ pub fn rowdots(rows: &[(String, Vec<f64>)], marks: &[String], unit: &str, line: 
         }
     }
     let ly = hh - 10.0;
-    let mut lx = l;
+    // 범례가 오른쪽 끝을 넘으면 왼쪽으로 당긴다(2026-12-16 3% 글: 세 번째 표시 이름이 잘렸다)
+    let lw: f64 = marks.iter().map(|m| 26.0 + m.len() as f64 * 7.0).sum();
+    let mut lx = l.min(W - 8.0 - lw).max(8.0);
     for (k, m) in marks.iter().enumerate() {
         let (lf, ls) = if years && k == 0 { ("#fff", "#64748b") } else { (C[k % C.len()], "none") };
         let _ = write!(s, "<circle cx=\"{:.1}\" cy=\"{:.1}\" r=\"5\" fill=\"{lf}\" stroke=\"{ls}\" stroke-width=\"2\"/><text x=\"{:.1}\" y=\"{ly:.1}\" fill=\"{INK}\" font-size=\"13\">{}</text>", lx + 5.0, ly - 4.0, lx + 14.0, m.replace('&', "&amp;"));

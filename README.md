@@ -6,15 +6,15 @@ The calculation engine and chart data behind [MKViz](https://mkviz.com), a blog 
 
 Every number in an MKViz article that comes from our own calculation is produced by this engine, and every chart's data is published here so anyone can check it.
 
-![US Housing Market Crash History Since 1890, Counting Inflation](data/housing-market-crash-history/housing-crashes.svg)
+![Grocery Prices History Since 1948: Do They Ever Go Down?](data/grocery-prices-history/grocery-years.svg)
 
 **Latest articles**
 
+- [Grocery Prices History Since 1948: Do They Ever Go Down?](https://mkviz.com/grocery-prices-history/) · [data](data/grocery-prices-history/)
 - [US Housing Market Crash History Since 1890, Counting Inflation](https://mkviz.com/housing-market-crash-history/) · [data](data/housing-market-crash-history/)
 - [Personal Loan Interest Rates History: Cheap Next to Credit Cards](https://mkviz.com/personal-loan-rates-history/) · [data](data/personal-loan-rates-history/)
 - [Car Loan Interest Rates History and What Fed Hikes Mean](https://mkviz.com/car-loan-rates-history/) · [data](data/car-loan-rates-history/)
 - [S&P 500 Down Years Since 1951, and 9 That Fell 10% but Ended Up](https://mkviz.com/stock-market-negative-years/) · [data](data/stock-market-negative-years/)
-- [S&P 500 Returns by Year Since 1951, With Dividends and After Inflation](https://mkviz.com/sp-500-returns-by-year/) · [data](data/sp-500-returns-by-year/)
 
 ## What's here
 

@@ -1398,6 +1398,34 @@ fn figure_cmd(frame: &str, path: &str, o: &HashMap<String, String>) -> Result<St
             csv = format!("row,fall_from_top,label,open\n{}", rows.iter().flat_map(|(n, fs, op)| fs.iter().map(move |(f, l)| format!("{n},{f},{l},{op}\n"))).collect::<String>());
             viz::boomfalls(&rows, line, o.get("line-label").map(String::as_str).unwrap_or("A fifth below the top"), &title)
         }
+        "worktime" => {
+            // 품목 값을 시급으로 나눈 일한 분(path = 시급 csv): --items "Eggs (dozen)=fred_APU0000708111.csv;…" --at "1980,2019-12,2026-11"
+            // YYYY = 그해 달마다 (값÷시급×60)의 평균(한 달 값보다 덜 튄다), YYYY-MM = 그 달. 그해 자료가 없으면 자료가 처음 꽉 찬 해(소고기 1984). 2026-12-16 장바구니: 물가를 빼는 대신 일한 시간으로
+            let wage: std::collections::BTreeMap<String, f64> = pts.iter().map(|p| (p.date[..7].to_string(), p.value)).collect();
+            let at: Vec<String> = o.get("at").ok_or("--at 가 필요")?.split(',').map(|x| x.trim().to_string()).collect();
+            let mut rows: Vec<(String, Vec<f64>)> = Vec::new();
+            csv = format!("item,{},first_year_used\n", at.join(","));
+            for it in o.get("items").ok_or("--items 가 필요")?.split(';').filter(|x| !x.is_empty()) {
+                let (name, f) = it.split_once('=').ok_or("--items 는 이름=파일")?;
+                let m: Vec<(String, f64)> = series::load(f.trim())?.into_iter().filter_map(|p| { let k = p.date[..7].to_string(); wage.get(&k).map(|w| (k, p.value / w * 60.0)) }).collect();
+                let year_avg = |y: i32| { let v: Vec<f64> = m.iter().filter(|x| x.0.starts_with(&format!("{y}-"))).map(|x| x.1).collect(); if v.len() == 12 { Some(v.iter().sum::<f64>() / 12.0) } else { None } };
+                let mut vals = Vec::new();
+                let mut used = String::new();
+                for a in &at {
+                    let v = if a.len() == 4 {
+                        let y0: i32 = a.parse().map_err(|_| "--at 연도")?;
+                        let y = (y0..=y0 + 60).find(|&y| year_avg(y).is_some()).ok_or("그해 뒤 꽉 찬 해가 없음")?;
+                        if y != y0 { used = y.to_string(); }
+                        year_avg(y).unwrap()
+                    } else { m.iter().find(|x| &x.0 == a).map(|x| x.1).ok_or(format!("{name}: {a} 값 없음"))? };
+                    vals.push(v);
+                }
+                csv.push_str(&format!("{name},{},{used}\n", vals.iter().map(|v| format!("{v:.2}")).collect::<Vec<_>>().join(",")));
+                rows.push((if used.is_empty() { name.to_string() } else { format!("{name} ({used})") }, vals));
+            }
+            let marks: Vec<String> = o.get("marks").map(|m| m.split(',').map(String::from).collect()).unwrap_or(at.clone());
+            viz::rowdots(&rows, &marks, "min", None, &title)
+        }
         "rowdots" => {
             // 줄마다 이름과 값들: --rows "Computers:-0.093,0.097,-0.007;Toys:…" --marks "Usual year,This year,Holiday dip" [--unit pt: 값이 %p, --unit yr: 값이 년, --unit level: 수준값(물가 상승률처럼 + 부호 없이), --line "2|Median": 기준 점선] (입력 csv는 쓰지 않는다)
             let rows: Vec<(String, Vec<f64>)> = o.get("rows").ok_or("--rows 가 필요")?.split(';').filter_map(|r| r.split_once(':')).map(|(n, v)| (n.to_string(), v.split(',').filter_map(|x| x.trim().parse().ok()).collect())).collect();
@@ -1904,8 +1932,15 @@ fn figure_cmd(frame: &str, path: &str, o: &HashMap<String, String>) -> Result<St
                 let (y0, y1) = (ends.first().map_or(0, |e| e.0).max(from), ends.last().map_or(0, |e| e.0));
                 (y0..=y1).map(|y| (y, ends.iter().find(|e| e.0 == y).map_or(f64::NAN, |e| e.1 * scale * 100.0), false)).collect() }
                 else { ends.windows(2).filter(|w| w[1].0 >= from).map(|w| (w[1].0, (w[1].1 / w[0].1 - 1.0) * scale * 100.0, false)).collect() };
+            // --flag USREC: 침체 해 음영, --neg "Orange: …": 내린 해 범례(2026-12-16 장바구니 '식료품값이 내린 해')
+            let rec = flag_years(o)?;
+            let ys: Vec<(i32, f64, bool)> = ys.into_iter().map(|(y, v, _)| (y, v, rec.contains(&y))).collect();
             csv = format!("year,value_pct\n{}", ys.iter().map(|(y, v, _)| if v.is_finite() { format!("{y},{v:.2}\n") } else { format!("{y},\n") }).collect::<String>());
+            if o.contains_key("flag") || o.contains_key("neg") {
+                viz::years_with(&ys, o.get("suffix").map(String::as_str).unwrap_or("%"), o.get("marks").and_then(|v| v.parse().ok()).unwrap_or(3), o.get("label-last").and_then(|v| v.parse().ok()).unwrap_or(0), o.get("decimals").and_then(|v| v.parse().ok()).unwrap_or(0), &title, "recession years", "recession", o.get("neg").map(String::as_str).unwrap_or(""))
+            } else {
             viz::years(&ys, o.get("suffix").map(String::as_str).unwrap_or("%"), o.get("marks").and_then(|v| v.parse().ok()).unwrap_or(3), o.get("label-last").and_then(|v| v.parse().ok()).unwrap_or(0), o.get("decimals").and_then(|v| v.parse().ok()).unwrap_or(0), &title)
+            }
         }
         "years" => {
             // revisions 명령과 같은 해마다 평균 수정치, 경기침체 해 음영(--flag), 가장 낮은 해 --marks개 이름표
@@ -2902,6 +2937,7 @@ fn with_meta(j: String, cmd: &str, path: &str, o: &HashMap<String, String>) -> S
         "hits" => "One dot per survey (one survey a year with --quarter): blue when the actual average moved the way the forecast did, orange when it did not, a hollow ring for a forecast of no change, a dashed ring when the outcome has not arrived; the headline counts forecasts that called a direction.",
         "hedgehog" => "Actual quarterly average as a line; each survey's forecast drawn as a short line from its current-quarter estimate to its forecast n quarters ahead; blue when the actual average then moved the way the forecast did, orange when it did not, dashed black for the newest forecast whose outcome has not arrived.",
         "boomfalls" => "Values given on the command line (from booms): one row per kind of investment, one dot per finished boom at the largest fall from its top within the horizon; dots past the dashed threshold are orange, others blue; a dashed gray ring at zero marks a row whose current boom has not finished; the right column counts booms that fell past the threshold.",
+        "worktime" => "Each item's price divided by the hourly wage, in minutes of work: a year means the average of that year's monthly ratios, a month means that month. An item with no full year at the start uses its first full year, shown in the row name.",
         "rowdots" => "Values given on the command line, one row per item, drawn on one percentage axis (or, with --unit pt, an axis of percentage points) with a zero line; each row's marks are joined by a light bar from lowest to highest.",
         "starts" => "For each start year, the compound yearly change from that December to the December n years later (after the CPI when given). A start is shaded when its December value was higher than the given share of all earlier months (no later data used).",
         "holds" => "Calendar-year returns as in annual (the year in progress left out). For each holding period of n calendar years, every run of n consecutive years (start year moved one at a time) compounded per year: the worst, best and median run, and the run ending in the latest full year, and how many runs lost money.",

@@ -37,6 +37,8 @@
 | [gold-price-history](https://mkviz.com/gold-price-history/) | [gold-vs-stocks](gold-price-history/gold-vs-stocks.csv) | tracker | index_gspc_long.csv |
 | [gold-price-history](https://mkviz.com/gold-price-history/) | [gold-starts](gold-price-history/gold-starts.csv) | starts | fred_CPIAUCSL.csv |
 | [gold-price-history](https://mkviz.com/gold-price-history/) | [gold-real-yield](gold-price-history/gold-real-yield.csv) | quad |  |
+| [grocery-prices-history](https://mkviz.com/grocery-prices-history/) | [grocery-years](grocery-prices-history/grocery-years.csv) | yearchange | fred_CUUR0000SAF11.csv, fred_USREC.csv |
+| [grocery-prices-history](https://mkviz.com/grocery-prices-history/) | [grocery-worktime](grocery-prices-history/grocery-worktime.csv) | worktime | fred_AHETPI.csv, fred_APU0000702111.csv, fred_APU0000703112.csv, fred_APU0000706111.csv, fred_APU0000708111.csv, fred_APU0000709112.csv, fred_APU0000711211.csv, fred_APU0000715211.csv, fred_APU0000717311.csv |
 | [home-affordability-index](https://mkviz.com/home-affordability-index/) | [home-affordability-index](home-affordability-index/home-affordability-index.csv) | tracker | fred_MEHOINUSA646N.csv, fred_MORTGAGE30US.csv, fred_MSPUS.csv |
 | [home-affordability-index](https://mkviz.com/home-affordability-index/) | [home-affordability-states](home-affordability-index/home-affordability-states.csv) | tiles |  |
 | [inflation-rate-tracker](https://mkviz.com/inflation-rate-tracker/) | [inflation-recent](inflation-rate-tracker/inflation-recent.csv) | recent | fred_CPIAUCSL.csv |
@@ -99,6 +101,7 @@
 | [mortgage-rates-back-to-3-percent](https://mkviz.com/mortgage-rates-back-to-3-percent/) | [m3-stack](mortgage-rates-back-to-3-percent/m3-stack.csv) | stack | fred_DGS10.csv, fred_MORTGAGE30US.csv |
 | [mortgage-rates-back-to-3-percent](https://mkviz.com/mortgage-rates-back-to-3-percent/) | [m3-need](mortgage-rates-back-to-3-percent/m3-need.csv) | need | fred_DGS10.csv, fred_MORTGAGE30US.csv |
 | [mortgage-rates-back-to-3-percent](https://mkviz.com/mortgage-rates-back-to-3-percent/) | [m3-falls](mortgage-rates-back-to-3-percent/m3-falls.csv) | falls | fred_DGS10.csv, fred_MORTGAGE30US.csv |
+| [mortgage-rates-back-to-3-percent](https://mkviz.com/mortgage-rates-back-to-3-percent/) | [m3-fed3](mortgage-rates-back-to-3-percent/m3-fed3.csv) | rowdots |  |
 | [mortgage-rates-back-to-3-percent](https://mkviz.com/mortgage-rates-back-to-3-percent/) | [m3-savings](mortgage-rates-back-to-3-percent/m3-savings.csv) | savings | fred_MORTGAGE30US.csv |
 | [nasdaq-correction-history](https://mkviz.com/nasdaq-correction-history/) | [nasdaq-drops-dots](nasdaq-correction-history/nasdaq-drops-dots.csv) | dots |  |
 | [nasdaq-correction-history](https://mkviz.com/nasdaq-correction-history/) | [nasdaq-depth-ladder](nasdaq-correction-history/nasdaq-depth-ladder.csv) | ladder |  |
