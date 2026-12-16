@@ -4,7 +4,7 @@
 
 **Question.** Is the US in a recession now, judged by the numbers the National Bureau of Economic Research (NBER) uses to date recessions? And how many of those numbers had turned down when past recessions began?
 
-**Short answer.** As of August 2026, the last month all six are published, zero of the six monthly indicators the NBER's dating committee watches were 0.5% or more below their own high of the past six months. In each of the eight recessions since 1970, at least one already was in the month the recession began (a median of two), and a median of four three months in. In months outside recessions, one or more was off its high about 45% of the time, three or more only 4% of the time. The three early warnings we track (Sahm rule, weekly jobless claims, the yield curve) were also off.
+**Short answer.** As of August 2026, the last month all six are published, one of the six monthly indicators the NBER's dating committee watches were 0.5% or more below their own high of the past six months. In each of the eight recessions since 1970, at least one already was in the month the recession began (a median of two), and a median of four three months in. In months outside recessions, one or more was off its high about 45% of the time, three or more only 4% of the time. The three early warnings we track (Sahm rule, weekly jobless claims, the yield curve) were also off.
 
 ### Data
 - The six monthly series the NBER names in its business-cycle dating procedure, via FRED: payroll employment (PAYEMS), household employment (CE16OV), real personal income less transfers (W875RX1), real personal consumption expenditures (DPCERA3M086SBEA, the index form, monthly since 1959), real manufacturing and trade sales (CMRMTSPL, since 1967) and industrial production (INDPRO).
@@ -31,11 +31,11 @@ For every month in which all six series have a value, each series is compared wi
 | April 2001 | 2 | 4 |
 | January 2008 | 1 | 3 |
 | March 2020 | 6 | 6 |
-| **Now (August 2026)** | **0** | |
+| **Now (August 2026)** | **1** | |
 
 Months outside recessions since 1967 with at least k of the six turned down: one or more 45%; two or more 18%; three or more 4%; four or more 2%.
 
-Each series against its six-month high, latest month: payroll jobs 0.0% (October), household employment 0.0% (October), real income less transfers 0.0% (September), real consumer spending 0.0% (September), real manufacturing and trade sales -0.3% (August), industrial production -0.4% (September).
+Each series against its six-month high, latest month: payroll jobs 0.0% (October), household employment 0.0% (October), real income less transfers 0.0% (September), real consumer spending 0.0% (September), real manufacturing and trade sales -0.3% (August), industrial production -0.5% (September).
 
 ### Early warnings, November 2026
 - Sahm rule, real time: -0.03 in October (signals at 0.5); unemployment 4.1%.
@@ -71,7 +71,7 @@ Down by the start month: sales seven of 8, payroll jobs one (2020). Medians: sal
 **Method.** Same gap as the main table (latest value vs its high of the prior six months) for the three market groups of industrial production: manufacturing (IPMAN), mining (IPMINE), utilities (IPUTIL). Factory workweek (AWHMAN) and overtime (AWOTMAN), November 2026 vs November 2025.
 
 **Results.**
-- Total -0.4% vs its six-month high; manufacturing at its high; mining -1.0%; utilities -4.3% (after a September jump).
+- Total -0.5% vs its six-month high; manufacturing at its high; mining 0.0%; utilities -6.2% (after a September jump).
 - Factory workweek 41.3 to 41.9 hours; overtime 3.9 to 4.1 hours.
 
 **Limits.** Utility output swings with weather; one month. Hours are first estimates and are revised with payrolls.
