@@ -1181,6 +1181,20 @@ fn figure_cmd(frame: &str, path: &str, o: &HashMap<String, String>) -> Result<St
                 viz::around(&paths, before, after, o.get("unit").map(String::as_str).unwrap_or(" pt"), o.get("event-label").map(String::as_str).unwrap_or("Event"), &title, &hl)
             }
         }
+        "levelgap" => {
+            // 수준과 간격 점: 이 명령의 csv가 위 금리, --lower <csv> 아래 금리, --from, --groups "YYYY-MM-DD..YYYY-MM-DD|이름;…"(끝 비우면 끝까지), --now 이름표
+            let from = o.get("from").and_then(|d| series::day_number(d)).unwrap_or(i64::MIN);
+            let low = load_with(o.get("lower").ok_or("--lower <csv> 가 필요")?, o)?;
+            let lmap: std::collections::HashMap<i64, f64> = low.iter().map(|p| (p.day, p.value)).collect();
+            let rows: Vec<(i64, f64, f64)> = pts.iter().filter(|p| p.day >= from).filter_map(|p| lmap.get(&p.day).map(|l| (p.day, p.value, p.value - l))).collect();
+            let groups: Vec<(i64, i64, String)> = o.get("groups").map(String::as_str).unwrap_or("").split(';').filter(|x| !x.is_empty()).filter_map(|g| {
+                let (range, name) = g.split_once('|')?;
+                let (a, z) = range.split_once("..")?;
+                Some((series::day_number(a).unwrap_or(i64::MIN), if z.is_empty() { i64::MAX } else { series::day_number(z)? }, name.to_string()))
+            }).collect();
+            csv = format!("date,upper,gap\n{}", pts.iter().filter(|p| p.day >= from).filter_map(|p| lmap.get(&p.day).map(|l| format!("{},{},{:.2}\n", p.date, p.value, p.value - l))).collect::<String>());
+            viz::levelgap(&rows, &groups, o.get("now").map(String::as_str).unwrap_or("Now"), &title)
+        }
         "spread" => {
             // 두 금리 사이 간격: 이 명령의 csv가 위 선, --lower <csv> 아래 선, --name/--lower-name, --from, --at "YYYY-MM-DD[|글자];…"(간격 괄호), 눈금은 연도(--every 해 간격, 기본 8)
             let from = o.get("from").and_then(|d| series::day_number(d)).unwrap_or(i64::MIN);
@@ -2965,6 +2979,7 @@ fn with_meta(j: String, cmd: &str, path: &str, o: &HashMap<String, String>) -> S
         "windows" => "For each lookback (last n years to the latest observation): lowest and highest value, median, the latest value, and the share of observations below the latest value.",
         "shares" => "Stacked shares per year from a date,bucket,share file (one month per year, --month), buckets stacked bottom to top in the order given; the last bucket in orange.",
         "condbars" => "Pairs from cond (change in x over n months against the percent change in the main series, or the monthly payment with --payment) grouped by the x change; each bar is the share of pairs in which the main series fell; the latest pair is not counted.",
+        "levelgap" => "Each week as a dot: the higher rate across, the gap between the two rates up; chosen periods colored, with each period's average gap.",
         "spread" => "Two rates on the same dates: the upper and lower lines, the gap between them shaded, and the gap in percentage points marked on chosen dates.",
         "diverge" => "Values given on the command line: one bar per row from a zero line, falls to the left in orange, rises to the right (the highlighted row in blue).",
         "hits" => "One dot per survey (one survey a year with --quarter): blue when the actual average moved the way the forecast did, orange when it did not, a hollow ring for a forecast of no change, a dashed ring when the outcome has not arrived; the headline counts forecasts that called a direction.",

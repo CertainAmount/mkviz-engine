@@ -6,15 +6,15 @@ The calculation engine and chart data behind [MKViz](https://mkviz.com), a blog 
 
 Every number in an MKViz article that comes from our own calculation is produced by this engine, and every chart's data is published here so anyone can check it.
 
-![Is Food Cheaper Than It Used to Be? Yes, Except at $7.25](data/is-food-more-affordable/food-minutes-lines.svg)
+![15-Year Mortgage Rates History: Why the 30-Year Gap Is So Wide](data/15-year-mortgage-rates-history/m15-spread.svg)
 
 **Latest articles**
 
+- [15-Year Mortgage Rates History: Why the 30-Year Gap Is So Wide](https://mkviz.com/15-year-mortgage-rates-history/) · [data](data/15-year-mortgage-rates-history/)
 - [Is Food Cheaper Than It Used to Be? Yes, Except at $7.25](https://mkviz.com/is-food-more-affordable/) · [data](data/is-food-more-affordable/)
 - [Grocery Prices History Since 1948: Do They Ever Go Down?](https://mkviz.com/grocery-prices-history/) · [data](data/grocery-prices-history/)
 - [US Housing Market Crash History Since 1890, Counting Inflation](https://mkviz.com/housing-market-crash-history/) · [data](data/housing-market-crash-history/)
 - [Personal Loan Interest Rates History: Cheap Next to Credit Cards](https://mkviz.com/personal-loan-rates-history/) · [data](data/personal-loan-rates-history/)
-- [Car Loan Interest Rates History and What Fed Hikes Mean](https://mkviz.com/car-loan-rates-history/) · [data](data/car-loan-rates-history/)
 
 ## What's here
 

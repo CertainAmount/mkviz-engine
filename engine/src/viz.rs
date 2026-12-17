@@ -2396,6 +2396,75 @@ pub fn lines_unit(series: &[(String, Vec<(i64, f64)>)], mark: Option<(i64, &str)
 
 /// 두 금리와 그 사이 간격(색칠): 위 선(upper)과 아래 선(lower)을 같은 날짜끼리 짝지어, 사이를 칠하고
 /// at의 날짜마다 간격을 '+x.x pts' 괄호로 짚는다(개인 대출 대 카드: 간격이 2포인트에서 9포인트로 벌어짐, 2026-12-13)
+/// 수준과 간격: 날마다 위 금리(x)와 두 금리 차(y)를 점으로, 시기 묶음마다 색(나머지는 옅은 회색), 지금 점에 이름표.
+/// 같은 금리 수준에서 시기마다 간격이 다른지(15년·30년 할인 폭, 2026-12-17) 한 판에 보인다.
+pub fn levelgap(pts: &[(i64, f64, f64)], groups: &[(i64, i64, String)], now_label: &str, title: &str) -> String {
+    if pts.is_empty() { return format!("{}</svg>", head(title)); }
+    let colors = ["#64748b", "#eb6834", BLUE, "#0f172a"];
+    let (xlo, xhi) = (pts.iter().map(|p| p.1).fold(f64::MAX, f64::min).floor(), pts.iter().map(|p| p.1).fold(f64::MIN, f64::max).ceil());
+    let (ylo, yhi) = (0.0_f64.min(pts.iter().map(|p| p.2).fold(f64::MAX, f64::min)), (pts.iter().map(|p| p.2).fold(f64::MIN, f64::max) * 4.0).ceil() / 4.0 + 0.25);
+    let (l, r, t, b) = (52.0, 150.0, T + 34.0, 44.0);
+    let x = |v: f64| l + (v - xlo) / (xhi - xlo).max(1e-9) * (W - l - r);
+    let y = |v: f64| t + (yhi - v) / (yhi - ylo).max(1e-9) * (H - t - b);
+    let mut s = head(title);
+    let mut v = (ylo * 4.0).ceil() / 4.0;
+    while v <= yhi + 1e-9 {
+        let _ = write!(s, "<line x1=\"{l}\" x2=\"{:.1}\" y1=\"{:.1}\" y2=\"{:.1}\" stroke=\"#eef2f7\"/><text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"end\" fill=\"{INK}\" font-size=\"13\">{v:.2}</text>", W - r, y(v), y(v), l - 4.0, y(v) + 4.0);
+        v += 0.25;
+    }
+    let step = if xhi - xlo > 10.0 { 2.0 } else { 1.0 };
+    let mut v = (xlo / step).ceil() * step;
+    while v <= xhi + 1e-9 {
+        let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"middle\" fill=\"{INK}\" font-size=\"13\">{v:.0}%</text>", x(v), H - b + 18.0);
+        v += step;
+    }
+    let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"middle\" fill=\"{INK}\" font-size=\"12\">30-year rate that week</text>", (l + W - r) / 2.0, H - 6.0);
+    let _ = write!(s, "<text x=\"{l}\" y=\"{:.1}\" fill=\"{INK}\" font-size=\"12\">gap, percentage points</text>", t - 10.0);
+    let group_of = |d: i64| groups.iter().position(|g| d >= g.0 && d <= g.1);
+    // 회색(묶음 밖)을 먼저, 묶음 점은 위에
+    for p in pts.iter().filter(|p| group_of(p.0).is_none()) {
+        let _ = write!(s, "<circle cx=\"{:.1}\" cy=\"{:.1}\" r=\"2\" fill=\"#cbd5e1\"/>", x(p.1), y(p.2));
+    }
+    for (gi, _) in groups.iter().enumerate() {
+        let c = colors[(gi + 1) % colors.len()];
+        for p in pts.iter().filter(|p| group_of(p.0) == Some(gi)) {
+            let _ = write!(s, "<circle cx=\"{:.1}\" cy=\"{:.1}\" r=\"2.6\" fill=\"{c}\" fill-opacity=\"0.75\"/>", x(p.1), y(p.2));
+        }
+    }
+    // 이름표: 오른쪽 칸에 묶음 이름과 그 묶음 평균 간격
+    let mut ly = t + 8.0;
+    for (gi, g) in groups.iter().enumerate() {
+        let c = colors[(gi + 1) % colors.len()];
+        let vals: Vec<f64> = pts.iter().filter(|p| group_of(p.0) == Some(gi)).map(|p| p.2).collect();
+        let avg = if vals.is_empty() { 0.0 } else { vals.iter().sum::<f64>() / vals.len() as f64 };
+        let _ = write!(s, "<circle cx=\"{:.1}\" cy=\"{:.1}\" r=\"5\" fill=\"{c}\"/><text x=\"{:.1}\" y=\"{:.1}\" fill=\"{INK}\" font-size=\"13\" font-weight=\"600\">{}</text><text x=\"{:.1}\" y=\"{:.1}\" fill=\"{INK}\" font-size=\"12\">average gap {avg:.2}</text>", W - r + 16.0, ly - 4.0, W - r + 26.0, ly, g.2.replace('&', "&amp;"), W - r + 26.0, ly + 16.0);
+        ly += 42.0;
+    }
+    if pts.iter().any(|p| group_of(p.0).is_none()) {
+    let _ = write!(s, "<circle cx=\"{:.1}\" cy=\"{:.1}\" r=\"3\" fill=\"#cbd5e1\"/><text x=\"{:.1}\" y=\"{:.1}\" fill=\"{INK}\" font-size=\"12\">other weeks</text>", W - r + 16.0, ly - 4.0, W - r + 26.0, ly);
+    }
+    let last = pts[pts.len() - 1];
+    let (cx, cy) = (x(last.1), y(last.2));
+    // 지금 점은 고리만, 이름표는 오른쪽 칸에: 점 무리 위에 두면 글자가 점과 겹쳤다(2026-12-17 콜드 리드)
+    let _ = write!(s, "<circle cx=\"{cx:.1}\" cy=\"{cy:.1}\" r=\"7\" fill=\"none\" stroke=\"{INK}\" stroke-width=\"2.5\"/>");
+    let ny = ly + if pts.iter().any(|p| group_of(p.0).is_none()) { 34.0 } else { 0.0 };
+    let _ = write!(s, "<circle cx=\"{:.1}\" cy=\"{:.1}\" r=\"6\" fill=\"none\" stroke=\"{INK}\" stroke-width=\"2.5\"/><text x=\"{:.1}\" y=\"{:.1}\" fill=\"{INK}\" font-size=\"13\" font-weight=\"600\">{}</text><text x=\"{:.1}\" y=\"{:.1}\" fill=\"{INK}\" font-size=\"12\">gap {:.2} at {:.2}%</text>", W - r + 16.0, ny - 4.0, W - r + 26.0, ny, now_label.replace('&', "&amp;"), W - r + 26.0, ny + 16.0, last.2, last.1);
+    s.push_str("</svg>");
+    s
+}
+
+#[cfg(test)]
+mod levelgap_test {
+    #[test]
+    fn groups_get_average_and_now_label() {
+        let pts = vec![(1, 7.0, 0.4), (2, 7.2, 0.5), (10, 7.1, 0.7), (11, 7.23, 0.72)];
+        let svg = super::levelgap(&pts, &[(0, 5, "Before 2010".into()), (9, 20, "Since 2022".into())], "This week", "t");
+        assert!(svg.contains("average gap 0.45"));
+        assert!(svg.contains("average gap 0.71"));
+        assert!(svg.contains("gap 0.72 at 7.23%"));
+    }
+}
+
 pub fn spread(upper: &(String, Vec<(i64, f64)>), lower: &(String, Vec<(i64, f64)>), at: &[(i64, String)], ticks: &[(i64, String)], title: &str) -> String {
     let lmap: std::collections::HashMap<i64, f64> = lower.1.iter().cloned().collect();
     let pairs: Vec<(i64, f64, f64)> = upper.1.iter().filter_map(|&(d, u)| lmap.get(&d).map(|&l| (d, u, l))).collect();

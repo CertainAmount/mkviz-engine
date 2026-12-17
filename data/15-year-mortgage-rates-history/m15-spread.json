@@ -1,0 +1,1 @@
+{"frame":"spread","input":"data/series/fred_MORTGAGE30US.csv","params":{"at":"2000-05-19|2000: 0.3 pt gap;2014-03-20|2014: 1.0 pt gap","from":"1991-08-30","lower":"data/series/fred_MORTGAGE15US.csv","lower-name":"15-year","name":"30-year","title":"30-year and 15-year fixed mortgage rates since 1991"}}

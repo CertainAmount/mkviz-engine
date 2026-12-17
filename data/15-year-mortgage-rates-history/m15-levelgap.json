@@ -1,0 +1,1 @@
+{"frame":"levelgap","input":"data/series/fred_MORTGAGE30US.csv","params":{"groups":"1991-01-01..2009-12-31|1991 to 2009;2010-01-01..2021-12-31|2010 to 2021;2022-01-01..|Since 2022","lower":"data/series/fred_MORTGAGE15US.csv","now":"This week","title":"15-year discount at each 30-year rate level"}}
