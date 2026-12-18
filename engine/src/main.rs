@@ -1181,6 +1181,28 @@ fn figure_cmd(frame: &str, path: &str, o: &HashMap<String, String>) -> Result<St
                 viz::around(&paths, before, after, o.get("unit").map(String::as_str).unwrap_or(" pt"), o.get("event-label").map(String::as_str).unwrap_or("Event"), &title, &hl)
             }
         }
+        "signbars" => {
+            // 달마다 평균 간격 막대: 이 명령의 csv가 위 금리, --lower <csv> 아래 금리, --from, --at "YYYY-MM-DD|글자;…", --up-name/--down-name(범례)
+            let from = o.get("from").and_then(|d| series::day_number(d)).unwrap_or(i64::MIN);
+            let low = load_with(o.get("lower").ok_or("--lower <csv> 가 필요")?, o)?;
+            let lmap: std::collections::HashMap<i64, f64> = low.iter().map(|p| (p.day, p.value)).collect();
+            let mut months: Vec<(i64, String, f64)> = Vec::new();
+            let mut acc: (String, i64, f64, usize) = (String::new(), 0, 0.0, 0);
+            for p in pts.iter().filter(|p| p.day >= from) {
+                let Some(l) = lmap.get(&p.day) else { continue };
+                let ym = p.date[..7].to_string();
+                if ym != acc.0 && acc.3 > 0 { months.push((acc.1, acc.0.clone(), acc.2 / acc.3 as f64)); acc = (String::new(), 0, 0.0, 0); }
+                if acc.3 == 0 { acc.0 = ym; acc.1 = p.day; }
+                acc.2 += p.value - l; acc.3 += 1;
+            }
+            if acc.3 > 0 { months.push((acc.1, acc.0.clone(), acc.2 / acc.3 as f64)); }
+            let at: Vec<(i64, String)> = o.get("at").map(String::as_str).unwrap_or("").split(';').filter(|x| !x.is_empty()).filter_map(|a| {
+                let (d, lab) = a.split_once('|').unwrap_or((a, ""));
+                series::day_number(d).map(|n| (n, lab.to_string()))
+            }).collect();
+            csv = format!("month,gap\n{}", months.iter().map(|m| format!("{},{:.3}\n", m.1, m.2)).collect::<String>());
+            viz::signbars(&months, &at, (o.get("up-name").map(String::as_str).unwrap_or("Above"), o.get("down-name").map(String::as_str).unwrap_or("Below")), &title)
+        }
         "levelgap" => {
             // 수준과 간격 점: 이 명령의 csv가 위 금리, --lower <csv> 아래 금리, --from, --groups "YYYY-MM-DD..YYYY-MM-DD|이름;…"(끝 비우면 끝까지), --now 이름표
             let from = o.get("from").and_then(|d| series::day_number(d)).unwrap_or(i64::MIN);
@@ -2705,6 +2727,32 @@ mod max_loan_test {
 }
 
 /// 기간 months개월 고정금리 할부의 (월 납입금, 총이자)
+/// 그 몫(slice)의 월 납입금이 diff가 되는 연 금리(%). diff가 0 이하이거나 무이자보다 작으면 None
+fn marginal_rate(slice: f64, diff: f64, years: f64) -> Option<f64> {
+    if diff <= slice / (years * 12.0) { return None; }
+    let (mut lo, mut hi) = (0.0_f64, 200.0_f64);
+    for _ in 0..100 {
+        let mid = (lo + hi) / 2.0;
+        if slice / max_loan(1.0, mid, years) > diff { hi = mid } else { lo = mid }
+    }
+    Some((lo + hi) / 2.0)
+}
+
+#[cfg(test)]
+mod marginal_test {
+    #[test]
+    fn slice_above_limit_costs_more_than_either_rate() {
+        // 900,000 at 7.475 vs 855,400 at 7.136: about 13.4% on the last 44,600 (점보 글 계산)
+        let pj = 900000.0 / super::max_loan(1.0, 7.475, 30.0);
+        let pc = 855400.0 / super::max_loan(1.0, 7.136, 30.0);
+        let r = super::marginal_rate(44600.0, pj - pc, 30.0).unwrap();
+        assert!((r - 13.42).abs() < 0.02, "{r}");
+        // 점보가 더 싸면 한도 위 몫은 무이자보다도 싸다: None
+        let pj2 = 900000.0 / super::max_loan(1.0, 6.8, 30.0);
+        assert!(super::marginal_rate(44600.0, pj2 - pc, 30.0).is_none());
+    }
+}
+
 fn term_cost(loan: f64, annual_pct: f64, months: f64) -> (f64, f64) {
     let pay = monthly_payment(loan, annual_pct, months / 12.0);
     (pay, pay * months - loan)
@@ -2769,6 +2817,20 @@ fn payment_cmd(o: &HashMap<String, String>) -> Result<String, String> {
             format!("{{\"income\":{i},\"rate\":{r},\"payment\":{},\"loan\":{},\"price\":{}}}", (i / 12.0 * share - other).max(0.0).round(), l.round(), (l / (1.0 - down)).round())
         }).collect();
         return Ok(format!("{{\"share\":{share},\"down\":{down},\"years\":{years},\"rows\":[{}],\"method\":\"Largest loan whose fixed monthly payment equals share x income / 12: payment x (1 - (1 + r)^-n) / r; price = loan / (1 - down). Principal and interest only.\"}}", rows.join(",")));
+    }
+    // --limit 855400 --above-rate 7.475 --loans a,b: 한도를 넘는 대출(점보)은 전체에 높은 금리가 붙는다. 한도까지만 빌릴 때(--rates 첫 값)와 비교해
+    // 한도 위 몫에 실제로 드는 연 금리(그 몫의 월 납입금 = 두 납입금의 차가 되는 금리, 이분법). 점보 금리 글(2026-12-18)
+    if let Some(lim) = o.get("limit").and_then(|x| x.parse::<f64>().ok()) {
+        let hi = opt_f(o, "above-rate", f64::NAN);
+        if hi.is_nan() { return Err("--above-rate 가 필요".into()); }
+        let lo = rates[0];
+        let rows: Vec<String> = o.get("loans").ok_or("--loans a,b 가 필요")?.split(',').filter_map(|x| x.trim().parse::<f64>().ok()).filter(|l| *l > lim).map(|l| {
+            let (pj, pc) = (l / max_loan(1.0, hi, years), lim / max_loan(1.0, lo, years));
+            let slice = l - lim;
+            let eff = marginal_rate(slice, pj - pc, years);
+            format!("{{\"loan\":{l},\"monthly_above\":{},\"monthly_at_limit\":{},\"extra_down\":{slice},\"monthly_saving\":{},\"slice_rate\":{}}}", pj.round(), pc.round(), (pj - pc).round(), num(eff.map(|e| (e * 100.0).round() / 100.0)))
+        }).collect();
+        return Ok(format!("{{\"limit\":{lim},\"rate_at_limit\":{lo},\"rate_above\":{hi},\"years\":{years},\"rows\":[{}],\"method\":\"Whole loan at the above-limit rate vs a loan equal to the limit at the limit rate (the rest paid as extra down payment). slice_rate: the annual rate at which a loan the size of the slice above the limit has a monthly payment equal to the difference between the two payments (bisection); null if the difference is zero or less. Principal and interest only.\"}}", rows.join(",")));
     }
     // --terms 36,48,60,72: 기간(개월)마다 월 납입금과 총이자(자동차 대출: 월 납입금이 싼 긴 기간이 총이자로는 비싸다, 2026-12-12)
     if let Some(t) = o.get("terms") {
@@ -2979,6 +3041,7 @@ fn with_meta(j: String, cmd: &str, path: &str, o: &HashMap<String, String>) -> S
         "windows" => "For each lookback (last n years to the latest observation): lowest and highest value, median, the latest value, and the share of observations below the latest value.",
         "shares" => "Stacked shares per year from a date,bucket,share file (one month per year, --month), buckets stacked bottom to top in the order given; the last bucket in orange.",
         "condbars" => "Pairs from cond (change in x over n months against the percent change in the main series, or the monthly payment with --payment) grouped by the x change; each bar is the share of pairs in which the main series fell; the latest pair is not counted.",
+        "signbars" => "Each month's average gap between two rates as a bar: above zero when the first rate is higher, below when lower; counts of months on each side.",
         "levelgap" => "Each week as a dot: the higher rate across, the gap between the two rates up; chosen periods colored, with each period's average gap.",
         "spread" => "Two rates on the same dates: the upper and lower lines, the gap between them shaded, and the gap in percentage points marked on chosen dates.",
         "diverge" => "Values given on the command line: one bar per row from a zero line, falls to the left in orange, rises to the right (the highlighted row in blue).",

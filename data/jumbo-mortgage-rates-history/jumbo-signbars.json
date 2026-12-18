@@ -1,0 +1,1 @@
+{"frame":"signbars","input":"data/series/fred_OBMMIJUMBO30YF.csv","params":{"at":"2020-03-16|Pandemic;2023-03-10|Bank failures","down-name":"Jumbo cost less","lower":"data/series/fred_OBMMIC30YF.csv","title":"Jumbo minus conforming 30-year rate, monthly average, points","up-name":"Jumbo cost more"}}

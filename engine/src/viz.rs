@@ -2453,6 +2453,67 @@ pub fn levelgap(pts: &[(i64, f64, f64)], groups: &[(i64, i64, String)], now_labe
     s
 }
 
+/// 달마다 평균 간격 막대, 0 위는 주황(위 이름), 아래는 파랑(아래 이름). --at 날짜에 세로 표시와 글자.
+pub fn signbars(months: &[(i64, String, f64)], at: &[(i64, String)], names: (&str, &str), title: &str) -> String {
+    if months.is_empty() { return format!("{}</svg>", head(title)); }
+    let up = months.iter().filter(|m| m.2 > 0.0).count();
+    let down = months.iter().filter(|m| m.2 < 0.0).count();
+    let hi = (months.iter().map(|m| m.2).fold(0.0_f64, f64::max) * 4.0).ceil() / 4.0;
+    let lo = (months.iter().map(|m| m.2).fold(0.0_f64, f64::min) * 4.0).floor() / 4.0;
+    let (l, r, t, b) = (52.0, 24.0, T + 76.0, 30.0);
+    let n = months.len() as f64;
+    let bw = (W - l - r) / n;
+    let x = |i: usize| l + i as f64 * bw;
+    let y = |v: f64| t + (hi - v) / (hi - lo).max(1e-9) * (H - t - b);
+    let mut s = head(title);
+    let mut v = lo;
+    while v <= hi + 1e-9 {
+        let _ = write!(s, "<line x1=\"{l}\" x2=\"{:.1}\" y1=\"{:.1}\" y2=\"{:.1}\" stroke=\"{}\"/><text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"end\" fill=\"{INK}\" font-size=\"13\">{}</text>", W - r, y(v), y(v), if v.abs() < 1e-9 { "#94a3b8" } else { "#eef2f7" }, l - 4.0, y(v) + 4.0, if v > 1e-9 { format!("+{v:.2}") } else { format!("{v:.2}") });
+        v += 0.25;
+    }
+    for (i, m) in months.iter().enumerate() {
+        let (y0, y1) = (y(m.2.max(0.0)), y(m.2.min(0.0)));
+        let c = if m.2 >= 0.0 { "#eb6834" } else { BLUE };
+        let _ = write!(s, "<rect x=\"{:.1}\" y=\"{y0:.1}\" width=\"{:.1}\" height=\"{:.1}\" fill=\"{c}\"><title>{} {:+.2}</title></rect>", x(i) + 0.5, (bw - 1.0).max(0.8), (y1 - y0).max(0.5), m.1, m.2);
+    }
+    // 해 눈금: 1월 막대 아래
+    for (i, m) in months.iter().enumerate() {
+        if m.1.ends_with("-01") {
+            let yr = &m.1[..4];
+            let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"start\" fill=\"{INK}\" font-size=\"13\">{yr}</text>", x(i), H - 8.0);
+        }
+    }
+    // 표시: 그 달 막대 왼쪽 가장자리에 점선, 글자는 그림 위쪽(막대와 겹치지 않게 맨 위 눈금 위)
+    for (d, lab) in at {
+        let Some(i) = months.iter().rposition(|m| m.0 <= *d) else { continue };
+        let xp = x(i);
+        let anchor = if xp > W - r - 120.0 { "end" } else { "start" };
+        let tx = if anchor == "end" { xp - 4.0 } else { xp + 4.0 };
+        let _ = write!(s, "<line x1=\"{xp:.1}\" x2=\"{xp:.1}\" y1=\"{:.1}\" y2=\"{:.1}\" stroke=\"{INK}\" stroke-dasharray=\"3 3\"/><text x=\"{tx:.1}\" y=\"{:.1}\" text-anchor=\"{anchor}\" fill=\"{INK}\" font-size=\"12\" font-weight=\"600\">{}</text>", t - 14.0, H - b, t - 18.0, lab.replace('&', "&amp;"));
+    }
+    // 범례: 위쪽 줄, 색 네모 + 이름 + 달 수
+    let total = months.len();
+    // 둘째 항목은 아랫줄에(한 줄이면 긴 이름이 겹치거나 잘렸다)
+    let x2 = l;
+    let _ = write!(s, "<rect x=\"{l}\" y=\"{:.1}\" width=\"12\" height=\"12\" rx=\"2\" fill=\"#eb6834\"/><text x=\"{:.1}\" y=\"{:.1}\" fill=\"{INK}\" font-size=\"13\">{}: {up} of {total} months</text>", T + 4.0, l + 18.0, T + 14.0, names.0.replace('&', "&amp;"));
+    let _ = write!(s, "<rect x=\"{:.1}\" y=\"{:.1}\" width=\"12\" height=\"12\" rx=\"2\" fill=\"{BLUE}\"/><text x=\"{:.1}\" y=\"{:.1}\" fill=\"{INK}\" font-size=\"13\">{}: {down} of {total} months</text>", x2, T + 24.0, x2 + 18.0, T + 34.0, names.1.replace('&', "&amp;"));
+    s.push_str("</svg>");
+    s
+}
+
+#[cfg(test)]
+mod signbars_test {
+    #[test]
+    fn counts_months_each_side() {
+        let m = vec![(1, "2022-01".to_string(), -0.3), (32, "2022-02".to_string(), -0.1), (60, "2022-03".to_string(), 0.2)];
+        let svg = super::signbars(&m, &[(59, "Bank failures".into())], ("Jumbo cost more", "Jumbo cost less"), "t");
+        assert!(svg.contains("Jumbo cost more: 1 of 3 months"));
+        assert!(svg.contains("Jumbo cost less: 2 of 3 months"));
+        assert!(svg.contains("Bank failures"));
+        assert!(svg.contains("2022-01 -0.30"));
+    }
+}
+
 #[cfg(test)]
 mod levelgap_test {
     #[test]
