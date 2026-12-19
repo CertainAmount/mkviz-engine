@@ -4230,3 +4230,82 @@ pub fn worklines(series: &[(String, Vec<(i64, f64)>)], steps: &[(i64, f64)], tic
     s.push_str("</svg>");
     s
 }
+
+/// 인상기 뒤 물가: 줄마다 한 인상기. 0달 = 첫 인상 달, 파란 막대 = 연준이 올린 기간(진행 중이면 점선과 지금 값),
+/// 주황 점 = 첫 인상 때보다 min_rise 넘게 오른 근원물가 정점('시작 → 정점'), 빈 원 = 정점 뒤 시작 수준으로 돌아온 달(없으면 화살표),
+/// 정점이 없으면(1포인트 안에서 움직임) 회색 글자로 '시작, within a point'. 묶음 머리줄(이름)로 줄을 가른다.
+pub struct HikeRow { pub name: String, pub end: f64, pub ongoing: bool, pub start: Option<f64>, pub now: Option<f64>, pub peak: Option<(f64, f64)>, pub back: Option<f64> }
+pub fn afterhike(groups: &[(String, Vec<HikeRow>)], span: f64, names: (&str, &str, &str), title: &str) -> String {
+    const ORANGE: &str = "#eb6834";
+    let n: usize = groups.iter().map(|g| g.1.len() + usize::from(!g.0.is_empty())).sum();
+    let (l, r, t, b) = (48.0, 64.0, T + 8.0, 62.0);
+    let hh = H.max(t + b + n as f64 * 27.0);
+    let rh = (hh - t - b) / n.max(1) as f64;
+    let x = |m: f64| l + m.min(span) / span * (W - l - r);
+    let mut s = head(title).replacen(&format!("viewBox=\"0 0 {W} {H}\" width=\"{W}\" height=\"{H}\""), &format!("viewBox=\"0 0 {W} {hh}\" width=\"{W}\" height=\"{hh}\""), 1);
+    let mut m = 0.0;
+    while m <= span + 1e-9 {
+        let _ = write!(s, "<line x1=\"{:.1}\" x2=\"{:.1}\" y1=\"{t}\" y2=\"{:.1}\" stroke=\"{}\"/><text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"{}\" fill=\"{INK}\" font-size=\"12\">{}</text>",
+            x(m), x(m), hh - b, if m == 0.0 { INK } else { "#eef2f7" }, x(m), hh - b + 14.0, if m == 0.0 { "start" } else { "middle" },
+            if m == 0.0 { "First hike".to_string() } else { format!("{} yr", m / 12.0) });
+        m += 12.0;
+    }
+    let mut i = 0usize;
+    for (gname, rows) in groups {
+        if !gname.is_empty() {
+            let y = t + rh * (i as f64 + 0.5);
+            let _ = write!(s, "<text x=\"8\" y=\"{:.1}\" fill=\"#0f172a\" font-size=\"12\" font-weight=\"600\" stroke=\"#fff\" stroke-width=\"4\" paint-order=\"stroke\">{}</text>", y + 4.0, gname.replace('&', "&amp;"));
+            i += 1;
+        }
+        for row in rows {
+            let y = t + rh * (i as f64 + 0.5);
+            i += 1;
+            let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"end\" fill=\"{INK}\" font-size=\"13\">{}</text>", l - 8.0, y + 4.0, row.name.replace('&', "&amp;"));
+            let w = (x(row.end) - x(0.0)).max(3.0);
+            let fill = if row.ongoing { "fill=\"none\" stroke-dasharray=\"3 2\"".to_string() } else { format!("fill=\"{BLUE}\" opacity=\"0.75\"") };
+            let _ = write!(s, "<rect x=\"{:.1}\" y=\"{:.1}\" width=\"{w:.1}\" height=\"8\" rx=\"2\" {fill} stroke=\"{BLUE}\" stroke-width=\"{}\"/>", x(0.0), y - 4.0, if row.ongoing { 1.5 } else { 0.0 });
+            if row.ongoing {
+                let txt = match (row.start, row.now) { (Some(a), Some(z)) => format!("now {z:.1}% (started {a:.1}%)"), _ => "so far".into() };
+                let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" fill=\"#0f172a\" font-size=\"12\">{}</text>", x(0.0) + w + 6.0, y + 4.0, txt);
+                continue;
+            }
+            match row.peak {
+                Some((pm, pv)) => {
+                    match row.back {
+                        Some(bm) => { let _ = write!(s, "<line x1=\"{:.1}\" x2=\"{:.1}\" y1=\"{y:.1}\" y2=\"{y:.1}\" stroke=\"#fbd5c5\" stroke-width=\"2\"/><circle cx=\"{:.1}\" cy=\"{y:.1}\" r=\"4.5\" fill=\"#fff\" stroke=\"{ORANGE}\" stroke-width=\"1.5\"/>", x(pm), x(bm), x(bm)); }
+                        None => { let _ = write!(s, "<line x1=\"{:.1}\" x2=\"{:.1}\" y1=\"{y:.1}\" y2=\"{y:.1}\" stroke=\"#fbd5c5\" stroke-width=\"2\"/><path d=\"M{:.1},{:.1} l6,4 l-6,4 z\" fill=\"#fbd5c5\"/>", x(pm), x(span), x(span), y - 4.0); }
+                    }
+                    let _ = write!(s, "<circle cx=\"{:.1}\" cy=\"{y:.1}\" r=\"5.5\" fill=\"{ORANGE}\" stroke=\"#fff\" stroke-width=\"1.5\"/>", x(pm));
+                    let lab = match row.start { Some(a) => format!("{a:.1} → {pv:.1}%"), None => format!("{pv:.1}%") };
+                    // 값은 점 바로 위(왼쪽은 막대, 오른쪽은 돌아온 원·화살표와 겹친다). 줄 간격 27px
+                    let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"middle\" fill=\"#0f172a\" font-size=\"12\" font-weight=\"600\" stroke=\"#fff\" stroke-width=\"3\" paint-order=\"stroke\">{lab}</text>", x(pm), y - 8.0);
+                }
+                None => {
+                    let lab = match row.start { Some(a) => format!("never rose a point above {a:.1}%"), None => String::new() };
+                    let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" fill=\"#64748b\" font-size=\"12\">{lab}</text>", x(0.0) + w + 6.0, y + 4.0);
+                }
+            }
+        }
+    }
+    let ly = hh - 30.0;
+    let _ = write!(s, "<rect x=\"{l:.1}\" y=\"{:.1}\" width=\"14\" height=\"8\" rx=\"2\" fill=\"{BLUE}\" opacity=\"0.75\"/><text x=\"{:.1}\" y=\"{ly:.1}\" fill=\"{INK}\" font-size=\"13\">{}</text>", ly - 8.0, l + 20.0, names.0.replace('&', "&amp;"));
+    let lx2 = l + 34.0 + names.0.len() as f64 * 7.0;
+    let _ = write!(s, "<circle cx=\"{:.1}\" cy=\"{:.1}\" r=\"5\" fill=\"{ORANGE}\"/><text x=\"{:.1}\" y=\"{ly:.1}\" fill=\"{INK}\" font-size=\"13\">{}</text>", lx2 + 5.0, ly - 4.0, lx2 + 14.0, names.1.replace('&', "&amp;"));
+    let _ = write!(s, "<circle cx=\"{:.1}\" cy=\"{:.1}\" r=\"4.5\" fill=\"#fff\" stroke=\"{ORANGE}\" stroke-width=\"1.5\"/><text x=\"{:.1}\" y=\"{:.1}\" fill=\"{INK}\" font-size=\"13\">{}</text><path d=\"M{:.1},{:.1} l6,4 l-6,4 z\" fill=\"#fbd5c5\"/><text x=\"{:.1}\" y=\"{:.1}\" fill=\"{INK}\" font-size=\"13\">not back within 5 years</text>",
+        l + 5.0, ly + 14.0, l + 14.0, ly + 18.0, names.2.replace('&', "&amp;"), l + 30.0 + names.2.len() as f64 * 7.0, ly + 10.0, l + 42.0 + names.2.len() as f64 * 7.0, ly + 18.0);
+    s.push_str("</svg>");
+    s
+}
+
+#[cfg(test)]
+mod afterhike_test {
+    use super::HikeRow;
+    #[test]
+    fn draws_groups_peaks_flat_and_ongoing() {
+        let g = vec![("Above 3%".to_string(), vec![HikeRow { name: "1972".into(), end: 28.0, ongoing: false, start: Some(3.3), now: None, peak: Some((35.0, 11.9)), back: None }]),
+                     ("Near 2%".to_string(), vec![HikeRow { name: "1994".into(), end: 14.0, ongoing: false, start: Some(2.8), now: None, peak: None, back: None },
+                                                  HikeRow { name: "2026".into(), end: 3.0, ongoing: true, start: Some(2.6), now: Some(2.9), peak: None, back: None }])];
+        let svg = super::afterhike(&g, 60.0, ("Fed raising", "Peak", "Back"), "t");
+        assert!(svg.contains(">3.3 → 11.9%<") && svg.contains("never rose a point above 2.8%") && svg.contains("now 2.9% (started 2.6%)") && svg.contains(">Above 3%<"));
+    }
+}

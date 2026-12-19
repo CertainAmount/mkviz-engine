@@ -78,6 +78,7 @@
 | [fed-rate-cut-mortgage-rates](https://mkviz.com/fed-rate-cut-mortgage-rates/) | [cut-lines](fed-rate-cut-mortgage-rates/cut-lines.csv) | lines | fred_DFEDTARU.csv, fred_DGS10.csv, fred_MORTGAGE30US.csv |
 | [fed-interest-rates](https://mkviz.com/fed-interest-rates/) | [fed-vs-10y-mortgage](fed-interest-rates/fed-vs-10y-mortgage.csv) | rowdots | fred_DGS10.csv |
 | [fed-interest-rates](https://mkviz.com/fed-interest-rates/) | [fed-2y-before-hike](fed-interest-rates/fed-2y-before-hike.csv) | hbars | fred_DGS2.csv |
+| [fed-rates-and-inflation](https://mkviz.com/fed-rates-and-inflation/) | [fed-hikes-inflation-peak](fed-rates-and-inflation/fed-hikes-inflation-peak.csv) | afterhike | fred_CPILFESL.csv |
 | [fuel-prices](https://mkviz.com/fuel-prices/) | [gas-calendar](fuel-prices/gas-calendar.csv) | calendar | fred_GASREGW.csv |
 | [fuel-prices](https://mkviz.com/fuel-prices/) | [gas-year-rules](fuel-prices/gas-year-rules.csv) | timeline |  |
 | [fuel-prices](https://mkviz.com/fuel-prices/) | [gas-after-drops](fuel-prices/gas-after-drops.csv) | fan |  |

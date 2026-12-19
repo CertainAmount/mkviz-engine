@@ -1,1 +1,1 @@
-{"frame":"moves","input":"data/series/fred_DFEDTARU.csv","params":{"from":"1994","next":"2026-12-09|Dec. 9?","splice":"data/series/fred_DFEDTAR.csv","title":"Fed rate hikes: days from the first hike to each one"}}
+{"frame":"moves","input":"data/series/fred_DFEDTARU.csv","params":{"csv-out":"/tmp/claude-1000/s/271762901062/moves.csv","from":"1994","splice":"data/series/fred_DFEDTAR.csv","title":"Fed rate hikes: days from the first hike to each one"}}

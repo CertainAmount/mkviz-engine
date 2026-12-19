@@ -69,7 +69,7 @@ Data: [fed-second-hike.csv](fed-second-hike.csv) · settings: [fed-second-hike.j
 ![fed-second-hike](fed-second-hike.svg)
 
 ```
-./engine/target/release/mkviz-engine figure moves data/series/fred_DFEDTARU.csv --from 1994 --next '2026-12-09|Dec. 9?' --splice data/series/fred_DFEDTAR.csv --title 'Fed rate hikes: days from the first hike to each one' --out fed-second-hike.svg
+./engine/target/release/mkviz-engine figure moves data/series/fred_DFEDTARU.csv --csv-out /tmp/claude-1000/s/271762901062/moves.csv --from 1994 --splice data/series/fred_DFEDTAR.csv --title 'Fed rate hikes: days from the first hike to each one' --out fed-second-hike.svg
 ```
 
 ## fed-hike-passthrough

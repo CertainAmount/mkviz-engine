@@ -1181,6 +1181,49 @@ fn figure_cmd(frame: &str, path: &str, o: &HashMap<String, String>) -> Result<St
                 viz::around(&paths, before, after, o.get("unit").map(String::as_str).unwrap_or(" pt"), o.get("event-label").map(String::as_str).unwrap_or("Event"), &title, &hl)
             }
         }
+        "afterhike" => {
+            // 인상기 뒤 근원물가: 이 명령의 csv가 물가 지수(월), --cycles "YYYY-MM|YYYY-MM;…"(첫 인상 달|마지막 인상 달, 끝이 비면 진행 중),
+            // --groups "이름|1967,1972;이름|1994"(줄 순서와 묶음 머리), --window 정점 찾는 달 수 최대(기본 48, 다음 인상기 첫 달 전까지로 줄인다),
+            // --min-rise 정점으로 칠 최소 상승(포인트, 기본 1), --span 가로축 달 수(기본 60), --names "올린 기간,정점,돌아옴"
+            let window = opt_f(o, "window", 48.0) as i64;
+            let span = opt_f(o, "span", 60.0);
+            let min_rise = opt_f(o, "min-rise", 1.0);
+            let idx: std::collections::HashMap<String, f64> = pts.iter().map(|p| (p.date[..7].to_string(), p.value)).collect();
+            let shift = |ym: &str, k: i64| -> String { let y: i64 = ym[..4].parse().unwrap_or(0); let m: i64 = ym[5..7].parse().unwrap_or(1); let n = y * 12 + (m - 1) + k; format!("{:04}-{:02}", n.div_euclid(12), n.rem_euclid(12) + 1) };
+            let yoy = |ym: &str| -> Option<f64> { Some((idx.get(ym)? / idx.get(&shift(ym, -12))? - 1.0) * 100.0) };
+            let last = pts.last().map(|p| p.date[..7].to_string()).unwrap_or_default();
+            let months = |a: &str, z: &str| -> i64 { let f = |s: &str| s[..4].parse::<i64>().unwrap_or(0) * 12 + s[5..7].parse::<i64>().unwrap_or(1); f(z) - f(a) };
+            let cycles: Vec<(String, String)> = o.get("cycles").ok_or("--cycles 가 필요")?.split(';').filter(|c| !c.is_empty()).map(|c| { let (a, z) = c.split_once('|').unwrap_or((c, "")); (a.to_string(), z.to_string()) }).collect();
+            let mut byname: std::collections::HashMap<String, viz::HikeRow> = std::collections::HashMap::new();
+            let mut out = String::from("cycle,first_hike,last_hike,core_at_first,highest,highest_month,rose,peak,back_month,now\n");
+            for (k, (a, z)) in cycles.iter().enumerate() {
+                let ongoing = z.is_empty();
+                let end = if ongoing { months(a, &last) } else { months(a, z) };
+                let w = cycles.get(k + 1).map_or(window, |(na, _)| window.min(months(a, na) - 1));
+                let c0 = yoy(a);
+                let hi = (0..=w).filter_map(|j| yoy(&shift(a, j)).map(|v| (j as f64, v))).fold(None, |acc: Option<(f64, f64)>, p| match acc { Some(q) if q.1 >= p.1 => Some(q), _ => Some(p) });
+                let peak = match (hi, c0) { (Some(h), Some(c)) if !ongoing && h.1 - c >= min_rise => Some(h), _ => None };
+                let back = match (peak, c0) { (Some((pm, _)), Some(c0)) => ((pm as i64 + 1)..=span as i64).find(|j| yoy(&shift(a, *j)).map_or(false, |v| v <= c0)).map(|j| j as f64), _ => None };
+                let now = if ongoing { yoy(&last) } else { None };
+                let f2 = |v: Option<f64>| v.map_or(String::new(), |v| format!("{v:.2}"));
+                let _ = writeln!(out, "{},{a},{z},{},{},{},{},{},{},{}", &a[..4], f2(c0), f2(hi.map(|h| h.1)), hi.map_or(String::new(), |h| format!("{}", h.0)), f2(match (hi, c0) { (Some(h), Some(c)) => Some(h.1 - c), _ => None }), peak.is_some(), back.map_or(String::new(), |b| format!("{b}")), f2(now));
+                byname.insert(a[..4].to_string(), viz::HikeRow { name: a[..4].to_string(), end: end as f64, ongoing, start: c0, now, peak, back });
+            }
+            let mut groups: Vec<(String, Vec<viz::HikeRow>)> = Vec::new();
+            match o.get("groups") {
+                Some(gs) => for g in gs.split(';').filter(|g| !g.is_empty()) {
+                    let (gn, list) = g.split_once('|').unwrap_or(("", g));
+                    groups.push((gn.to_string(), list.split(',').filter_map(|y| byname.remove(y.trim())).collect()));
+                },
+                None => {}
+            }
+            let mut rest: Vec<viz::HikeRow> = byname.into_values().collect();
+            rest.sort_by(|p, q| p.name.cmp(&q.name));
+            if !rest.is_empty() { groups.push((String::new(), rest)); }
+            csv = out;
+            let nm: Vec<&str> = o.get("names").map(String::as_str).unwrap_or("Fed raising rates,Core inflation peak,Back to where it started").split(',').collect();
+            viz::afterhike(&groups, span, (nm[0], nm.get(1).copied().unwrap_or(""), nm.get(2).copied().unwrap_or("")), &title)
+        }
         "signbars" => {
             // 달마다 평균 간격 막대: 이 명령의 csv가 위 금리, --lower <csv> 아래 금리, --from, --at "YYYY-MM-DD|글자;…", --up-name/--down-name(범례)
             let from = o.get("from").and_then(|d| series::day_number(d)).unwrap_or(i64::MIN);
@@ -3041,6 +3084,7 @@ fn with_meta(j: String, cmd: &str, path: &str, o: &HashMap<String, String>) -> S
         "windows" => "For each lookback (last n years to the latest observation): lowest and highest value, median, the latest value, and the share of observations below the latest value.",
         "shares" => "Stacked shares per year from a date,bucket,share file (one month per year, --month), buckets stacked bottom to top in the order given; the last bucket in orange.",
         "condbars" => "Pairs from cond (change in x over n months against the percent change in the main series, or the monthly payment with --payment) grouped by the x change; each bar is the share of pairs in which the main series fell; the latest pair is not counted.",
+        "afterhike" => "For each Fed hiking cycle (first and last hike month given), the 12-month change in the price index from the first hike: its highest value within the window (capped before the next cycle's first hike), counted as a peak only if it rose at least --min-rise points above the first-hike level, and the month it first fell back to that level; bars mark the months the Fed was raising; a cycle under way shows the latest value.",
         "signbars" => "Each month's average gap between two rates as a bar: above zero when the first rate is higher, below when lower; counts of months on each side.",
         "levelgap" => "Each week as a dot: the higher rate across, the gap between the two rates up; chosen periods colored, with each period's average gap.",
         "spread" => "Two rates on the same dates: the upper and lower lines, the gap between them shaded, and the gap in percentage points marked on chosen dates.",
