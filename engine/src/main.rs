@@ -1181,6 +1181,27 @@ fn figure_cmd(frame: &str, path: &str, o: &HashMap<String, String>) -> Result<St
                 viz::around(&paths, before, after, o.get("unit").map(String::as_str).unwrap_or(" pt"), o.get("event-label").map(String::as_str).unwrap_or("Event"), &title, &hl)
             }
         }
+        "lagsteps" => {
+            // 계단과 선: path = 달 물가 지수, --from YYYY-MM(= 100), --steps "YYYY-MM=3.6;…"(그 달부터 그만큼 % 인상), --names "Prices|Check"
+            let from = o.get("from").ok_or("--from 이 필요")?.clone();
+            let to = o.get("to").cloned().unwrap_or_else(|| "9999-12".into());
+            let m: Vec<(String, f64)> = pts.iter().map(|p| (p.date[..7].to_string(), p.value)).filter(|(k, _)| k.as_str() >= from.as_str() && k.as_str() <= to.as_str()).collect();
+            let base = m.first().ok_or("--from 뒤 값이 없다")?.1;
+            let day = |k: &str| series::day_number(&format!("{k}-01")).unwrap_or(0);
+            let prices: Vec<(i64, f64)> = m.iter().map(|(k, v)| (day(k), v / base * 100.0)).collect();
+            let mut lvl = 100.0; let mut steps = vec![(day(&from), 100.0)];
+            let mut sv: Vec<(String, f64)> = o.get("steps").map(String::as_str).unwrap_or("").split(';').filter_map(|x| x.split_once('=')).filter_map(|(k, v)| Some((k.trim().to_string(), v.trim().parse::<f64>().ok()?))).collect();
+            sv.sort_by(|a, b| a.0.cmp(&b.0));
+            for (k, pct) in sv.iter().filter(|(k, _)| k.as_str() > from.as_str()) { lvl *= 1.0 + pct / 100.0; steps.push((day(k), lvl)); }
+            let lv = |d: i64| steps.iter().filter(|s| s.0 <= d).last().map(|s| s.1).unwrap_or(100.0);
+            csv = format!("month,prices,check\n{}", m.iter().map(|(k, v)| format!("{k},{:.2},{:.2}\n", v / base * 100.0, lv(day(k)))).collect::<String>());
+            let y0: i32 = from[..4].parse().unwrap_or(2000); let y1: i32 = m.last().map(|x| x.0[..4].parse().unwrap_or(y0)).unwrap_or(y0);
+            let every = if y1 - y0 > 12 { 5 } else { 1 };
+            let ticks: Vec<(i64, String)> = (y0..=y1).filter(|y| (y - y0) % every == 0 && format!("{y}-01").as_str() >= from.as_str()).map(|y| (day(&format!("{y}-01")), y.to_string())).collect();
+            let names = o.get("names").cloned().unwrap_or("Prices|Check".into());
+            let (a, b) = names.split_once('|').unwrap_or(("Prices", "Check"));
+            viz::lagsteps(&prices, &steps, &ticks, (a, b), &title)
+        }
         "afterhike" => {
             // 인상기 뒤 근원물가: 이 명령의 csv가 물가 지수(월), --cycles "YYYY-MM|YYYY-MM;…"(첫 인상 달|마지막 인상 달, 끝이 비면 진행 중),
             // --groups "이름|1967,1972;이름|1994"(줄 순서와 묶음 머리), --window 정점 찾는 달 수 최대(기본 48, 다음 인상기 첫 달 전까지로 줄인다),
@@ -3084,6 +3105,7 @@ fn with_meta(j: String, cmd: &str, path: &str, o: &HashMap<String, String>) -> S
         "windows" => "For each lookback (last n years to the latest observation): lowest and highest value, median, the latest value, and the share of observations below the latest value.",
         "shares" => "Stacked shares per year from a date,bucket,share file (one month per year, --month), buckets stacked bottom to top in the order given; the last bucket in orange.",
         "condbars" => "Pairs from cond (change in x over n months against the percent change in the main series, or the monthly payment with --payment) grouped by the x change; each bar is the share of pairs in which the main series fell; the latest pair is not counted.",
+        "lagsteps" => "A price index and a payment that rises once a year by a set percentage, both set to 100 in the first month; the payment is a step line that moves only in the month each raise takes effect, and months when the price index is above the payment are shaded.",
         "afterhike" => "For each Fed hiking cycle (first and last hike month given), the 12-month change in the price index from the first hike: its highest value within the window (capped before the next cycle's first hike), counted as a peak only if it rose at least --min-rise points above the first-hike level, and the month it first fell back to that level; bars mark the months the Fed was raising; a cycle under way shows the latest value.",
         "signbars" => "Each month's average gap between two rates as a bar: above zero when the first rate is higher, below when lower; counts of months on each side.",
         "levelgap" => "Each week as a dot: the higher rate across, the gap between the two rates up; chosen periods colored, with each period's average gap.",

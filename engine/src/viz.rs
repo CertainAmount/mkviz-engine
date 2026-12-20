@@ -4231,6 +4231,61 @@ pub fn worklines(series: &[(String, Vec<(i64, f64)>)], steps: &[(i64, f64)], tic
     s
 }
 
+/// 계단과 선: 해마다 한 번 오르는 돈(계단, 파랑)과 달마다 오르는 물가(선, 주황)를 시작 달 = 100으로 같이 그린다.
+/// 물가가 계단보다 위인 달은 옅은 주황으로 칠한다(그동안 같은 돈으로 덜 산다). 끝에 두 값 이름표, 아래 해 눈금.
+pub fn lagsteps(prices: &[(i64, f64)], steps: &[(i64, f64)], ticks: &[(i64, String)], names: (&str, &str), title: &str) -> String {
+    let (orange, gap) = ("#eb6834", "#fde4d6");
+    if prices.len() < 2 || steps.is_empty() { return format!("{}</svg>", head(title)); }
+    let d0 = prices[0].0; let d1 = prices.last().unwrap().0;
+    let lvl = |d: i64| steps.iter().filter(|s| s.0 <= d).last().map(|s| s.1).unwrap_or(steps[0].1);
+    let all: Vec<f64> = prices.iter().map(|p| p.1).chain(steps.iter().filter(|s| s.0 <= d1).map(|s| s.1)).collect();
+    let lo0 = all.iter().cloned().fold(f64::MAX, f64::min); let hi0 = all.iter().cloned().fold(f64::MIN, f64::max);
+    let st = [2.0, 5.0, 10.0, 20.0, 25.0, 50.0].iter().cloned().find(|s| (hi0 - lo0) / s <= 5.0).unwrap_or(50.0);
+    let (lo, hi) = ((lo0 / st).floor() * st, (hi0 / st).ceil() * st);
+    let (l, r, t, b) = (40.0, 112.0, T + 30.0, 30.0);
+    let x = |d: i64| l + (d - d0) as f64 / (d1 - d0).max(1) as f64 * (W - l - r);
+    let y = |v: f64| t + (hi - v) / (hi - lo).max(1e-9) * (H - t - b);
+    let mut s = head(title);
+    let mut v = lo;
+    while v <= hi + 1e-9 {
+        let _ = write!(s, "<line x1=\"{l}\" x2=\"{:.1}\" y1=\"{:.1}\" y2=\"{:.1}\" stroke=\"#eef2f7\"/><text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"end\" fill=\"{INK}\" font-size=\"13\">{v:.0}</text>", W - r, y(v), y(v), l - 4.0, y(v) + 4.0);
+        v += st;
+    }
+    for w in prices.windows(2) {
+        let (a, c) = (w[0], w[1]); let sl = lvl(a.0);
+        if a.1 > sl + 1e-9 {
+            let _ = write!(s, "<polygon points=\"{:.1},{:.1} {:.1},{:.1} {:.1},{:.1} {:.1},{:.1}\" fill=\"{gap}\"/>", x(a.0), y(sl), x(a.0), y(a.1), x(c.0), y(c.1.max(sl)), x(c.0), y(sl));
+        }
+    }
+    let mut pts = String::new();
+    let mut cur = lvl(d0); let _ = write!(pts, "{:.1},{:.1}", x(d0), y(cur));
+    for (d, v) in steps.iter().filter(|s| s.0 > d0 && s.0 <= d1) { let _ = write!(pts, " {:.1},{:.1} {:.1},{:.1}", x(*d), y(cur), x(*d), y(*v)); cur = *v; }
+    let _ = write!(pts, " {:.1},{:.1}", x(d1), y(cur));
+    let _ = write!(s, "<polyline points=\"{pts}\" fill=\"none\" stroke=\"{BLUE}\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/>");
+    let line: Vec<String> = prices.iter().map(|p| format!("{:.1},{:.1}", x(p.0), y(p.1))).collect();
+    let _ = write!(s, "<polyline points=\"{}\" fill=\"none\" stroke=\"{orange}\" stroke-width=\"2\" stroke-linejoin=\"round\"/>", line.join(" "));
+    let (pe, se) = (prices.last().unwrap().1, cur);
+    let (mut yp, mut ys) = (y(pe), y(se));
+    if (yp - ys).abs() < 18.0 { if yp < ys { ys = yp + 18.0 } else { yp = ys + 18.0 } }
+    let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" fill=\"{orange}\" font-size=\"13\" font-weight=\"600\">{} {pe:.0}</text>", W - r + 6.0, yp + 4.0, names.0.replace('&', "&amp;"));
+    let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" fill=\"{BLUE}\" font-size=\"13\" font-weight=\"600\">{} {se:.0}</text>", W - r + 6.0, ys + 4.0, names.1.replace('&', "&amp;"));
+    let _ = write!(s, "<rect x=\"{l}\" y=\"{:.1}\" width=\"14\" height=\"10\" fill=\"{gap}\"/><text x=\"{:.1}\" y=\"{:.1}\" fill=\"{INK}\" font-size=\"13\">prices ahead of the check</text>", t - 22.0, l + 20.0, t - 13.0);
+    for (d, lab) in ticks { let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"middle\" fill=\"{INK}\" font-size=\"13\">{lab}</text>", x(*d), H - 8.0); }
+    s.push_str("</svg>");
+    s
+}
+
+#[cfg(test)]
+mod lagsteps_test {
+    #[test]
+    fn steps_line_and_gap() {
+        let p: Vec<(i64, f64)> = (0..24).map(|m| (m * 30, 100.0 + m as f64 * 0.6)).collect();
+        let st = vec![(0, 100.0), (360, 105.0)];
+        let svg = super::lagsteps(&p, &st, &[(0, "2021".into())], ("Prices", "Check"), "t");
+        assert!(svg.contains("Prices 114") && svg.contains("Check 105") && svg.contains("prices ahead of the check") && svg.contains("#fde4d6"));
+    }
+}
+
 /// 인상기 뒤 물가: 줄마다 한 인상기. 0달 = 첫 인상 달, 파란 막대 = 연준이 올린 기간(진행 중이면 점선과 지금 값),
 /// 주황 점 = 첫 인상 때보다 min_rise 넘게 오른 근원물가 정점('시작 → 정점'), 빈 원 = 정점 뒤 시작 수준으로 돌아온 달(없으면 화살표),
 /// 정점이 없으면(1포인트 안에서 움직임) 회색 글자로 '시작, within a point'. 묶음 머리줄(이름)로 줄을 가른다.
