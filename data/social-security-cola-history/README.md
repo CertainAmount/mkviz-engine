@@ -114,6 +114,11 @@ How big has each Social Security cost-of-living adjustment been, and has the che
 - 2026 Medicare Trustees Report, Table III.C2, https://www.cms.gov/oact/tr/2026
 - CMS 2027 Part B premium notice, https://public-inspection.federalregister.gov/2026-23601.pdf
 
+## 2027 in dollars (added 2026-12-20)
+- SSA estimate as reported (CPA Practice Advisor, Oct. 14, 2026): average retired worker benefit $2,095 → $2,170 (+$75/month).
+- Part B standard premium $202.90 → $209.40 (+$6.50; Federal Register 2026-23601). Raise left after the premium for a typical enrollee: $68.50.
+- The 8.0% R-CPI-E gap since Dec 1982 (unrounded 7.96%) applied to $2,170 ≈ $174 a month. Illustration only: the average 2027 check is not a 1982 benefit carried forward.
+
 ## Charts
 
 Run from the repository root after `cd engine && cargo build --release && cd ..`.
