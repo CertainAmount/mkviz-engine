@@ -4405,7 +4405,7 @@ pub fn projected(actual: &[(f64, f64)], paths: &[(Vec<(f64, f64)>, u8)], latest_
     if let Some((pts, _)) = paths.iter().rev().find(|p| p.1 == 2) {
         let _ = write!(s, "<polyline points=\"{}\" fill=\"none\" stroke=\"{DARK}\" stroke-width=\"2\" stroke-dasharray=\"4 3\"/>", poly(pts));
         // 연말 점은 다음 해 눈금 바로 앞에 놓여 '그다음 해'로 읽혔다(콜드 리드 2026-12-22): 점마다 해를 적는다
-        for p in pts.iter().skip(1) { let _ = write!(s, "<circle cx=\"{:.1}\" cy=\"{:.1}\" r=\"3.5\" fill=\"{DARK}\" stroke=\"#fff\" stroke-width=\"1.2\"/><text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"middle\" fill=\"{DARK}\" font-size=\"11\">{}</text>", x(p.0), y(p.1), x(p.0), y(p.1) + 16.0, p.0.floor() as i64); }
+        for p in pts.iter().skip(1) { let _ = write!(s, "<circle cx=\"{:.1}\" cy=\"{:.1}\" r=\"3.5\" fill=\"{DARK}\" stroke=\"#fff\" stroke-width=\"1.2\"/><text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"middle\" fill=\"{DARK}\" font-size=\"12\">{}</text>", x(p.0), y(p.1), x(p.0), y(p.1) + 17.0, p.0.floor() as i64); }
         if let Some(e) = pts.last() {
             let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"end\" fill=\"{DARK}\" font-size=\"12\" font-weight=\"600\">{}</text>", x(e.0), y(pts.iter().map(|p| p.1).fold(f64::MIN, f64::max)) - 12.0, latest_label.replace('&', "&amp;").replace("{v}", &format!("{:.1}%", e.1)));
         }
