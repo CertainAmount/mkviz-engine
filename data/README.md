@@ -123,6 +123,7 @@
 | [wait-for-mortgage-rates-to-drop](https://mkviz.com/wait-for-mortgage-rates-to-drop/) | [wait-payment](wait-for-mortgage-rates-to-drop/wait-payment.csv) | condbars | fred_CSUSHPINSA.csv, fred_MORTGAGE30US.csv |
 | [will-mortgage-rates-go-down](https://mkviz.com/will-mortgage-rates-go-down/) | [rate-forecast-hits](will-mortgage-rates-go-down/rate-forecast-hits.csv) | hits | fred_DGS10.csv, spf_tbond_median.csv |
 | [will-mortgage-rates-go-down](https://mkviz.com/will-mortgage-rates-go-down/) | [rate-forecasts](will-mortgage-rates-go-down/rate-forecasts.csv) | hedgehog | fred_DGS10.csv, spf_tbond_median.csv |
+| [will-mortgage-rates-go-down](https://mkviz.com/will-mortgage-rates-go-down/) | [fed-projected-paths](will-mortgage-rates-go-down/fed-projected-paths.csv) | projected | fomc_sep_fedfunds_median.csv, fred_DFEDTARL.csv, fred_DFEDTARU.csv |
 | [yield-curve-inversion](https://mkviz.com/yield-curve-inversion/) | [yc-measures](yield-curve-inversion/yc-measures.csv) | lights | fred_DGS1.csv, fred_DGS10.csv, fred_T10Y2Y.csv, fred_USREC.csv |
 | [yield-curve-inversion](https://mkviz.com/yield-curve-inversion/) | [yc-lead](yield-curve-inversion/yc-lead.csv) | lead | fred_DGS1.csv, fred_DGS10.csv, fred_USREC.csv |
 | [yield-curve-inversion](https://mkviz.com/yield-curve-inversion/) | [yc-rounds](yield-curve-inversion/yc-rounds.csv) | rounds | fred_DGS1.csv, fred_DGS10.csv, fred_USREC.csv |

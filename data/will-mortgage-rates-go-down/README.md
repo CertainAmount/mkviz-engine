@@ -69,6 +69,45 @@ Since the Sept. 17, 2026 hike the rate has gone from 6.95% to 7.21%.
 
 **Other forecasts (reported):** Fannie Mae's November 12, 2026 outlook has the 30-year rate averaging about 7.2% in 2027 (its October outlook said 7.5%); the MBA's October forecast has it at 7.1-7.2%; the lowest in The Mortgage Reports' roundup is Goldman Sachs at 6.4%. The spread, about 0.8 point, is about one typical miss of the SPF year-ahead forecast. Those are mortgage-rate forecasts; we score only the SPF because it has a public record back to 1992 in one file.
 
+### Update, Dec. 22, 2026: projections two and three years out
+
+**Question.** Readers searching "interest rate projections for the next 5 years" and "will mortgage rates go down in the next 5 years" find the Fed's own projections and multi-year forecasts. How have those done two and three years out?
+
+**Definitions.**
+- Fed projection: the median of FOMC participants' projections of the federal funds rate at the end of each year, from the Summary of Economic Projections (Table 1, memo line), December releases only (one a year, so windows don't overlap). Medians have been published since late 2015, so the December releases from 2015 to 2025 are the full set: 11.
+- Actual: the midpoint of the Fed's target range on the last day with data in the target year (FRED DFEDTARU and DFEDTARL). 2026 counts as settled: the Dec. 9 decision was the year's last scheduled meeting and the series has values after it (Dec. 16).
+- Forecasters' multi-year forecast: the Survey of Professional Forecasters median for the 10-year Treasury yield's annual average, columns TBONDC (two years ahead) and TBONDD (three years ahead), fourth-quarter surveys. Those columns start in 2009, so the three-year set is the 14 fourth-quarter surveys from 2009 to 2022 (target years 2012-2025).
+- Call and outcome: the projection for the target year minus the same release's value for its own year; the actual value in the target year minus the actual value in the release year; moves within 0.125 point count as no change. Miss: projection minus actual.
+- Re-scan: every December SEP from 2015 to 2026 was read from federalreserve.gov (fomcprojtabl pages); none dropped. Every fourth-quarter SPF survey with TBONDC/TBONDD values was kept.
+
+**Data.** `data/macro/fomc_sep_fedfunds_median.csv` (made, year, value; 2015-2026 December releases), `data/macro/spf_tbond_annual_q4.csv` (fourth-quarter surveys, TBONDA-TBONDD), FRED DFEDTARU/DFEDTARL through Dec. 16, 2026, DGS10 through Dec. 17, 2026.
+
+**Method (engine `projections`, new this update).**
+
+```
+./engine/target/release/mkviz-engine projections data/macro/fred_DFEDTARU.csv --lower data/macro/fred_DFEDTARL.csv --file data/macro/fomc_sep_fedfunds_median.csv
+./engine/target/release/mkviz-engine projections data/macro/fred_DGS10.csv --actual avg --file data/macro/spf_tbond_annual_q4.csv
+./engine/target/release/mkviz-engine figure projected data/macro/fred_DFEDTARU.csv --lower data/macro/fred_DFEDTARL.csv --file data/macro/fomc_sep_fedfunds_median.csv --headline "Three years out, off by 2.3 points (median)" --out fed-projected-paths.svg
+```
+
+**Results.**
+
+| Years ahead | Fed's rate projection: median miss | Fed: direction right | Forecasters' 10-year: median miss | Forecasters: direction right |
+|---|---|---|---|---|
+| 1 | 0.28 points | 7 of 9 | 0.48 (annual average; 0.84 by the quarter measure above) | 19 of 28 |
+| 2 | 1.05 points | 6 of 9 | 1.13 points | 6 of 13 |
+| 3 | 2.28 points | 6 of 8 | 1.55 points | 7 of 14 |
+
+- The miss roughly doubles with each extra year for the Fed's projections. The biggest: December 2021 projected 2.1% for the end of 2024 (actual 4.375%); December 2020 projected 0.1% for the end of 2023 (actual 5.375%); December 2017 and 2018 projected 3.1% for 2020 and 2021 (actual 0.125%).
+- December 2025 projected 3.4% for the end of 2026; the year ended at 4.125% after hikes in September and December, the wrong direction.
+- All 14 three-year forecasts of the 10-year yield called a rise; 7 came true. The same upward lean as the one-year record.
+- December 2026 projections: +4.6% (2027), +4.1% (2028), +3.6% (2029), longer run +3.4%; September 2026 had +4.1% for 2027. Forecasters (Nov. 16, 2026): 10-year average +4.88% (2027), +4.59% (2028), +4.46% (2029).
+- Mortgage arithmetic: the 2029 10-year forecast plus the median gap since 1971 gives about +6.1%; plus this week's gap, about +6.7%. A three-year forecast's median miss (1.55 points point) on a 400,000-dollar loan at 7.21% moves the payment by about $406 down or $432 up a month.
+
+**Limits.** Eleven December releases and 14 surveys are small sets; 2015-2025 includes a pandemic and the fastest hiking run since the 1980s, both of which made multi-year projections look worse than in a calm decade. The Fed's medians are not a policy commitment; each participant projects under their own view of appropriate policy. The SPF's multi-year columns are annual averages, not year-end values, so they aren't directly comparable with the Fed's year-end projections.
+
+**Sources.** Federal Reserve, Summary of Economic Projections, December releases 2015-2026 (e.g. https://www.federalreserve.gov/monetarypolicy/fomcprojtabl20261209.htm, https://www.federalreserve.gov/monetarypolicy/fomcprojtabl20251210.htm); Philadelphia Fed SPF median TBOND file (TBONDA-TBONDD); FRED DFEDTARU, DFEDTARL, DGS10.
+
 ### Limits
 - The SPF forecasts the 10-year yield, not mortgage rates; the gap can move the mortgage rate on its own.
 - Survey medians, not any one forecaster; individual forecasters can do better or worse.
@@ -109,5 +148,13 @@ Drawn from market prices we don't redistribute; the chart data is in the CSV.
 Data: [rate-forecasts.csv](rate-forecasts.csv) · settings: [rate-forecasts.json](rate-forecasts.json)
 
 ![rate-forecasts](rate-forecasts.svg)
+
+Drawn from market prices we don't redistribute; the chart data is in the CSV.
+
+## fed-projected-paths
+
+Data: [fed-projected-paths.csv](fed-projected-paths.csv) · settings: [fed-projected-paths.json](fed-projected-paths.json)
+
+![fed-projected-paths](fed-projected-paths.svg)
 
 Drawn from market prices we don't redistribute; the chart data is in the CSV.

@@ -1463,6 +1463,39 @@ fn figure_cmd(frame: &str, path: &str, o: &HashMap<String, String>) -> Result<St
             let band = o.get("band").and_then(|b| b.split_once('|')).and_then(|(r, l)| { let (a, z) = r.split_once(',')?; Some((a.parse().ok()?, z.parse().ok()?, l)) });
             viz::hits(&ys, o.get("per-row").and_then(|v| v.parse().ok()).unwrap_or(12), band, &title)
         }
+        "projected" => {
+            // 여러 해 앞 전망의 길: 실제(월말 값) 선 위에 전망마다 '낸 날 → 해마다 전망' 꺾은선. projections와 같은 --file --actual --lower.
+            // 지난 발표는 파랑, 아직 결과가 없는 마지막 발표는 검은 점선. [--latest-label "…{v}" --headline "…" --names "길,실제,마지막"]
+            let rows = projection_rows(path, o)?;
+            let from_day = rows.iter().filter_map(|r| series::day_number(&r.made)).min().unwrap_or(0);
+            let mut monthly: Vec<(f64, f64)> = Vec::new();
+            let mut src = pts.clone();
+            if let Some(lo) = o.get("lower") {
+                let low: HashMap<String, f64> = series::load(lo)?.into_iter().map(|p| (p.date, p.value)).collect();
+                src.retain(|p| low.contains_key(&p.date));
+                for p in src.iter_mut() { p.value = (p.value + low[&p.date]) / 2.0; }
+            }
+            let xd = |d: &str| -> f64 { let y: f64 = d[..4].parse().unwrap_or(0.0); let m: f64 = d[5..7].parse().unwrap_or(1.0); let dd: f64 = d[8..10].parse().unwrap_or(1.0); y + (m - 1.0) / 12.0 + (dd - 1.0) / 365.0 };
+            for p in src.iter().filter(|p| p.day >= from_day) {
+                match monthly.last_mut() { Some(l) if (l.0 * 12.0).floor() == (xd(&p.date) * 12.0).floor() => { l.1 = p.value; } _ => monthly.push((xd(&p.date), p.value)) }
+            }
+            if let Some(lp) = src.last() { monthly.push((xd(&lp.date), lp.value)); }
+            let avg = o.get("actual").map(String::as_str) == Some("avg");
+            let ty = |y: i64| if avg { y as f64 + 0.5 } else { y as f64 + 1.0 - 1e-3 };
+            let mut made: Vec<String> = rows.iter().map(|r| r.made.clone()).collect(); made.dedup();
+            let mut paths: Vec<(Vec<(f64, f64)>, u8)> = Vec::new();
+            csv = String::from("made,year,projected,actual,state\n");
+            for m in &made {
+                let rs: Vec<&PRow> = rows.iter().filter(|r| &r.made == m).collect();
+                let mut line = vec![(xd(m), rs[0].now)];
+                line.extend(rs.iter().map(|r| (ty(r.year), r.proj)));
+                let first = rs.iter().min_by_key(|r| r.year).unwrap();
+                let st = match first.then { Some(t) => if t > first.proj + 1e-9 { 1u8 } else { 0u8 }, None => 2u8 };
+                for r in &rs { csv.push_str(&format!("{m},{},{},{},{}\n", r.year, r.proj, r.then.map(|v| v.to_string()).unwrap_or_default(), ["lower_or_equal", "higher", "open"][st as usize])); }
+                paths.push((line, st));
+            }
+            viz::projected(&monthly, &paths, o.get("latest-label").map(String::as_str).unwrap_or("Latest projection"), o.get("names").map(String::as_str).unwrap_or("Projected path,Actual,Newest projection"), o.get("headline").map(String::as_str).unwrap_or(""), &title)
+        }
         "hedgehog" => {
             // 예측 고슴도치: 실제 분기 평균 선 위에 조사마다 '그때 값 → n분기 뒤 예상' 짧은 선. --file 예측 csv --now TBOND2 --ahead-col TBOND6 --ahead 4 [--from 1992 --latest-label "…"]
             // 방향을 맞힌 예측은 파랑, 틀린 예측은 주황, 결과가 아직 없는 마지막 예측은 검은 점선
@@ -2417,6 +2450,86 @@ fn forecasts_cmd(path: &str, o: &HashMap<String, String>) -> Result<String, Stri
         done.len(), up - up_rose, up_rose + down_fell, up + down, num(med), list.join(",")))
 }
 
+/// 여러 해 앞 전망(2026-12-22 대출 금리 전망 글 갱신): 파일 머리 made,year,value — made 날짜에 낸 year 해의 전망.
+/// 실제는 --actual end(그해 마지막 값, 연준 점도표처럼 연말 기준) 또는 avg(연평균, SPF 연간 10년 국채). --lower csv면 위·아래 범위의 가운데.
+/// now = 낸 해(made 연도)에 대한 그 전망 자체의 값(그해 추정), base = 그해 실제. 방향은 전망(year) - now, 결과는 실제(year) - base, 둘 다 --flat(기본 0.125) 안이면 제자리.
+pub struct PRow { pub made: String, pub my: i64, pub year: i64, pub now: f64, pub proj: f64, pub base: Option<f64>, pub then: Option<f64> }
+
+pub fn projection_rows(path: &str, o: &HashMap<String, String>) -> Result<Vec<PRow>, String> {
+    let mut pts = series::load(path)?;
+    if let Some(lo) = o.get("lower") {
+        let low: HashMap<String, f64> = series::load(lo)?.into_iter().map(|p| (p.date, p.value)).collect();
+        pts.retain(|p| low.contains_key(&p.date));
+        for p in pts.iter_mut() { p.value = (p.value + low[&p.date]) / 2.0; }
+    }
+    let last = pts.last().map(|p| p.date.clone()).ok_or("빈 계열")?;
+    let avg_mode = o.get("actual").map(String::as_str) == Some("avg");
+    let actual = |y: i64| -> Option<f64> {
+        let ys = format!("{y}");
+        let inyr: Vec<f64> = pts.iter().filter(|p| p.date.starts_with(&ys)).map(|p| p.value).collect();
+        if inyr.is_empty() { return None; }
+        if avg_mode {
+            // 연평균은 해가 끝나야(다음 해 값이 있어야) 확정
+            if last.as_str() < format!("{}-01-01", y + 1).as_str() { return None; }
+            Some(inyr.iter().sum::<f64>() / inyr.len() as f64)
+        } else {
+            // 연말 값: 그해 12월 값이 있으면 확정(마지막 회의 뒤), 그 해 마지막 값
+            if last.as_str() < format!("{y}-12-01").as_str() { return None; }
+            inyr.last().copied()
+        }
+    };
+    let file = o.get("file").ok_or("--file 전망 csv(made,year,value)가 필요")?;
+    let text = std::fs::read_to_string(file).map_err(|e| format!("{file}: {e}"))?;
+    let mut lines = text.lines();
+    let head: Vec<String> = lines.next().ok_or("빈 파일")?.split(',').map(|h| h.trim().to_lowercase()).collect();
+    let col = |n: &str| head.iter().position(|h| h == n).ok_or(format!("열 {n} 없음"));
+    let (cm, cy, cv) = (col("made")?, col("year")?, col("value")?);
+    let mut raw: Vec<(String, i64, f64)> = Vec::new();
+    for l in lines {
+        let c: Vec<&str> = l.split(',').collect();
+        let (Some(m), Some(y), Some(v)) = (c.get(cm).map(|x| x.trim().to_string()), c.get(cy).and_then(|x| x.trim().parse::<i64>().ok()), c.get(cv).and_then(|x| x.trim().parse::<f64>().ok())) else { continue };
+        raw.push((m, y, v));
+    }
+    let mut rows = Vec::new();
+    for (m, y, v) in &raw {
+        let my: i64 = m.get(..4).and_then(|x| x.parse().ok()).ok_or("made 날짜")?;
+        if *y <= my { continue; }
+        let Some(now) = raw.iter().find(|r| &r.0 == m && r.1 == my).map(|r| r.2) else { continue };
+        rows.push(PRow { made: m.clone(), my, year: *y, now, proj: *v, base: actual(my), then: actual(*y) });
+    }
+    if rows.is_empty() { return Err("맞댈 전망이 없음".into()); }
+    Ok(rows)
+}
+
+fn projections_cmd(path: &str, o: &HashMap<String, String>) -> Result<String, String> {
+    let rows = projection_rows(path, o)?;
+    let flat = opt_f(o, "flat", 0.125);
+    let sign = |d: f64| if d > flat { 1 } else if d < -flat { -1 } else { 0 };
+    let hmax = rows.iter().map(|r| r.year - r.my).max().unwrap_or(1);
+    let mut out = Vec::new();
+    for h in 1..=hmax {
+        let done: Vec<&PRow> = rows.iter().filter(|r| r.year - r.my == h && r.base.is_some() && r.then.is_some()).collect();
+        let (mut up, mut down, mut fl, mut right, mut above) = (0, 0, 0, 0, 0);
+        let (mut abs, mut signed) = (Vec::new(), Vec::new());
+        let mut list = Vec::new();
+        for r in &done {
+            let (b, t) = (r.base.unwrap(), r.then.unwrap());
+            let call = sign(r.proj - r.now);
+            let got = sign(t - b);
+            match call { 1 => up += 1, -1 => down += 1, _ => fl += 1 }
+            if call != 0 && call == got { right += 1; }
+            if t > r.proj { above += 1; }
+            abs.push((r.proj - t).abs()); signed.push(r.proj - t);
+            list.push(format!("{{\"made\":{},\"year\":{},\"now\":{},\"projected\":{},\"actual_base\":{},\"actual\":{},\"call\":{},\"outcome\":{},\"right\":{}}}",
+                s(&r.made), r.year, num(Some(r.now)), num(Some(r.proj)), num(Some(b)), num(Some(t)), s(["down", "flat", "up"][(call + 1) as usize]), s(["down", "flat", "up"][(got + 1) as usize]), call != 0 && call == got));
+        }
+        out.push(format!("{{\"horizon_years\":{h},\"n\":{},\"called_up\":{up},\"called_down\":{down},\"called_flat\":{fl},\"direction_right\":{right},\"direction_called\":{},\"actual_above_projection\":{above},\"median_abs_miss\":{},\"median_miss\":{},\"rows\":[{}]}}",
+            done.len(), up + down, num(stats::median(&abs)), num(stats::median(&signed)), list.join(",")));
+    }
+    let open: Vec<String> = rows.iter().filter(|r| r.then.is_none()).map(|r| format!("{{\"made\":{},\"year\":{},\"now\":{},\"projected\":{}}}", s(&r.made), r.year, num(Some(r.now)), num(Some(r.proj)))).collect();
+    Ok(format!("{{\"flat_band\":{flat},\"horizons\":[{}],\"open\":[{}]}}", out.join(","), open.join(",")))
+}
+
 fn booms_cmd(spec: &str, o: &HashMap<String, String>) -> Result<String, String> {
     let w: usize = o.get("window").and_then(|v| v.parse().ok()).unwrap_or(16);
     let rise = opt_f(o, "rise", 0.40);
@@ -3111,6 +3224,8 @@ fn with_meta(j: String, cmd: &str, path: &str, o: &HashMap<String, String>) -> S
         "levelgap" => "Each week as a dot: the higher rate across, the gap between the two rates up; chosen periods colored, with each period's average gap.",
         "spread" => "Two rates on the same dates: the upper and lower lines, the gap between them shaded, and the gap in percentage points marked on chosen dates.",
         "diverge" => "Values given on the command line: one bar per row from a zero line, falls to the left in orange, rises to the right (the highlighted row in blue).",
+        "projections" => "Each projection made on a date for the end of a later year (or that year's average, with --actual avg) against what happened. Horizon = target year minus the year the projection was made. The call is the projection minus the same release's estimate for its own year; the outcome is the actual value in the target year minus the actual value in the year the projection was made; moves within the flat band (default 0.125 point) count as no change. Miss = projection minus actual. A target year counts as settled once the series has a value in its December (year-end) or in the next year (average).",
+        "projected" => "Actual month-end value as a line; each release's projected path drawn in blue from its date through its projections for later year-ends (mid-year for annual averages); the newest release, whose outcome has not arrived, in dashed black.",
         "hits" => "One dot per survey (one survey a year with --quarter): blue when the actual average moved the way the forecast did, orange when it did not, a hollow ring for a forecast of no change, a dashed ring when the outcome has not arrived; the headline counts forecasts that called a direction.",
         "hedgehog" => "Actual quarterly average as a line; each survey's forecast drawn as a short line from its current-quarter estimate to its forecast n quarters ahead; blue when the actual average then moved the way the forecast did, orange when it did not, dashed black for the newest forecast whose outcome has not arrived.",
         "boomfalls" => "Values given on the command line (from booms): one row per kind of investment, one dot per finished boom at the largest fall from its top within the horizon; dots past the dashed threshold are orange, others blue; a dashed gray ring at zero marks a row whose current boom has not finished; the right column counts booms that fell past the threshold.",
@@ -3170,6 +3285,7 @@ fn main() {
         ("around", Some(p), _) => around_cmd(p, &opt).map(|j| with_meta(j, cmd, p, &opt)),
         ("spikes", Some(p), _) => spikes_cmd(p, &opt).map(|j| with_meta(j, cmd, p, &opt)),
         ("leadlag", Some(p), _) => leadlag_cmd(p, &opt).map(|j| with_meta(j, cmd, p, &opt)),
+        ("projections", Some(p), _) => projections_cmd(p, &opt).map(|j| with_meta(j, cmd, p, &opt)),
         ("forecasts", Some(p), _) => forecasts_cmd(p, &opt).map(|j| with_meta(j, cmd, p, &opt)),
         ("booms", Some(p), _) => booms_cmd(p, &opt).map(|j| with_meta(j, cmd, p.split(';').next().unwrap_or(p).split('=').nth(1).unwrap_or(p).split('@').next().unwrap_or(p), &opt)),
         ("recession-prob", Some(p), _) => recession_cmd(p, &opt).map(|j| with_meta(j, cmd, p, &opt)),
@@ -3438,5 +3554,25 @@ mod booms_test {
         // 앞 붐이 꺾이는 중(1.6 → 1.25 → 1.5)인 꼬리는 새 붐이 아니다: 새 붐의 최저는 꺾인 뒤의 점에서만
         let k = run_w("mkviz_booms_tail.csv", &[1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.5, 1.6, 1.25, 1.45, 1.2, 1.2, 1.2, 1.2, 1.2, 1.2], "3", "6");
         assert!(k.contains("\"n\":1,"), "{k}");
+    }
+}
+
+#[cfg(test)]
+mod projections_tests {
+    #[test]
+    fn scores_year_end_projections_by_horizon() {
+        let dir = std::env::temp_dir().join("mkviz_projections_test");
+        std::fs::create_dir_all(&dir).unwrap();
+        let (a, f) = (dir.join("a.csv"), dir.join("f.csv"));
+        // 실제 연말 값: 2015 0.4, 2016 0.6, 2017 1.4, 2018 2.4 (2019는 12월 값이 없어 미확정)
+        std::fs::write(&a, "date,value\n2015-12-31,0.4\n2016-12-31,0.6\n2017-12-31,1.4\n2018-12-31,2.4\n2019-06-30,2.4\n").unwrap();
+        std::fs::write(&f, "made,year,value\n2015-12-16,2015,0.4\n2015-12-16,2016,1.4\n2015-12-16,2017,2.4\n2016-12-14,2016,0.6\n2016-12-14,2017,1.4\n2016-12-14,2019,2.9\n").unwrap();
+        let mut o = std::collections::HashMap::new();
+        o.insert("file".to_string(), f.to_string_lossy().to_string());
+        let j = super::projections_cmd(a.to_str().unwrap(), &o).unwrap();
+        // 1년: 2015→2016 오른다 했고 0.2 올라 맞힘(미스 0.8), 2016→2017 맞힘(미스 0); 2년: 2015→2017 맞힘, 미스 1.0; 2016→2019는 미확정
+        assert!(j.contains("\"horizon_years\":1,\"n\":2,\"called_up\":2,\"called_down\":0,\"called_flat\":0,\"direction_right\":2"), "{j}");
+        assert!(j.contains("\"horizon_years\":2,\"n\":1"), "{j}");
+        assert!(j.contains("\"open\":[{\"made\":\"2016-12-14\",\"year\":2019"), "{j}");
     }
 }

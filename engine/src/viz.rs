@@ -4364,3 +4364,72 @@ mod afterhike_test {
         assert!(svg.contains(">3.3 → 11.9%<") && svg.contains("never rose a point above 2.8%") && svg.contains("now 2.9% (started 2.6%)") && svg.contains(">Above 3%<"));
     }
 }
+
+/// 여러 해 앞 전망의 길(2026-12-22 대출 금리 전망 글 갱신): 실제 선 위에 발표마다 꺾은선 하나.
+/// paths: (점들(소수 연도, 값), 상태 0 1년 뒤 실제가 전망 이하 / 1 전망보다 높음 / 2 아직). names: "파랑,주황,실제"
+pub fn projected(actual: &[(f64, f64)], paths: &[(Vec<(f64, f64)>, u8)], latest_label: &str, names: &str, headline: &str, title: &str) -> String {
+    const DARK: &str = "#0f172a";
+    let allx = actual.iter().map(|p| p.0).chain(paths.iter().flat_map(|p| p.0.iter().map(|q| q.0)));
+    let (x0, x1) = allx.fold((f64::MAX, f64::MIN), |(a, b), v| (a.min(v), b.max(v)));
+    let (x0, x1) = (x0.floor(), x1.ceil());
+    let ally = actual.iter().map(|p| p.1).chain(paths.iter().flat_map(|p| p.0.iter().map(|q| q.1)));
+    let (lo, hi) = ally.fold((f64::MAX, f64::MIN), |(a, b), v| (a.min(v), b.max(v)));
+    let (lo, hi) = (lo.floor().max(0.0), hi.ceil());
+    let (l, r, t, b) = (34.0, 14.0, T + 26.0, 46.0);
+    let x = |v: f64| l + (v - x0) / (x1 - x0).max(1.0) * (W - l - r);
+    let y = |v: f64| t + (hi - v) / (hi - lo).max(0.1) * (H - t - b);
+    let mut s = head(title);
+    let step = if hi - lo > 6.0 { 2.0 } else { 1.0 };
+    let mut v = lo;
+    while v <= hi + 1e-9 {
+        let _ = write!(s, "<line x1=\"{l}\" x2=\"{:.1}\" y1=\"{:.1}\" y2=\"{:.1}\" stroke=\"#eef2f7\"/><text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"end\" fill=\"{INK}\" font-size=\"12\">{}%</text>", W - r, y(v), y(v), l - 6.0, y(v) + 4.0, v);
+        v += step;
+    }
+    let span = x1 - x0;
+    let every = if span > 24.0 { 10 } else if span > 10.0 { 4 } else { 2 };
+    let mut yr = x0 as i64;
+    while yr as f64 <= x1 {
+        if yr % every == 0 { let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"middle\" fill=\"{INK}\" font-size=\"12\">{yr}</text>", x(yr as f64), H - b + 16.0); }
+        yr += 1;
+    }
+    let poly = |pts: &[(f64, f64)]| pts.iter().map(|p| format!("{:.1},{:.1}", x(p.0), y(p.1))).collect::<Vec<_>>().join(" ");
+    // 지난 발표는 한 색(파랑): 결론은 '실제 선에서 멀어지는 길'이지 길마다의 판정이 아니다(색 하나 더하면 읽을 것만 는다)
+    for (pts, _) in paths.iter().filter(|p| p.1 < 2) {
+        let _ = write!(s, "<polyline points=\"{}\" fill=\"none\" stroke=\"{BLUE}\" stroke-width=\"1.8\" stroke-linejoin=\"round\" opacity=\"0.75\"/>", poly(pts));
+        for p in pts.iter().skip(1) { let _ = write!(s, "<circle cx=\"{:.1}\" cy=\"{:.1}\" r=\"2.4\" fill=\"{BLUE}\" opacity=\"0.85\"/>", x(p.0), y(p.1)); }
+    }
+    let _ = write!(s, "<polyline points=\"{}\" fill=\"none\" stroke=\"{DARK}\" stroke-width=\"2.4\" stroke-linejoin=\"round\"/>", poly(actual));
+    if !headline.is_empty() {
+        let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"end\" fill=\"{DARK}\" font-size=\"14\" font-weight=\"600\">{}</text>", W - r, t - 4.0, headline.replace('&', "&amp;"));
+    }
+    if let Some((pts, _)) = paths.iter().rev().find(|p| p.1 == 2) {
+        let _ = write!(s, "<polyline points=\"{}\" fill=\"none\" stroke=\"{DARK}\" stroke-width=\"2\" stroke-dasharray=\"4 3\"/>", poly(pts));
+        // 연말 점은 다음 해 눈금 바로 앞에 놓여 '그다음 해'로 읽혔다(콜드 리드 2026-12-22): 점마다 해를 적는다
+        for p in pts.iter().skip(1) { let _ = write!(s, "<circle cx=\"{:.1}\" cy=\"{:.1}\" r=\"3.5\" fill=\"{DARK}\" stroke=\"#fff\" stroke-width=\"1.2\"/><text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"middle\" fill=\"{DARK}\" font-size=\"11\">{}</text>", x(p.0), y(p.1), x(p.0), y(p.1) + 16.0, p.0.floor() as i64); }
+        if let Some(e) = pts.last() {
+            let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"end\" fill=\"{DARK}\" font-size=\"12\" font-weight=\"600\">{}</text>", x(e.0), y(pts.iter().map(|p| p.1).fold(f64::MIN, f64::max)) - 12.0, latest_label.replace('&', "&amp;").replace("{v}", &format!("{:.1}%", e.1)));
+        }
+    }
+    let nm: Vec<&str> = names.split(',').collect();
+    let ly = H - 10.0;
+    let mut lx = 12.0;
+    for (c, lab, dash) in [(BLUE, nm.first().copied().unwrap_or(""), false), (DARK, nm.get(1).copied().unwrap_or(""), false), (DARK, nm.get(2).copied().unwrap_or(""), true)] {
+        if lab.is_empty() { continue; }
+        let _ = write!(s, "<line x1=\"{lx:.1}\" x2=\"{:.1}\" y1=\"{:.1}\" y2=\"{:.1}\" stroke=\"{c}\" stroke-width=\"2\"{}/><text x=\"{:.1}\" y=\"{ly:.1}\" fill=\"{INK}\" font-size=\"12\">{}</text>", lx + 14.0, ly - 4.0, ly - 4.0, if dash { " stroke-dasharray=\"4 3\"" } else { "" }, lx + 18.0, lab.replace('&', "&amp;"));
+        lx += 26.0 + lab.len() as f64 * 6.0;
+    }
+    s.push_str("</svg>");
+    s
+}
+
+#[cfg(test)]
+mod projected_tests {
+    #[test]
+    fn draws_past_paths_actual_and_latest() {
+        let actual = vec![(2015.9, 0.4), (2016.9, 0.6), (2017.9, 1.4)];
+        let paths = vec![(vec![(2015.96, 0.4), (2016.999, 1.4), (2017.999, 2.4)], 0u8), (vec![(2016.96, 0.6), (2017.999, 1.4)], 1u8), (vec![(2017.96, 1.4), (2018.999, 2.1)], 2u8)];
+        let svg = super::projected(&actual, &paths, "Latest: {v}", "Past,Actual,Newest", "Off by 1 point", "t");
+        assert!(svg.contains("#2563eb") && svg.contains("stroke-dasharray=\"4 3\""));
+        assert!(svg.contains(">Latest: 2.1%<") && svg.contains(">2018<") && svg.contains(">Off by 1 point<") && svg.contains(">Newest<") && svg.ends_with("</svg>"));
+    }
+}
