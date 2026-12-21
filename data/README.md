@@ -97,6 +97,8 @@
 | [is-inflation-going-down](https://mkviz.com/is-inflation-going-down/) | [inflation-rebounds](is-inflation-going-down/inflation-rebounds.csv) | rebounds | fred_CPIAUCSL.csv, fred_CPILFESL.csv |
 | [jobs-report-revisions](https://mkviz.com/jobs-report-revisions/) | [jobs-revisions-years](jobs-report-revisions/jobs-revisions-years.csv) | years | bls_ces_first.csv, bls_ces_third.csv, fred_USREC.csv |
 | [jumbo-mortgage-rates-history](https://mkviz.com/jumbo-mortgage-rates-history/) | [jumbo-signbars](jumbo-mortgage-rates-history/jumbo-signbars.csv) | signbars | fred_OBMMIC30YF.csv, fred_OBMMIJUMBO30YF.csv |
+| [medicare-part-b-premium-history](https://mkviz.com/medicare-part-b-premium-history/) | [partb-trustees-paths](medicare-part-b-premium-history/partb-trustees-paths.csv) | projected | medicare_partb_premium.csv, trustees_partb_premium_projections.csv |
+| [medicare-part-b-premium-history](https://mkviz.com/medicare-part-b-premium-history/) | [partb-yearly-change](medicare-part-b-premium-history/partb-yearly-change.csv) | yearchange | medicare_partb_premium.csv |
 | [stocks-after-midterm-elections](https://mkviz.com/stocks-after-midterm-elections/) | [nasdaq-after-midterms](stocks-after-midterm-elections/nasdaq-after-midterms.csv) | fan | fred_NASDAQCOM.csv |
 | [stocks-after-midterm-elections](https://mkviz.com/stocks-after-midterm-elections/) | [midterm-cases](stocks-after-midterm-elections/midterm-cases.csv) | cases |  |
 | [stocks-after-midterm-elections](https://mkviz.com/stocks-after-midterm-elections/) | [midterm-vs-other-years](stocks-after-midterm-elections/midterm-vs-other-years.csv) | strips | index_gspc_long.csv |

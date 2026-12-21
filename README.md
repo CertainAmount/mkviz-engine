@@ -6,15 +6,15 @@ The calculation engine and chart data behind [MKViz](https://mkviz.com), a blog 
 
 Every number in an MKViz article that comes from our own calculation is produced by this engine, and every chart's data is published here so anyone can check it.
 
-![Social Security COLA History by Year: Has It Kept Up With Prices?](data/social-security-cola-history/cola-check-vs-prices.svg)
+![Medicare Part B Premium History by Year, and How Far Ahead You Can Plan It](data/medicare-part-b-premium-history/partb-trustees-paths.svg)
 
 **Latest articles**
 
+- [Medicare Part B Premium History by Year, and How Far Ahead You Can Plan It](https://mkviz.com/medicare-part-b-premium-history/) · [data](data/medicare-part-b-premium-history/)
 - [Social Security COLA History by Year: Has It Kept Up With Prices?](https://mkviz.com/social-security-cola-history/) · [data](data/social-security-cola-history/)
 - [Do Fed Rate Hikes Lower Inflation? Slowly, and Fast Drops Cost Jobs](https://mkviz.com/fed-rates-and-inflation/) · [data](data/fed-rates-and-inflation/)
 - [Jumbo Mortgage Rates History: Higher or Lower Than Conventional?](https://mkviz.com/jumbo-mortgage-rates-history/) · [data](data/jumbo-mortgage-rates-history/)
 - [15-Year Mortgage Rates History: Why the 30-Year Gap Is So Wide](https://mkviz.com/15-year-mortgage-rates-history/) · [data](data/15-year-mortgage-rates-history/)
-- [Is Food Cheaper Than It Used to Be? Yes, Except at $7.25](https://mkviz.com/is-food-more-affordable/) · [data](data/is-food-more-affordable/)
 
 ## What's here
 

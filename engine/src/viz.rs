@@ -1215,6 +1215,11 @@ pub fn years(rows: &[(i32, f64, bool)], suffix: &str, marks: usize, last: usize,
 
 /// years와 같은 막대, 음영의 뜻만 바꾼다(starts: 기록 근처에서 시작한 해, 2026-12-15 금값 보유 기간)
 pub fn years_with(rows: &[(i32, f64, bool)], suffix: &str, marks: usize, last: usize, dec: usize, title: &str, shade: &str, shade_tip: &str, neg: &str) -> String {
+    years_noted(rows, suffix, marks, last, dec, title, shade, shade_tip, neg, &[])
+}
+
+/// notes: 해마다 까닭 이름표("2016: hold-harmless"). 주면 자동 이름표(가장 큰 하락·상승) 대신 이것만 단다(2026-12-22 Part B 보험료: 막대 위에 원인을 적자는 설계 검토)
+pub fn years_noted(rows: &[(i32, f64, bool)], suffix: &str, marks: usize, last: usize, dec: usize, title: &str, shade: &str, shade_tip: &str, neg: &str, notes: &[(i32, String)]) -> String {
     const ORANGE: &str = "#eb6834";
     // 값이 NaN인 해 = 자료 없음(자리만 두고 n/a, 2026-11-30 메모리 가격: 공시에 수치가 없는 해)
     let lo = rows.iter().map(|r| r.1).filter(|v| v.is_finite()).fold(0.0, f64::min);
@@ -1271,6 +1276,32 @@ pub fn years_with(rows: &[(i32, f64, bool)], suffix: &str, marks: usize, last: u
             let _ = write!(s, "<text x=\"{xr:.1}\" y=\"{:.1}\" text-anchor=\"end\" fill=\"{BLUE}\" font-size=\"13\" font-weight=\"600\">{l}</text>", top - 8.0 - (lines.len() - 1 - k) as f64 * 16.0);
         }
     }
+    let marks = if notes.is_empty() { marks } else { 0 };
+    // 이름표끼리 가로로 겹치면(같은 쪽) 한 줄씩 비켜 쌓는다
+    let mut placed: Vec<(f64, f64, f64)> = Vec::new(); // (왼쪽, 오른쪽, y)
+    for (yr, note) in notes {
+        let Some(i) = rows.iter().position(|r| r.0 == *yr && r.1.is_finite()) else { continue };
+        let v = rows[i].1;
+        let tw = note.chars().count() as f64 * 7.4;
+        let cx = x(i) + bw / 2.0;
+        let (anchor, l0) = if cx + tw / 2.0 > W - R { ("end", x(i) + bw - tw) } else if cx - tw / 2.0 < lw { ("start", x(i)) } else { ("middle", cx - tw / 2.0) };
+        let up = v >= 0.0;
+        // 이름표가 가로로 덮는 막대들 위(아래)로: 옆 막대를 가로지르지 않게
+        let under = |k: usize| x(k) + bw > l0 && x(k) < l0 + tw && rows[k].1.is_finite();
+        let mut ly = if up { (0..rows.len()).filter(|&k| under(k)).map(|k| y(rows[k].1.max(0.0))).fold(y(v), f64::min) - 6.0 }
+                     else { (0..rows.len()).filter(|&k| under(k)).map(|k| y(rows[k].1.min(0.0))).fold(y(v), f64::max) + 15.0 };
+        loop {
+            let hit = placed.iter().any(|&(a, b, py)| l0 < b + 6.0 && a < l0 + tw + 6.0 && (py - ly).abs() < 15.0);
+            if !hit { break; }
+            ly += if up { -16.0 } else { 16.0 };
+        }
+        placed.push((l0, l0 + tw, ly));
+        // 이름표가 막대에서 떨어지면 가는 선으로 잇는다
+        let (bt, lb) = if up { (y(v), ly + 3.0) } else { (y(v), ly - 12.0) };
+        if (bt - lb).abs() > 2.0 { let _ = write!(s, "<line x1=\"{cx:.1}\" x2=\"{cx:.1}\" y1=\"{:.1}\" y2=\"{:.1}\" stroke=\"{GRAY}\" stroke-width=\"1\"/>", if up { bt - 2.0 } else { bt + 2.0 }, lb); }
+        let ax = match anchor { "end" => x(i) + bw, "start" => x(i), _ => cx };
+        let _ = write!(s, "<text x=\"{ax:.1}\" y=\"{ly:.1}\" text-anchor=\"{anchor}\" fill=\"{INK}\" font-size=\"13\" font-weight=\"600\">{}</text>", note.replace('&', "&amp;"));
+    }
     let mut low: Vec<usize> = (0..rows.len()).filter(|&i| rows[i].1 < 0.0 && rows[i].1.is_finite()).collect();
     low.sort_by(|&a, &b| rows[a].1.partial_cmp(&rows[b].1).unwrap());
     let mut picked: Vec<usize> = low.into_iter().take(marks).collect();
@@ -1286,7 +1317,7 @@ pub fn years_with(rows: &[(i32, f64, bool)], suffix: &str, marks: usize, last: u
     }
     // 가장 큰 상승이 가장 큰 하락보다 크면 그 막대 위에도 이름표(2026-11-30)
     if let Some(i) = (0..rows.len()).filter(|&i| rows[i].1.is_finite() && rows[i].1 > 0.0).max_by(|&a, &b| rows[a].1.partial_cmp(&rows[b].1).unwrap()) {
-        if rows[i].1 > -lo.min(0.0) {
+        if notes.is_empty() && rows[i].1 > -lo.min(0.0) {
             let anchor = if x(i) > W - 70.0 { "end" } else { "middle" };
             let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"{anchor}\" fill=\"{INK}\" font-size=\"13\" font-weight=\"600\">{} {plus}{:.dec$}{suffix}</text>", if anchor == "end" { x(i) + bw } else { x(i) + bw / 2.0 }, y(rows[i].1) - 6.0, rows[i].0, rows[i].1);
         }
@@ -4368,21 +4399,28 @@ mod afterhike_test {
 /// 여러 해 앞 전망의 길(2026-12-22 대출 금리 전망 글 갱신): 실제 선 위에 발표마다 꺾은선 하나.
 /// paths: (점들(소수 연도, 값), 상태 0 1년 뒤 실제가 전망 이하 / 1 전망보다 높음 / 2 아직). names: "파랑,주황,실제"
 pub fn projected(actual: &[(f64, f64)], paths: &[(Vec<(f64, f64)>, u8)], latest_label: &str, names: &str, headline: &str, title: &str) -> String {
+    projected_unit(actual, paths, latest_label, names, headline, false, true, title)
+}
+
+/// usd: 축과 마지막 값을 달러로(2026-12-22 Part B 보험료: Trustees 보고서 전망 채점), 눈금은 값 폭에 맞춰 50·100달러
+/// point_years: 마지막 발표의 점마다 해 표시(끄면 점만, 2026-12-22 Part B: 지난 경로와 겹쳐 읽혔다)
+pub fn projected_unit(actual: &[(f64, f64)], paths: &[(Vec<(f64, f64)>, u8)], latest_label: &str, names: &str, headline: &str, usd: bool, point_years: bool, title: &str) -> String {
     const DARK: &str = "#0f172a";
     let allx = actual.iter().map(|p| p.0).chain(paths.iter().flat_map(|p| p.0.iter().map(|q| q.0)));
     let (x0, x1) = allx.fold((f64::MAX, f64::MIN), |(a, b), v| (a.min(v), b.max(v)));
     let (x0, x1) = (x0.floor(), x1.ceil());
     let ally = actual.iter().map(|p| p.1).chain(paths.iter().flat_map(|p| p.0.iter().map(|q| q.1)));
     let (lo, hi) = ally.fold((f64::MAX, f64::MIN), |(a, b), v| (a.min(v), b.max(v)));
-    let (lo, hi) = (lo.floor().max(0.0), hi.ceil());
-    let (l, r, t, b) = (34.0, 14.0, T + 26.0, 46.0);
+    let step = if usd { if hi - lo > 300.0 { 100.0 } else { 50.0 } } else if hi.ceil() - lo.floor().max(0.0) > 6.0 { 2.0 } else { 1.0 };
+    let (lo, hi) = if usd { ((lo / step).floor() * step, (hi / step).ceil() * step) } else { (lo.floor().max(0.0), hi.ceil()) };
+    let (l, r, t, b) = (if usd { 42.0 } else { 34.0 }, 14.0, T + 26.0, 46.0);
     let x = |v: f64| l + (v - x0) / (x1 - x0).max(1.0) * (W - l - r);
     let y = |v: f64| t + (hi - v) / (hi - lo).max(0.1) * (H - t - b);
     let mut s = head(title);
-    let step = if hi - lo > 6.0 { 2.0 } else { 1.0 };
+    let fmt = |v: f64| if usd { format!("${v}") } else { format!("{v}%") };
     let mut v = lo;
     while v <= hi + 1e-9 {
-        let _ = write!(s, "<line x1=\"{l}\" x2=\"{:.1}\" y1=\"{:.1}\" y2=\"{:.1}\" stroke=\"#eef2f7\"/><text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"end\" fill=\"{INK}\" font-size=\"12\">{}%</text>", W - r, y(v), y(v), l - 6.0, y(v) + 4.0, v);
+        let _ = write!(s, "<line x1=\"{l}\" x2=\"{:.1}\" y1=\"{:.1}\" y2=\"{:.1}\" stroke=\"#eef2f7\"/><text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"end\" fill=\"{INK}\" font-size=\"12\">{}</text>", W - r, y(v), y(v), l - 6.0, y(v) + 4.0, fmt(v));
         v += step;
     }
     let span = x1 - x0;
@@ -4405,9 +4443,9 @@ pub fn projected(actual: &[(f64, f64)], paths: &[(Vec<(f64, f64)>, u8)], latest_
     if let Some((pts, _)) = paths.iter().rev().find(|p| p.1 == 2) {
         let _ = write!(s, "<polyline points=\"{}\" fill=\"none\" stroke=\"{DARK}\" stroke-width=\"2\" stroke-dasharray=\"4 3\"/>", poly(pts));
         // 연말 점은 다음 해 눈금 바로 앞에 놓여 '그다음 해'로 읽혔다(콜드 리드 2026-12-22): 점마다 해를 적는다
-        for p in pts.iter().skip(1) { let _ = write!(s, "<circle cx=\"{:.1}\" cy=\"{:.1}\" r=\"3.5\" fill=\"{DARK}\" stroke=\"#fff\" stroke-width=\"1.2\"/><text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"middle\" fill=\"{DARK}\" font-size=\"12\">{}</text>", x(p.0), y(p.1), x(p.0), y(p.1) + 17.0, p.0.floor() as i64); }
+        for p in pts.iter().skip(1) { let _ = write!(s, "<circle cx=\"{:.1}\" cy=\"{:.1}\" r=\"3.5\" fill=\"{DARK}\" stroke=\"#fff\" stroke-width=\"1.2\"/><text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"middle\" fill=\"{DARK}\" font-size=\"12\">{}</text>", x(p.0), y(p.1), x(p.0), y(p.1) + 17.0, if point_years { (p.0.floor() as i64).to_string() } else { String::new() }); }
         if let Some(e) = pts.last() {
-            let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"end\" fill=\"{DARK}\" font-size=\"12\" font-weight=\"600\">{}</text>", x(e.0), y(pts.iter().map(|p| p.1).fold(f64::MIN, f64::max)) - 12.0, latest_label.replace('&', "&amp;").replace("{v}", &format!("{:.1}%", e.1)));
+            let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"end\" fill=\"{DARK}\" font-size=\"12\" font-weight=\"600\">{}</text>", x(e.0), y(pts.iter().map(|p| p.1).fold(f64::MIN, f64::max)) - 12.0, latest_label.replace('&', "&amp;").replace("{v}", &if usd { format!("${:.2}", e.1) } else { format!("{:.1}%", e.1) }));
         }
     }
     let nm: Vec<&str> = names.split(',').collect();
@@ -4416,7 +4454,7 @@ pub fn projected(actual: &[(f64, f64)], paths: &[(Vec<(f64, f64)>, u8)], latest_
     for (c, lab, dash) in [(BLUE, nm.first().copied().unwrap_or(""), false), (DARK, nm.get(1).copied().unwrap_or(""), false), (DARK, nm.get(2).copied().unwrap_or(""), true)] {
         if lab.is_empty() { continue; }
         let _ = write!(s, "<line x1=\"{lx:.1}\" x2=\"{:.1}\" y1=\"{:.1}\" y2=\"{:.1}\" stroke=\"{c}\" stroke-width=\"2\"{}/><text x=\"{:.1}\" y=\"{ly:.1}\" fill=\"{INK}\" font-size=\"12\">{}</text>", lx + 14.0, ly - 4.0, ly - 4.0, if dash { " stroke-dasharray=\"4 3\"" } else { "" }, lx + 18.0, lab.replace('&', "&amp;"));
-        lx += 26.0 + lab.len() as f64 * 6.0;
+        lx += 34.0 + lab.len() as f64 * 6.4;
     }
     s.push_str("</svg>");
     s
@@ -4425,11 +4463,20 @@ pub fn projected(actual: &[(f64, f64)], paths: &[(Vec<(f64, f64)>, u8)], latest_
 #[cfg(test)]
 mod projected_tests {
     #[test]
+    fn noted_years_label_causes_not_extremes() {
+        let rows = vec![(2020, 5.0, false), (2021, 15.0, false), (2022, -3.0, false), (2023, 4.0, false)];
+        let svg = super::years_noted(&rows, "%", 3, 0, 0, "t", "", "", "", &[(2021, "2021: drug cushion".into()), (2022, "2022: unused".into())]);
+        assert!(svg.contains(">2021: drug cushion<") && svg.contains(">2022: unused<") && !svg.contains(">2021 +15%<"), "{svg}");
+    }
+
+    #[test]
     fn draws_past_paths_actual_and_latest() {
         let actual = vec![(2015.9, 0.4), (2016.9, 0.6), (2017.9, 1.4)];
         let paths = vec![(vec![(2015.96, 0.4), (2016.999, 1.4), (2017.999, 2.4)], 0u8), (vec![(2016.96, 0.6), (2017.999, 1.4)], 1u8), (vec![(2017.96, 1.4), (2018.999, 2.1)], 2u8)];
         let svg = super::projected(&actual, &paths, "Latest: {v}", "Past,Actual,Newest", "Off by 1 point", "t");
         assert!(svg.contains("#2563eb") && svg.contains("stroke-dasharray=\"4 3\""));
         assert!(svg.contains(">Latest: 2.1%<") && svg.contains(">2018<") && svg.contains(">Off by 1 point<") && svg.contains(">Newest<") && svg.ends_with("</svg>"));
+        let usd = super::projected_unit(&[(2012.9, 99.9), (2013.9, 104.9)], &[(vec![(2012.5, 99.9), (2013.999, 109.1), (2014.999, 112.1)], 2u8)], "2014: {v}", "Past,Actual,Newest", "", true, true, "t");
+        assert!(usd.contains(">$100<") && usd.contains(">2014: $112.10<"), "{usd}");
     }
 }

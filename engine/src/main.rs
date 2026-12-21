@@ -1466,7 +1466,9 @@ fn figure_cmd(frame: &str, path: &str, o: &HashMap<String, String>) -> Result<St
         "projected" => {
             // 여러 해 앞 전망의 길: 실제(월말 값) 선 위에 전망마다 '낸 날 → 해마다 전망' 꺾은선. projections와 같은 --file --actual --lower.
             // 지난 발표는 파랑, 아직 결과가 없는 마지막 발표는 검은 점선. [--latest-label "…{v}" --headline "…" --names "길,실제,마지막"]
-            let rows = projection_rows(path, o)?;
+            let mut rows = projection_rows(path, o)?;
+            // --horizon n: 발표마다 n해 앞까지만 그린다(보고서마다 9해씩이면 길이 겹쳐 읽히지 않는다)
+            if let Some(h) = o.get("horizon").and_then(|v| v.parse::<i64>().ok()) { rows.retain(|r| r.year - r.my <= h); }
             let from_day = rows.iter().filter_map(|r| series::day_number(&r.made)).min().unwrap_or(0);
             let mut monthly: Vec<(f64, f64)> = Vec::new();
             let mut src = pts.clone();
@@ -1481,7 +1483,7 @@ fn figure_cmd(frame: &str, path: &str, o: &HashMap<String, String>) -> Result<St
             }
             if let Some(lp) = src.last() { monthly.push((xd(&lp.date), lp.value)); }
             let avg = o.get("actual").map(String::as_str) == Some("avg");
-            let ty = |y: i64| if avg { y as f64 + 0.5 } else { y as f64 + 1.0 - 1e-3 };
+            let ty = |y: i64| if avg || o.contains_key("annual") { y as f64 + 0.5 } else { y as f64 + 1.0 - 1e-3 };
             let mut made: Vec<String> = rows.iter().map(|r| r.made.clone()).collect(); made.dedup();
             let mut paths: Vec<(Vec<(f64, f64)>, u8)> = Vec::new();
             csv = String::from("made,year,projected,actual,state\n");
@@ -1490,11 +1492,13 @@ fn figure_cmd(frame: &str, path: &str, o: &HashMap<String, String>) -> Result<St
                 let mut line = vec![(xd(m), rs[0].now)];
                 line.extend(rs.iter().map(|r| (ty(r.year), r.proj)));
                 let first = rs.iter().min_by_key(|r| r.year).unwrap();
-                let st = match first.then { Some(t) => if t > first.proj + 1e-9 { 1u8 } else { 0u8 }, None => 2u8 };
+                // 마지막 발표는 아직 결과가 안 난 해가 하나라도 있으면 점선(첫 해가 이미 정해져도, 2026-12-22 보험료)
+                let newest = Some(m) == made.last();
+                let st = if newest && rs.iter().any(|r| r.then.is_none()) { 2u8 } else { match first.then { Some(t) => if t > first.proj + 1e-9 { 1u8 } else { 0u8 }, None => 2u8 } };
                 for r in &rs { csv.push_str(&format!("{m},{},{},{},{}\n", r.year, r.proj, r.then.map(|v| v.to_string()).unwrap_or_default(), ["lower_or_equal", "higher", "open"][st as usize])); }
                 paths.push((line, st));
             }
-            viz::projected(&monthly, &paths, o.get("latest-label").map(String::as_str).unwrap_or("Latest projection"), o.get("names").map(String::as_str).unwrap_or("Projected path,Actual,Newest projection"), o.get("headline").map(String::as_str).unwrap_or(""), &title)
+            viz::projected_unit(&monthly, &paths, o.get("latest-label").map(String::as_str).unwrap_or("Latest projection"), o.get("names").map(String::as_str).unwrap_or("Projected path,Actual,Newest projection"), o.get("headline").map(String::as_str).unwrap_or(""), o.get("unit").map(String::as_str) == Some("usd"), !o.contains_key("no-point-years"), &title)
         }
         "hedgehog" => {
             // 예측 고슴도치: 실제 분기 평균 선 위에 조사마다 '그때 값 → n분기 뒤 예상' 짧은 선. --file 예측 csv --now TBOND2 --ahead-col TBOND6 --ahead 4 [--from 1992 --latest-label "…"]
@@ -2102,7 +2106,11 @@ fn figure_cmd(frame: &str, path: &str, o: &HashMap<String, String>) -> Result<St
             let rec = flag_years(o)?;
             let ys: Vec<(i32, f64, bool)> = ys.into_iter().map(|(y, v, _)| (y, v, rec.contains(&y))).collect();
             csv = format!("year,value_pct\n{}", ys.iter().map(|(y, v, _)| if v.is_finite() { format!("{y},{v:.2}\n") } else { format!("{y},\n") }).collect::<String>());
-            if o.contains_key("flag") || o.contains_key("neg") {
+            // --notes "2016|2016: hold-harmless;…": 막대마다 까닭 이름표(2026-12-22 Part B 보험료)
+            let notes: Vec<(i32, String)> = o.get("notes").map(|n| n.split(';').filter_map(|x| x.split_once('|')).filter_map(|(y, l)| Some((y.trim().parse().ok()?, l.trim().to_string()))).collect()).unwrap_or_default();
+            if !notes.is_empty() {
+                viz::years_noted(&ys, o.get("suffix").map(String::as_str).unwrap_or("%"), 0, o.get("label-last").and_then(|v| v.parse().ok()).unwrap_or(0), o.get("decimals").and_then(|v| v.parse().ok()).unwrap_or(0), &title, "", "", o.get("neg").map(String::as_str).unwrap_or(""), &notes)
+            } else if o.contains_key("flag") || o.contains_key("neg") {
                 viz::years_with(&ys, o.get("suffix").map(String::as_str).unwrap_or("%"), o.get("marks").and_then(|v| v.parse().ok()).unwrap_or(3), o.get("label-last").and_then(|v| v.parse().ok()).unwrap_or(0), o.get("decimals").and_then(|v| v.parse().ok()).unwrap_or(0), &title, "recession years", "recession", o.get("neg").map(String::as_str).unwrap_or(""))
             } else {
             viz::years(&ys, o.get("suffix").map(String::as_str).unwrap_or("%"), o.get("marks").and_then(|v| v.parse().ok()).unwrap_or(3), o.get("label-last").and_then(|v| v.parse().ok()).unwrap_or(0), o.get("decimals").and_then(|v| v.parse().ok()).unwrap_or(0), &title)
@@ -2468,6 +2476,8 @@ pub fn projection_rows(path: &str, o: &HashMap<String, String>) -> Result<Vec<PR
         let ys = format!("{y}");
         let inyr: Vec<f64> = pts.iter().filter(|p| p.date.starts_with(&ys)).map(|p| p.value).collect();
         if inyr.is_empty() { return None; }
+        // --annual: 해마다 값이 하나뿐인 계열(정해진 연 보험료 등)은 그 해 값이 있으면 확정
+        if o.contains_key("annual") { return inyr.last().copied(); }
         if avg_mode {
             // 연평균은 해가 끝나야(다음 해 값이 있어야) 확정
             if last.as_str() < format!("{}-01-01", y + 1).as_str() { return None; }
@@ -3225,7 +3235,7 @@ fn with_meta(j: String, cmd: &str, path: &str, o: &HashMap<String, String>) -> S
         "spread" => "Two rates on the same dates: the upper and lower lines, the gap between them shaded, and the gap in percentage points marked on chosen dates.",
         "diverge" => "Values given on the command line: one bar per row from a zero line, falls to the left in orange, rises to the right (the highlighted row in blue).",
         "projections" => "Each projection made on a date for the end of a later year (or that year's average, with --actual avg) against what happened. Horizon = target year minus the year the projection was made. The call is the projection minus the same release's estimate for its own year; the outcome is the actual value in the target year minus the actual value in the year the projection was made; moves within the flat band (default 0.125 point) count as no change. Miss = projection minus actual. A target year counts as settled once the series has a value in its December (year-end) or in the next year (average).",
-        "projected" => "Actual month-end value as a line; each release's projected path drawn in blue from its date through its projections for later year-ends (mid-year for annual averages); the newest release, whose outcome has not arrived, in dashed black.",
+        "projected" => "Actual month-end value as a line; each release's projected path drawn in blue from its date through its projections for later year-ends (mid-year for annual averages); the newest release, whose outcome has not arrived, in dashed black. With --unit usd the axis is in dollars.",
         "hits" => "One dot per survey (one survey a year with --quarter): blue when the actual average moved the way the forecast did, orange when it did not, a hollow ring for a forecast of no change, a dashed ring when the outcome has not arrived; the headline counts forecasts that called a direction.",
         "hedgehog" => "Actual quarterly average as a line; each survey's forecast drawn as a short line from its current-quarter estimate to its forecast n quarters ahead; blue when the actual average then moved the way the forecast did, orange when it did not, dashed black for the newest forecast whose outcome has not arrived.",
         "boomfalls" => "Values given on the command line (from booms): one row per kind of investment, one dot per finished boom at the largest fall from its top within the horizon; dots past the dashed threshold are orange, others blue; a dashed gray ring at zero marks a row whose current boom has not finished; the right column counts booms that fell past the threshold.",
