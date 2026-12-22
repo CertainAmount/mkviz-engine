@@ -93,6 +93,7 @@ mod cycles;
 mod episodes;
 mod events;
 mod fit;
+mod floors;
 mod bond;
 mod breadth;
 mod together;
@@ -182,6 +183,63 @@ fn drawdowns(path: &str, o: &HashMap<String, String>) -> Result<String, String> 
         s(&pts[0].date)
     );
     Ok(j)
+}
+
+/// floors <연방 최저임금 csv> --states "AL,AK,…" --rates "dir/fred_STTMINWG{}.csv" --jobs "dir/fred_{}NAN.csv" --cpi <csv> --from 1968 --to 2027 [--at "1968=2,1972=2"] [--next "2027:CA=17.40,…"]
+/// 주 파일이 없으면 그 주는 자기 법이 없는 것으로 본다(연방 적용).
+fn floors_load(path: &str, o: &HashMap<String, String>) -> Result<(Vec<(String, f64)>, Vec<floors::Row>, Vec<(String, f64, f64, f64, i32)>), String> {
+    type M = std::collections::BTreeMap<String, f64>;
+    let monthly = |f: &str| -> Result<M, String> { Ok(series::load(f)?.into_iter().map(|p| (p.date[..7].to_string(), p.value)).collect()) };
+    let need = |k: &str| o.get(k).ok_or(format!("--{k} 가 필요"));
+    let (fed, cpi) = (monthly(path)?, monthly(need("cpi")?)?);
+    // --next: 자료에 없는 해, 또는 1월 1일 값이 아닌 해를 바로잡는 값. 해마다 ';'로 나눈다("2021:VA=7.25;2027:CA=17.40,FL=15")
+    let next: Vec<(i32, std::collections::BTreeMap<String, f64>)> = o.get("next").map(|v| v.split(';').filter_map(|x| x.split_once(':')).filter_map(|(y, r)| Some((y.trim().parse().ok()?, r.split(',').filter_map(|x| x.split_once('=')).filter_map(|(a, b)| Some((a.trim().to_string(), b.trim().parse().ok()?))).collect()))).collect()).unwrap_or_default();
+    let (rt, jb) = (need("rates")?, need("jobs")?);
+    let mut st = Vec::new();
+    for n in need("states")?.split(',').map(str::trim).filter(|n| !n.is_empty()) {
+        let f = rt.replace("{}", n);
+        let mut rates: std::collections::BTreeMap<i32, f64> = if std::path::Path::new(&f).exists() { series::load(&f)?.into_iter().filter_map(|p| Some((p.date[..4].parse().ok()?, p.value))).collect() } else { Default::default() };
+        for (y, m) in &next { if let Some(v) = m.get(n) { rates.insert(*y, *v); } }
+        st.push(floors::State { name: n.to_string(), rates, jobs: monthly(&jb.replace("{}", n))? });
+    }
+    let real = floors::real(&fed, &cpi);
+    let peak = real.iter().map(|p| p.1).fold(0.0_f64, f64::max);
+    let at = o.get("at").map(|v| v.split(',').filter_map(|x| x.split_once('=')).filter_map(|(a, b)| Some((a.trim().parse().ok()?, b.trim().parse().ok()?))).collect()).unwrap_or_default();
+    let yr = |k: &str, d: i32| o.get(k).and_then(|v| v[..4.min(v.len())].parse().ok()).unwrap_or(d);
+    let rows = floors::rows(&fed, &cpi, &st, yr("from", 1968)..=yr("to", 2026), &at, peak);
+    Ok((real, rows, floors::freezes(&fed, &cpi)))
+}
+
+fn floors_cmd(path: &str, o: &HashMap<String, String>) -> Result<String, String> {
+    let (real, rows, fr) = floors_load(path, o)?;
+    let pk = real.iter().fold(&real[0], |a, p| if p.1 > a.1 { p } else { a });
+    let now = real.last().unwrap();
+    // 지금보다 실질 값이 낮았던 마지막 달(지금 묶인 구간 앞에서)
+    let start = fr.last().map(|f| f.0.clone()).unwrap_or_default();
+    let lower = real.iter().filter(|p| p.0 < start && p.1 < now.1).next_back();
+    let rs: Vec<String> = rows.iter().map(|r| format!("{{\"year\":{},\"month\":{},\"federal\":{},\"average\":{},\"federal_real\":{},\"average_real\":{},\"above\":{},\"jobs_above\":{},\"average_above\":{},\"at_peak\":[{}]}}", r.year, s(&r.month), num(Some(r.federal)), num(Some(r.average)), num(Some(r.federal_real)), num(Some(r.average_real)), r.above, num(Some(r.jobs_above)), num(Some(r.average_above)), r.at_peak.iter().map(|n| s(n)).collect::<Vec<_>>().join(","))).collect();
+    let fs: Vec<String> = fr.iter().map(|f| format!("{{\"raised\":{},\"rate\":{},\"real_at_raise\":{},\"real_at_end\":{},\"lost\":{},\"months\":{}}}", s(&f.0), num(Some(f.1)), num(Some(f.2)), num(Some(f.3)), num(Some(1.0 - f.3 / f.2)), f.4)).collect();
+    Ok(format!("{{\"peak\":{{\"month\":{},\"real\":{}}},\"now\":{{\"month\":{},\"real\":{}}},\"last_lower\":{},\"rows\":[{}],\"freezes\":[{}]}}", s(&pk.0), num(Some(pk.1)), s(&now.0), num(Some(now.1)), lower.map_or("null".into(), |p| format!("{{\"month\":{},\"real\":{}}}", s(&p.0), num(Some(p.1)))), rs.join(","), fs.join(",")))
+}
+
+/// 따라가는 금리가 첫 변화 전날 값에서 움직인 만큼을 첫 변화부터 해 단위로(climbs --follower)
+fn since_first(f: &[series::Point], start: i64, years: f64) -> Vec<(f64, f64)> {
+    let Some(base) = f.iter().filter(|p| p.day < start).last().map(|p| p.value) else { return Vec::new() };
+    let mut out = vec![(0.0, 0.0)];
+    out.extend(f.iter().filter(|p| p.day >= start && (p.day - start) as f64 <= years * 365.25).map(|p| ((p.day - start) as f64 / 365.25, p.value - base)));
+    out
+}
+
+#[cfg(test)]
+mod since_first_test {
+    #[test]
+    fn measures_from_the_day_before_the_first_move() {
+        let p = |d: &str, v: f64| super::series::Point { date: d.into(), day: super::series::day_number(d).unwrap(), value: v };
+        let f = [p("2022-02-01", 0.15), p("2022-03-01", 0.16), p("2022-04-01", 0.20), p("2024-04-01", 1.0)];
+        let r = super::since_first(&f, super::series::day_number("2022-03-17").unwrap(), 1.0);
+        assert_eq!(r.len(), 2);
+        assert!((r[1].1 - 0.04).abs() < 1e-9 && r[1].0 > 0.0);
+    }
 }
 
 /// --splice <옛 계열 csv>가 있으면 옛 계열을 앞에 이어 붙인다(series::splice).
@@ -1427,10 +1485,18 @@ fn figure_cmd(frame: &str, path: &str, o: &HashMap<String, String>) -> Result<St
             let since = o.get("since").cloned().unwrap_or_default();
             let cs: Vec<cycles::Cycle> = cycles::cycles(&pts).into_iter().filter(|c| c.up == up && c.start >= since && c.moves >= o.get("min-moves").and_then(|v| v.parse().ok()).unwrap_or(1)).collect();
             let labels: Vec<String> = o.get("labels").map(|v| v.split(',').map(String::from).collect()).unwrap_or_else(|| cs.iter().map(|c| c.start[..4].to_string()).collect());
-            let lines: Vec<(String, Vec<(f64, f64)>)> = cs.iter().zip(labels.iter()).map(|(c, n)| (n.clone(), cycles::steps(c, &pts).into_iter().map(|(t, v)| (t, if up { v } else { -v })).collect())).collect();
+            // --follower 옛.csv,새.csv: 정책 금리 대신 따라가는 금리(은행 평균 CD)가 첫 변화 전날에서 얼마나 움직였나를 같은 축에(2026-12-22 CD 글: 첫 석 달은 늘 조금)
+            let lines: Vec<(String, Vec<(f64, f64)>)> = match o.get("follower") {
+                Some(f) => {
+                    let mut fl = Vec::new();
+                    for x in f.split(',') { let y = series::load(x.trim())?; fl = if fl.is_empty() { y } else { series::prepend(&y, &fl) }; }
+                    cs.iter().zip(labels.iter()).map(|(c, n)| (n.clone(), since_first(&fl, series::day_number(&c.start).unwrap_or(0), opt_f(o, "years", 3.0)))).collect()
+                }
+                None => cs.iter().zip(labels.iter()).map(|(c, n)| (n.clone(), cycles::steps(c, &pts).into_iter().map(|(t, v)| (t, if up { v } else { -v })).collect())).collect(),
+            };
             csv = format!("cycle,years_from_first_move,change_points\n{}", lines.iter().flat_map(|(n, ps)| ps.iter().map(move |(t, v)| format!("{n},{t:.3},{v}\n"))).collect::<String>());
             let y0s: Vec<f64> = cs.iter().filter_map(|c| c.start[..4].parse().ok()).collect();
-            viz::eras_from(&lines, &y0s, opt_f(o, "years", 3.0), o.get("suffix").map(String::as_str).unwrap_or(""), o.get("decimals").and_then(|v| v.parse().ok()).unwrap_or(2), &title)
+            if o.contains_key("follower") { viz::since_first(&lines, opt_f(o, "years", 3.0), &title) } else { viz::eras_from(&lines, &y0s, opt_f(o, "years", 3.0), o.get("suffix").map(String::as_str).unwrap_or(""), o.get("decimals").and_then(|v| v.parse().ok()).unwrap_or(2), &title) }
         }
         "arrows" => {
             // 줄마다 시작 → 끝 화살표: --rows "1952:0.0297,0.0026;…" (수준값 비율), --open "2026, so far" 아직 안 끝난 줄(회색 점선), --names "Lower,Higher", --decimals 2(정책 금리 0.25%p 단위), --unit usd-b(값이 십억 달러)
@@ -1562,6 +1628,21 @@ fn figure_cmd(frame: &str, path: &str, o: &HashMap<String, String>) -> Result<St
             }
             let marks: Vec<String> = o.get("marks").map(|m| m.split(',').map(String::from).collect()).unwrap_or(at.clone());
             viz::rowdots(&rows, &marks, "min", None, &title)
+        }
+        "floors" => {
+            // 연방 최저임금(달마다, 오늘 달러: 톱니)과 일자리로 가중한 실제 바닥(해마다). 계산은 floors 명령과 같은 자료·옵션
+            let (real, rows, _) = floors_load(path, o)?;
+            let day = |k: &str| series::day_number(&format!("{k}-01")).unwrap_or(0);
+            let from = o.get("from").map_or("1968", |v| &v[..4]);
+            let fed: Vec<(i64, f64)> = real.iter().filter(|p| &p.0[..4] >= from).map(|p| (day(&p.0), p.1)).collect();
+            let af: i32 = o.get("avg-from").and_then(|v| v.parse().ok()).unwrap_or(0); // 주 자료를 믿을 수 있는 해부터만 평균 선을 그린다
+            let rows: Vec<floors::Row> = rows.into_iter().filter(|r| r.year >= af).collect();
+            let avg: Vec<(i64, f64)> = rows.iter().map(|r| (day(&r.month), r.average_real)).collect();
+            csv = format!("month,federal_real,average_real\n{}{}", real.iter().filter(|p| &p.0[..4] >= from).map(|p| format!("{},{:.2},\n", p.0, p.1)).collect::<String>(), rows.iter().map(|r| format!("{},,{:.2}\n", r.month, r.average_real)).collect::<String>());
+            let names: Vec<&str> = o.get("names").map_or(vec!["Average floor", "Federal"], |v| v.split(',').collect());
+            let y1 = rows.last().map_or(2026, |r| r.year);
+            let ticks: Vec<(i64, String)> = (from.parse::<i32>().unwrap_or(1968)..=y1).filter(|y| y % 10 == 0).map(|y| (day(&format!("{y}-01")), y.to_string())).collect();
+            viz::floors(&fed, &avg, &ticks, (names[0], names.get(1).unwrap_or(&"Federal")), &title)
         }
         "worklines" => {
             // 장바구니 값을 시급 둘 이상으로 나눈 일한 분, 달마다 선(path = 첫 시급 csv, --name 그 이름): --wages "Average wage=fred_AHETPI.csv" --items "Eggs=…;Coffee=…" --from 1980-01
@@ -3219,7 +3300,7 @@ fn with_meta(j: String, cmd: &str, path: &str, o: &HashMap<String, String>) -> S
         "versus" => "Values given on the command line: for each measure, today's value divided by the same measure at the earlier era's peak, drawn as a bar against a dashed line at 100%.",
         "eras" => "Each era is the series from its start date for the given number of years, drawn as a level (not a change) against years since its start, so two booms sit on one clock; the earlier era's highest point and the latest value are marked.",
         "uses" => "For each date, two stacked bars from the same four-quarter totals: money in (cash from operations, plus net borrowing when positive) and money out (capital spending, buybacks, dividends, plus net debt repaid when borrowing is negative). The gap between the bars is cash left over or drawn from savings.",
-        "climbs" => "Each policy-rate cycle in one direction (consecutive target changes, as in cycles) drawn as a staircase: how many percentage points the target had moved from its level before the first change, against years since that first change; the latest cycle is drawn last.",
+        "climbs" => "Each policy-rate cycle in one direction (consecutive target changes, as in cycles) drawn as a staircase: how many percentage points the target had moved from its level before the first change, against years since that first change; the latest cycle is drawn last. With --follower, the lines show another rate's change from its last value before the first move.",
         "arrows" => "Values given on the command line, one row per item: an arrow from the first value to the second on one percentage axis, blue when the second is lower, orange when higher, gray dashed for rows still under way.",
         "tiles" => "Values given on the command line, one square per state in a grid that keeps each state near its place on the map; the shade of blue is the value's band (legend), and the value is printed in the square.",
         "flow" => "A diagram, not data: the steps, notes and highlight are given on the command line and drawn as a chain of labeled steps joined by arrows.",
@@ -3234,6 +3315,7 @@ fn with_meta(j: String, cmd: &str, path: &str, o: &HashMap<String, String>) -> S
         "levelgap" => "Each week as a dot: the higher rate across, the gap between the two rates up; chosen periods colored, with each period's average gap.",
         "spread" => "Two rates on the same dates: the upper and lower lines, the gap between them shaded, and the gap in percentage points marked on chosen dates.",
         "diverge" => "Values given on the command line: one bar per row from a zero line, falls to the left in orange, rises to the right (the highlighted row in blue).",
+        "floors" => "For each state (and D.C.), the higher of the federal minimum wage and the state's own on Jan. 1 (or the month given with --at), averaged with the state's nonfarm payroll jobs in that month as weights; real values in dollars of the latest consumer price month. States without a law of their own, or below the federal rate, count at the federal rate. at_peak lists the states whose floor buys at least what the federal minimum bought at its highest month.",
         "projections" => "Each projection made on a date for the end of a later year (or that year's average, with --actual avg) against what happened. Horizon = target year minus the year the projection was made. The call is the projection minus the same release's estimate for its own year; the outcome is the actual value in the target year minus the actual value in the year the projection was made; moves within the flat band (default 0.125 point) count as no change. Miss = projection minus actual. A target year counts as settled once the series has a value in its December (year-end) or in the next year (average).",
         "projected" => "Actual month-end value as a line; each release's projected path drawn in blue from its date through its projections for later year-ends (mid-year for annual averages); the newest release, whose outcome has not arrived, in dashed black. With --unit usd the axis is in dollars.",
         "hits" => "One dot per survey (one survey a year with --quarter): blue when the actual average moved the way the forecast did, orange when it did not, a hollow ring for a forecast of no change, a dashed ring when the outcome has not arrived; the headline counts forecasts that called a direction.",
@@ -3295,6 +3377,7 @@ fn main() {
         ("around", Some(p), _) => around_cmd(p, &opt).map(|j| with_meta(j, cmd, p, &opt)),
         ("spikes", Some(p), _) => spikes_cmd(p, &opt).map(|j| with_meta(j, cmd, p, &opt)),
         ("leadlag", Some(p), _) => leadlag_cmd(p, &opt).map(|j| with_meta(j, cmd, p, &opt)),
+        ("floors", Some(p), _) => floors_cmd(p, &opt).map(|j| with_meta(j, cmd, p, &opt)),
         ("projections", Some(p), _) => projections_cmd(p, &opt).map(|j| with_meta(j, cmd, p, &opt)),
         ("forecasts", Some(p), _) => forecasts_cmd(p, &opt).map(|j| with_meta(j, cmd, p, &opt)),
         ("booms", Some(p), _) => booms_cmd(p, &opt).map(|j| with_meta(j, cmd, p.split(';').next().unwrap_or(p).split('=').nth(1).unwrap_or(p).split('@').next().unwrap_or(p), &opt)),

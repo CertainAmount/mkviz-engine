@@ -16,6 +16,7 @@
 | [bond-fund-calculator](https://mkviz.com/bond-fund-calculator/) | [bond-fund-underwater](bond-fund-calculator/bond-fund-underwater.csv) | underwater | fred_DGS7.csv |
 | [bond-fund-calculator](https://mkviz.com/bond-fund-calculator/) | [bond-fund-recovery](bond-fund-calculator/bond-fund-recovery.csv) | recover | fred_DGS7.csv |
 | [cd-rates-history](https://mkviz.com/cd-rates-history/) | [cd-after-inflation](cd-rates-history/cd-after-inflation.csv) | lines | fred_CD12NRNJ.csv, fred_CD6M.csv, fred_CPIAUCSL.csv, fred_NDR12MCD.csv |
+| [cd-rates-history](https://mkviz.com/cd-rates-history/) | [cd-since-first-hike](cd-rates-history/cd-since-first-hike.csv) | climbs | fred_CD12NRNJ.csv, fred_DFEDTAR.csv, fred_DFEDTARU.csv, fred_NDR12MCD.csv |
 | [cd-rates-history](https://mkviz.com/cd-rates-history/) | [cd-rates-history](cd-rates-history/cd-rates-history.csv) | lines | fred_CD12NRNJ.csv, fred_CD6M.csv, fred_CPIAUCSL.csv, fred_NDR12MCD.csv, fred_TB3MS.csv |
 | [cd-rates-history](https://mkviz.com/cd-rates-history/) | [cd-beat-inflation](cd-rates-history/cd-beat-inflation.csv) | hbars |  |
 | [cd-rates-history](https://mkviz.com/cd-rates-history/) | [cd-fed-follow](cd-rates-history/cd-fed-follow.csv) | rowdots |  |
@@ -102,6 +103,8 @@
 | [stocks-after-midterm-elections](https://mkviz.com/stocks-after-midterm-elections/) | [nasdaq-after-midterms](stocks-after-midterm-elections/nasdaq-after-midterms.csv) | fan | fred_NASDAQCOM.csv |
 | [stocks-after-midterm-elections](https://mkviz.com/stocks-after-midterm-elections/) | [midterm-cases](stocks-after-midterm-elections/midterm-cases.csv) | cases |  |
 | [stocks-after-midterm-elections](https://mkviz.com/stocks-after-midterm-elections/) | [midterm-vs-other-years](stocks-after-midterm-elections/midterm-vs-other-years.csv) | strips | index_gspc_long.csv |
+| [minimum-wage-history](https://mkviz.com/minimum-wage-history/) | [minimum-wage-floors](minimum-wage-history/minimum-wage-floors.csv) | floors | fred_CPIAUCNS.csv, fred_FEDMINNFRWG.csv |
+| [minimum-wage-history](https://mkviz.com/minimum-wage-history/) | [minimum-wage-states-2027](minimum-wage-history/minimum-wage-states-2027.csv) | tiles |  |
 | [mortgage-rates-treasury-gap](https://mkviz.com/mortgage-rates-treasury-gap/) | [mortgage-rate-stack](mortgage-rates-treasury-gap/mortgage-rate-stack.csv) | stack | fred_DGS10.csv, fred_MORTGAGE30US.csv |
 | [mortgage-rates-treasury-gap](https://mkviz.com/mortgage-rates-treasury-gap/) | [mortgage-gap-savings](mortgage-rates-treasury-gap/mortgage-gap-savings.csv) | savings | fred_MORTGAGE30US.csv |
 | [mortgage-rates-back-to-3-percent](https://mkviz.com/mortgage-rates-back-to-3-percent/) | [m3-ten-years](mortgage-rates-back-to-3-percent/m3-ten-years.csv) | recent | fred_MORTGAGE30US.csv |

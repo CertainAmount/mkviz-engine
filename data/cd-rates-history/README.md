@@ -35,6 +35,34 @@ FRED: TB3MS, DGS1, MMNDR, NDR1MCD-NDR60MCD, CD6M, CD3M, CD12NRNJ, NDR12MCD, NDR6
 ```
 Added to the engine for this page: `beta` (deposit beta per policy cycle), `yearly --minus-pct-change`, `--prepend`, `lines` joining old,new files and `|pct=12`, `rowdots --unit share`, `lines` series option `real=<cpi.csv>` (rate minus 12-month inflation), `--minus old.csv,new.csv` (joined), `yearly --times k` and `yearly --prepend`, and year ticks that continue past the first series when a later series runs longer. While joining the FDIC series we found and fixed a bug in `--splice`: when the old series ends before the new one starts, the ratio was taken from the new series' whole average (it inflated the 2009-2021 bank CD about ninefold). Past pages that used `--splice` were re-run: values unchanged (their old series overlap the new, and the Fed second-hike chart uses only day counts).
 
+### Update, December 22, 2026
+
+Rates through December 2026 (FDIC, posted by the third Monday; Treasury yields averaged Dec. 1-18) and 12-month inflation through November 2026 (3.73%).
+
+| Rate | December 2026 | Change since September | After November inflation |
+|---|---|---|---|
+| Savings | 0.43% | +0.06 | -3.34% |
+| Money market account | 0.64% | +0.01 | -3.09% |
+| 12-month CD | 1.84% (higher than 99% of weeks/months since 2009) | +0.11 | -1.92% |
+| 3-month T-bill | 4.26% | +0.32 | +0.39% |
+| 1-year Treasury | 4.70% | +0.33 | +0.79% |
+
+**The start of three hiking cycles** (change from the day before the first hike):
+
+| First hike | 3 months: Fed / average CD | 12 months: Fed / average CD |
+|---|---|---|
+| Dec. 2015 | +0.25 / +0.01 | +0.50 / +0.02 |
+| Mar. 2022 | +1.50 / +0.10 | +4.50 / +1.34 |
+| Sept. 2026 | +0.50 / +0.11 (22%) | open |
+
+Three cycles are few, and the paths depend on what the Fed does next. FDIC monthly rates carry the first day of the month as their date.
+
+**By term since September:** 1- and 3-month 0.00, 6-month -0.01, 12-month +0.11, 2-year +0.03, 3-, 4- and 5-year +0.11. The 2- to 5-year averages (1.64%, 1.47%, 1.39%, 1.49%) are the highest since the series began in April 2021. Numbers further down are from the December 7 calculation.
+
+```
+./engine/target/release/mkviz-engine figure climbs fred_DFEDTARU.csv --prepend fred_DFEDTAR.csv --since 2015 --follower fred_CD12NRNJ.csv,fred_NDR12MCD.csv --years 1 --labels "2015-16,2022-23,Now" --out cd-since-first-hike.svg
+```
+
 ### Results
 
 **Now.**
@@ -98,7 +126,17 @@ Data: [cd-after-inflation.csv](cd-after-inflation.csv) · settings: [cd-after-in
 ![cd-after-inflation](cd-after-inflation.svg)
 
 ```
-./engine/target/release/mkviz-engine figure lines data/series/fred_CD6M.csv --colors '#2563eb,#eb6834' --minus data/series/fred_CPIAUCSL.csv --minus-pct-change 12 --name 'Market CD, to 2013' --series 'data/series/fred_CD12NRNJ.csv,data/series/fred_NDR12MCD.csv|Bank CD|real=data/series/fred_CPIAUCSL.csv' --title 'CD rates after inflation since 1964' --to 2026-09-30 --out cd-after-inflation.svg
+./engine/target/release/mkviz-engine figure lines data/series/fred_CD6M.csv --colors '#2563eb,#eb6834' --minus data/series/fred_CPIAUCSL.csv --minus-pct-change 12 --name 'Market CD, to 2013' --series 'data/series/fred_CD12NRNJ.csv,data/series/fred_NDR12MCD.csv|Bank CD|real=data/series/fred_CPIAUCSL.csv' --title 'CD rates after inflation since 1964' --to 2026-11-30 --out cd-after-inflation.svg
+```
+
+## cd-since-first-hike
+
+Data: [cd-since-first-hike.csv](cd-since-first-hike.csv) · settings: [cd-since-first-hike.json](cd-since-first-hike.json)
+
+![cd-since-first-hike](cd-since-first-hike.svg)
+
+```
+./engine/target/release/mkviz-engine figure climbs data/series/fred_DFEDTARU.csv --follower data/series/fred_CD12NRNJ.csv,data/series/fred_NDR12MCD.csv --labels 2015-16,2022-23,Now --prepend data/series/fred_DFEDTAR.csv --since 2015 --title 'Average 12-month bank CD, change in percentage points since the first Fed hike' --years 1 --out cd-since-first-hike.svg
 ```
 
 ## cd-rates-history

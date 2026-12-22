@@ -1,0 +1,1 @@
+{"frame":"climbs","input":"data/series/fred_DFEDTARU.csv","params":{"follower":"data/series/fred_CD12NRNJ.csv,data/series/fred_NDR12MCD.csv","labels":"2015-16,2022-23,Now","prepend":"data/series/fred_DFEDTAR.csv","since":"2015","title":"Average 12-month bank CD, change in percentage points since the first Fed hike","years":"1"}}

@@ -4095,7 +4095,7 @@ pub fn tiles(rows: &[(String, f64)], breaks: &[f64], unit: &str, title: &str) ->
     let n = (breaks.len() + 1).min(RAMP.len());
     let ramp = &RAMP[RAMP.len() - n..];
     let band = |v: f64| breaks.iter().take(n - 1).filter(|b| v >= **b).count();
-    let fmt = |v: f64| if unit == "share" { format!("{:.0}%", v * 100.0) } else { format!("{v:.1}{unit}") };
+    let fmt = |v: f64| if unit == "share" { format!("{:.0}%", v * 100.0) } else if unit == "usd" { format!("${v:.2}") } else { format!("{v:.1}{unit}") };
     let (gap, size) = (3.0, (W - 8.0 - 11.0 * 3.0) / 12.0);
     let top = T + 40.0;
     let h = top + 8.0 * (size + gap) + 8.0;
@@ -4103,7 +4103,9 @@ pub fn tiles(rows: &[(String, f64)], breaks: &[f64], unit: &str, title: &str) ->
     // 범례: 구간마다 작은 네모와 범위
     let mut lx = 4.0;
     for k in 0..n {
-        let lab = match k { 0 => format!("under {}", fmt(breaks[0])), k if k == n - 1 => format!("{}+", fmt(breaks[k - 1])), k => format!("{}-{}", fmt(breaks[k - 1]), fmt(breaks[k])) };
+        let money = |v: f64| if v.fract() == 0.0 { format!("{v:.0}") } else { format!("{v:.2}") };
+        // 달러 구간은 짧게("$12-15"): 센트까지 쓰면 다섯 구간 범례가 휴대폰 폭을 넘었다(2026-12-22)
+        let lab = if unit == "usd" { match k { 0 => format!("under ${}", money(breaks[0])), k if k == n - 1 => format!("${}+", money(breaks[k - 1])), k => format!("${}-{}", money(breaks[k - 1]), money(breaks[k])) } } else { match k { 0 => format!("under {}", fmt(breaks[0])), k if k == n - 1 => format!("{}+", fmt(breaks[k - 1])), k => format!("{}-{}", fmt(breaks[k - 1]), fmt(breaks[k])) } };
         let _ = write!(s, "<rect x=\"{lx:.1}\" y=\"{:.1}\" width=\"12\" height=\"12\" rx=\"2\" fill=\"{}\"/><text x=\"{:.1}\" y=\"{:.1}\" fill=\"{INK}\" font-size=\"12\">{lab}</text>", T + 4.0, ramp[k], lx + 16.0, T + 14.0);
         lx += 26.0 + lab.chars().count() as f64 * 7.0;
     }
@@ -4260,6 +4262,89 @@ pub fn worklines(series: &[(String, Vec<(i64, f64)>)], steps: &[(i64, f64)], tic
     }
     s.push_str("</svg>");
     s
+}
+
+/// 첫 인상 뒤 달마다 따라온 폭(%p): 사이클마다 선 하나, 마지막(지금)은 주황 점. 가로축은 달(0·3·6…), 끝에 이름과 폭(2026-12-22 CD 글)
+pub fn since_first(lines: &[(String, Vec<(f64, f64)>)], years: f64, title: &str) -> String {
+    let hi = lines.iter().flat_map(|l| l.1.iter().map(|p| p.1)).fold(0.1_f64, f64::max) * 1.12;
+    let (l, r, t, b) = (44.0, 112.0, T + 22.0, 44.0);
+    let x = |v: f64| l + v / years * (W - l - r);
+    let y = |v: f64| t + (hi - v) / hi * (H - t - b);
+    let step = [0.05, 0.1, 0.25, 0.5, 1.0].iter().cloned().find(|s| hi / s <= 5.0).unwrap_or(2.0);
+    let mut s = head(title);
+    let _ = write!(s, "<text x=\"4\" y=\"{:.1}\" fill=\"{INK}\" font-size=\"13\">percentage points</text>", t - 10.0);
+    let mut v = 0.0;
+    while v <= hi {
+        let _ = write!(s, "<line x1=\"{l}\" x2=\"{:.1}\" y1=\"{:.1}\" y2=\"{:.1}\" stroke=\"{}\"/><text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"end\" fill=\"{INK}\" font-size=\"13\">{v}</text>", W - r, y(v), y(v), if v == 0.0 { INK } else { "#eef2f7" }, l - 5.0, y(v) + 4.0);
+        v = ((v + step) * 100.0).round() / 100.0;
+    }
+    let months = (years * 12.0).round() as i32;
+    let mut m = 0;
+    while m <= months { let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"middle\" fill=\"{INK}\" font-size=\"13\">{m}</text>", x(m as f64 / 12.0), H - b + 18.0); m += (months / 4).max(1); }
+    let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"middle\" fill=\"{INK}\" font-size=\"13\">months since the first hike</text>", (l + W - r) / 2.0, H - 6.0);
+    let last = lines.len().saturating_sub(1);
+    for (k, (name, pts)) in lines.iter().enumerate() {
+        let Some(e) = pts.last() else { continue };
+        let c = if k == last { "#eb6834" } else if k + 1 == last { BLUE } else { GRAY };
+        let p: Vec<String> = pts.iter().map(|p| format!("{:.1},{:.1}", x(p.0), y(p.1))).collect();
+        let _ = write!(s, "<polyline points=\"{}\" fill=\"none\" stroke=\"{c}\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/>", p.join(" "));
+        // 지금 선은 짧게 끝난다: 이름을 점 위 왼쪽에, 나머지는 오른쪽 여백에
+        let ink = if c == GRAY { INK } else { c };
+        if k == last {
+            let _ = write!(s, "<circle cx=\"{:.1}\" cy=\"{:.1}\" r=\"4.5\" fill=\"{c}\"/><text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"middle\" fill=\"{c}\" font-size=\"14\" font-weight=\"700\">{name} +{:.2}</text>", x(e.0), y(e.1), x(e.0), y(e.1) - 14.0, e.1);
+        } else {
+            let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" fill=\"{ink}\" font-size=\"14\" font-weight=\"700\">{name} +{:.2}</text>", W - r + 6.0, y(e.1) + 4.0, e.1);
+        }
+    }
+    s.push_str("</svg>");
+    s
+}
+
+/// 두 바닥: 연방 최저임금(오늘 달러, 달마다, 주황 톱니)과 일자리로 가중한 실제 바닥(해마다, 파랑). 둘 사이를 옅은 파랑으로 채워
+/// '주가 더한 몫'이 벌어지는 때를 보인다. 연방의 가장 높았던 달에서 가로 점선(지금이 그 아래인지). 끝에 이름과 값(2026-12-22)
+pub fn floors(fed: &[(i64, f64)], avg: &[(i64, f64)], ticks: &[(i64, String)], names: (&str, &str), title: &str) -> String {
+    let orange = "#eb6834";
+    if fed.len() < 2 || avg.len() < 2 { return format!("{}</svg>", head(title)); }
+    let d0 = fed[0].0.min(avg[0].0);
+    let d1 = fed.last().unwrap().0.max(avg.last().unwrap().0);
+    let pk = fed.iter().fold(fed[0], |a, p| if p.1 > a.1 { *p } else { a });
+    let hi = pk.1.max(avg.iter().map(|p| p.1).fold(0.0, f64::max)) * 1.12;
+    let longest = names.0.chars().count().max(names.1.chars().count()) as f64;
+    let (l, r, t, b) = (40.0, (14.0 + longest * 7.6).max(84.0), T + 8.0, 30.0);
+    let x = |d: i64| l + (d - d0) as f64 / (d1 - d0).max(1) as f64 * (W - l - r);
+    let y = |v: f64| t + (hi - v) / hi * (H - t - b);
+    let mut s = head(title);
+    let mut v = 0.0;
+    while v <= hi {
+        let _ = write!(s, "<line x1=\"{l}\" x2=\"{:.1}\" y1=\"{:.1}\" y2=\"{:.1}\" stroke=\"{}\"/><text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"end\" fill=\"{INK}\" font-size=\"13\">${v:.0}</text>", W - r, y(v), y(v), if v == 0.0 { INK } else { "#eef2f7" }, l - 4.0, y(v) + 4.0);
+        v += 5.0;
+    }
+    // 두 선 사이: 연방을 따라갔다가 평균을 거꾸로 돌아온다
+    let area: Vec<String> = fed.iter().filter(|p| p.0 >= avg[0].0).chain(avg.iter().rev()).map(|p| format!("{:.1},{:.1}", x(p.0), y(p.1))).collect();
+    let _ = write!(s, "<polygon points=\"{}\" fill=\"#dbeafe\" opacity=\"0.7\"/>", area.join(" "));
+    let _ = write!(s, "<line x1=\"{:.1}\" x2=\"{:.1}\" y1=\"{:.1}\" y2=\"{:.1}\" stroke=\"{INK}\" stroke-dasharray=\"4 4\"/>", x(pk.0), W - r, y(pk.1), y(pk.1));
+    let yr = |d: i64| (1970.0 + d as f64 / 365.2425).floor();
+    let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"end\" fill=\"{INK}\" font-size=\"13\">{:.0} federal peak: ${:.2}</text>", W - r, y(pk.1) - 6.0, yr(pk.0), pk.1);
+    for (pts, c) in [(fed, orange), (avg, BLUE)] {
+        let p: Vec<String> = pts.iter().map(|p| format!("{:.1},{:.1}", x(p.0), y(p.1))).collect();
+        let _ = write!(s, "<polyline points=\"{}\" fill=\"none\" stroke=\"{c}\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/>", p.join(" "));
+    }
+    for (pts, c, n) in [(avg, BLUE, names.0), (fed, orange, names.1)] {
+        let e = pts.last().unwrap();
+        let _ = write!(s, "<circle cx=\"{:.1}\" cy=\"{:.1}\" r=\"4\" fill=\"{c}\"/><text x=\"{:.1}\" y=\"{:.1}\" fill=\"{c}\" font-size=\"13\" font-weight=\"600\">{}</text><text x=\"{:.1}\" y=\"{:.1}\" fill=\"{c}\" font-size=\"15\" font-weight=\"700\">${:.2}</text>", x(e.0), y(e.1), W - r + 8.0, y(e.1) - 2.0, n.replace('&', "&amp;"), W - r + 8.0, y(e.1) + 15.0, e.1);
+    }
+    for (d, lab) in ticks { let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"middle\" fill=\"{INK}\" font-size=\"13\">{lab}</text>", x(*d), H - 8.0); }
+    s.push_str("</svg>");
+    s
+}
+
+#[cfg(test)]
+mod floors_test {
+    #[test]
+    fn labels_both_ends_and_the_peak() {
+        let s = super::floors(&[(-700, 15.72), (0, 14.2), (20000, 7.25)], &[(-700, 15.8), (20100, 12.29)], &[(0, "1970".into())], ("Average floor", "Federal"), "t");
+        assert!(s.contains("1968 federal peak: $15.72") && s.contains("$12.29") && s.contains("$7.25") && s.contains("<polygon"));
+    }
 }
 
 /// 계단과 선: 해마다 한 번 오르는 돈(계단, 파랑)과 달마다 오르는 물가(선, 주황)를 시작 달 = 100으로 같이 그린다.
