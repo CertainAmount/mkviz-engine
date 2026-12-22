@@ -184,5 +184,5 @@ Data: [minimum-wage-states-2027.csv](minimum-wage-states-2027.csv) · settings: 
 ![minimum-wage-states-2027](minimum-wage-states-2027.svg)
 
 ```
-./engine/target/release/mkviz-engine figure tiles - --breaks 8,12,15,17 --rows 'AL:7.25;AK:14;AZ:15.65;AR:11;CA:17.40;CO:15.71;CT:17.48;DE:15;DC:18.40;FL:15;GA:7.25;HI:16;ID:7.25;IL:15;IN:7.25;IA:7.25;KS:7.25;KY:7.25;LA:7.25;ME:15.70;MD:15;MA:15;MI:15;MN:11.87;MS:7.25;MO:15;MT:11.20;NE:15.26;NV:12;NH:7.25;NJ:16.48;NM:12;NY:16;NC:7.25;ND:7.25;OH:11.40;OK:7.25;OR:15.55;PA:7.25;RI:17;SC:7.25;SD:12.30;TN:7.25;TX:7.25;UT:7.25;VT:14.91;VA:13.75;WA:17.73;WV:8.75;WI:7.25;WY:7.25' --title 'Minimum wage by state on January 1, 2027' --unit usd --out minimum-wage-states-2027.svg
+./engine/target/release/mkviz-engine figure tiles - --breaks 8,12,15,17 --rows 'AL:7.25;AK:14;AZ:15.65;AR:11;CA:17.4;CO:15.71;CT:17.48;DE:15;DC:18.4;FL:15;GA:7.25;HI:16;ID:7.25;IL:15;IN:7.25;IA:7.25;KS:7.25;KY:7.25;LA:7.25;ME:15.7;MD:15;MA:15;MI:15;MN:11.87;MS:7.25;MO:15;MT:11.2;NE:15.26;NV:12;NH:7.25;NJ:16.48;NM:12;NY:16;NC:7.25;ND:7.25;OH:11.4;OK:7.25;OR:15.55;PA:7.25;RI:17;SC:7.25;SD:12.3;TN:7.25;TX:7.25;UT:7.25;VT:14.91;VA:13.75;WA:17.73;WV:8.75;WI:7.25;WY:7.25' --title 'Minimum wage by state on January 1, 2027' --unit usd --out minimum-wage-states-2027.svg
 ```

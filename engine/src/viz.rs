@@ -4109,13 +4109,16 @@ pub fn tiles(rows: &[(String, f64)], breaks: &[f64], unit: &str, title: &str) ->
         let _ = write!(s, "<rect x=\"{lx:.1}\" y=\"{:.1}\" width=\"12\" height=\"12\" rx=\"2\" fill=\"{}\"/><text x=\"{:.1}\" y=\"{:.1}\" fill=\"{INK}\" font-size=\"12\">{lab}</text>", T + 4.0, ramp[k], lx + 16.0, T + 14.0);
         lx += 26.0 + lab.chars().count() as f64 * 7.0;
     }
+    // 달러 값은 다섯 글자('15.71')라 휴대폰에서 작다: $는 범례에만 두고 칸 글자를 키운다
+    let fs = if unit == "usd" { 13 } else { 11 };
+    let cell = |v: f64| if unit == "usd" { format!("{v:.2}") } else { fmt(v) };
     for (st, v) in rows {
         let Some((r, c)) = tile_pos(st) else { continue };
         let (x, y) = (4.0 + c as f64 * (size + gap), top + r as f64 * (size + gap));
         let b = band(*v);
         let ink = if b * 2 >= n { "#ffffff" } else { "#1e293b" };
-        let _ = write!(s, "<rect x=\"{x:.1}\" y=\"{y:.1}\" width=\"{size:.1}\" height=\"{size:.1}\" rx=\"3\" fill=\"{}\"><title>{st} {}</title></rect><text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"middle\" fill=\"{ink}\" font-size=\"11\" font-weight=\"600\">{st}</text><text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"middle\" fill=\"{ink}\" font-size=\"11\">{}</text>",
-                       ramp[b], fmt(*v), x + size / 2.0, y + size / 2.0 - 2.0, x + size / 2.0, y + size / 2.0 + 11.0, fmt(*v));
+        let _ = write!(s, "<rect x=\"{x:.1}\" y=\"{y:.1}\" width=\"{size:.1}\" height=\"{size:.1}\" rx=\"3\" fill=\"{}\"><title>{st} {}</title></rect><text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"middle\" fill=\"{ink}\" font-size=\"{fs}\" font-weight=\"600\">{st}</text><text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"middle\" fill=\"{ink}\" font-size=\"{fs}\">{}</text>",
+                       ramp[b], cell(*v), x + size / 2.0, y + size / 2.0 - 2.0, x + size / 2.0, y + size / 2.0 + 11.0, cell(*v));
     }
     s.push_str("</svg>");
     s
