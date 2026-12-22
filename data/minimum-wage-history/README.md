@@ -12,7 +12,7 @@
 - Today's dollars: consumer price index, all urban consumers, not seasonally adjusted (CPIAUCNS), November 2026 = 1. January 2027 is shown in November 2026 dollars, the latest month published.
 - Re-scan: all 50 states and D.C. in every year from 1968. Alabama, Louisiana, Mississippi, South Carolina and Tennessee have no state minimum and count at the federal rate; Georgia and Wyoming have a lower one and count at the federal rate. No state dropped.
 - The average runs from 1998. Earlier state data skip years (1989-90 carry 1988 rates) and include rates that covered only some workers (California in 1968-72), so we don't publish them.
-- State rates: FRED's January 1 series, compared cell by cell with the Labor Department's table for 1998, 2007, 2010, 2021 and 2024. Corrections: Virginia, Florida, Connecticut, Nevada, Oregon and D.C. for January 2021, where the source lists a rate that began later or earlier in the year; New York and Oregon from 2024, where FRED switches to the highest regional rate. We use the standard statewide rate in every year. In other years a few states' rates began in the middle of the year, so single years can be off by a few cents.
+- State rates: FRED's January 1 series, compared cell by cell with the Labor Department's table for 1998, 2007, 2010, 2021 and 2024. Corrections: Virginia, Florida, Connecticut, Nevada, Oregon and D.C. for January 2021, where the source lists a rate that began later or earlier in the year; New York and Oregon from 2024, where FRED switches to the highest regional rate; California 2017-2022, where FRED lists the rate for employers with 25 or fewer workers and we use the one for larger employers. We use the standard statewide rate in every year. In other years a few states' rates began in the middle of the year, so single years can be off by a few cents.
 - Florida went to $15 on Sept. 30, 2026.
 
 ### Data
@@ -20,7 +20,7 @@ FRED: FEDMINNFRWG, STTMINWG** (45 states and D.C.), **NAN (payroll jobs, 50 stat
 
 ### Method
 ```
-./engine/target/release/mkviz-engine floors fred_FEDMINNFRWG.csv --states "AL,AK,...,WY" --rates "fred_STTMINWG{}.csv" --jobs "fred_{}NAN.csv" --cpi fred_CPIAUCNS.csv --from 1968 --to 2027 --at "1968=2,1972=2" --next "2021:VA=7.25,FL=8.65,CT=12.00,NV=9.00,DC=15.00,OR=12.00;2024:NY=15.00,OR=14.20;2025:NY=15.50,OR=14.70;2026:NY=16.00,OR=15.05;2027:NY=16.00,OR=15.55,FL=15.00,AZ=15.65,CA=17.40,CO=15.71,CT=17.48,ME=15.70,MI=15.00,MN=11.87,MT=11.20,NE=15.26,NJ=16.48,OH=11.40,RI=17.00,SD=12.30,VT=14.91,VA=13.75,WA=17.73"
+./engine/target/release/mkviz-engine floors fred_FEDMINNFRWG.csv --states "AL,AK,...,WY" --rates "fred_STTMINWG{}.csv" --jobs "fred_{}NAN.csv" --cpi fred_CPIAUCNS.csv --from 1968 --to 2027 --at "1968=2,1972=2" --next "2017:CA=10.50;2018:CA=11.00;2019:CA=12.00;2020:CA=13.00;2022:CA=15.00;2021:CA=14.00,VA=7.25,FL=8.65,CT=12.00,NV=9.00,DC=15.00,OR=12.00;2024:NY=15.00,OR=14.20;2025:NY=15.50,OR=14.70;2026:NY=16.00,OR=15.05;2027:NY=16.00,OR=15.55,FL=15.00,AZ=15.65,CA=17.40,CO=15.71,CT=17.48,ME=15.70,MI=15.00,MN=11.87,MT=11.20,NE=15.26,NJ=16.48,OH=11.40,RI=17.00,SD=12.30,VT=14.91,VA=13.75,WA=17.73"
 ./engine/target/release/mkviz-engine figure floors ... --avg-from 1998 --names "Average job,Federal" --out minimum-wage-floors.svg
 ./engine/target/release/mkviz-engine figure tiles - --unit usd --breaks "8,12,15,17" --rows "AL:7.25;..." --out minimum-wage-states-2027.svg
 ```
@@ -62,12 +62,12 @@ New in the engine for this page: `floors` (the job-weighted minimum, the loss be
 | 1998 | 7 | 6% | $11.36 |
 | 2007 | 30 | 69% | $11.46 |
 | 2010 | 15 | 32% | $12.24 |
-| 2021 | 30 | 60% | $14.59 |
+| 2021 | 30 | 60% | $14.83 |
 | 2027 | 31 | 63% | $15.28 |
 
-**Since January 2021.** The average across jobs went from $12.48 to $12.28 in November 2026 dollars (-1.6%). The federal rate lost +22.2%, and +37% of jobs are in states where it applies.
+**Since January 2021.** The average across jobs went from $12.62 to $12.28 in November 2026 dollars (-2.7%). The federal rate lost +22.2%, and +37% of jobs are in states where it applies.
 
-**Which price index.** With the PCE price index (from 1959, through October 2026), the February 1968 rate is worth $11.93, not $15.72. The federal rate is still at its lowest since that series starts. Places at or above the 1968 peak in January 2027: eight by the CPI, 26 by the PCE index. The average across jobs went from $12.37 in January 2021 to $12.29. What holds on both: the federal rate is at its low, the current stretch is the costliest, and the average is within about 2% of its January 2021 value. What does not: how high 1968 was.
+**Which price index.** With the PCE price index (from 1959, through October 2026), the February 1968 rate is worth $11.93, not $15.72. The federal rate is still at its lowest since that series starts. Places at or above the 1968 peak in January 2027: eight by the CPI, 26 by the PCE index. The average across jobs went from $12.37 in January 2021 to $12.29. What holds on both: the federal rate is at its low, the current stretch is the costliest, and the average is within 3% of its January 2021 value. What does not: how high 1968 was.
 
 **Against pay.** The federal minimum was +54% of average hourly pay of production and nonsupervisory workers in February 1968 and is +22% now.
 
@@ -174,7 +174,7 @@ Data: [minimum-wage-floors.csv](minimum-wage-floors.csv) · settings: [minimum-w
 ![minimum-wage-floors](minimum-wage-floors.svg)
 
 ```
-./engine/target/release/mkviz-engine figure floors data/series/fred_FEDMINNFRWG.csv --at 1968=2,1972=2 --avg-from 1998 --cpi data/series/fred_CPIAUCNS.csv --from 1968 --jobs 'data/macro/fred_{}NAN.csv' --names 'Average job,Federal' --next '2021:VA=7.25,FL=8.65,CT=12.00,NV=9.00,DC=15.00,OR=12.00;2024:NY=15.00,OR=14.20;2025:NY=15.50,OR=14.70;2026:NY=16.00,OR=15.05;2027:NY=16.00,OR=15.55,FL=15.00,AZ=15.65,CA=17.40,CO=15.71,CT=17.48,ME=15.70,MI=15.00,MN=11.87,MT=11.20,NE=15.26,NJ=16.48,OH=11.40,RI=17.00,SD=12.30,VT=14.91,VA=13.75,WA=17.73' --rates 'data/macro/fred_STTMINWG{}.csv' --states AL,AK,AZ,AR,CA,CO,CT,DE,DC,FL,GA,HI,ID,IL,IN,IA,KS,KY,LA,ME,MD,MA,MI,MN,MS,MO,MT,NE,NV,NH,NJ,NM,NY,NC,ND,OH,OK,OR,PA,RI,SC,SD,TN,TX,UT,VT,VA,WA,WV,WI,WY --title 'The federal minimum wage since 1968 and the average minimum across all jobs since 1998, in November 2026 dollars' --to 2027 --out minimum-wage-floors.svg
+./engine/target/release/mkviz-engine figure floors data/series/fred_FEDMINNFRWG.csv --at 1968=2,1972=2 --avg-from 1998 --cpi data/series/fred_CPIAUCNS.csv --from 1968 --jobs 'data/macro/fred_{}NAN.csv' --names 'Average job,Federal' --next '2017:CA=10.50;2018:CA=11.00;2019:CA=12.00;2020:CA=13.00;2022:CA=15.00;2021:CA=14.00,VA=7.25,FL=8.65,CT=12.00,NV=9.00,DC=15.00,OR=12.00;2024:NY=15.00,OR=14.20;2025:NY=15.50,OR=14.70;2026:NY=16.00,OR=15.05;2027:NY=16.00,OR=15.55,FL=15.00,AZ=15.65,CA=17.40,CO=15.71,CT=17.48,ME=15.70,MI=15.00,MN=11.87,MT=11.20,NE=15.26,NJ=16.48,OH=11.40,RI=17.00,SD=12.30,VT=14.91,VA=13.75,WA=17.73' --rates 'data/macro/fred_STTMINWG{}.csv' --states AL,AK,AZ,AR,CA,CO,CT,DE,DC,FL,GA,HI,ID,IL,IN,IA,KS,KY,LA,ME,MD,MA,MI,MN,MS,MO,MT,NE,NV,NH,NJ,NM,NY,NC,ND,OH,OK,OR,PA,RI,SC,SD,TN,TX,UT,VT,VA,WA,WV,WI,WY --title 'The federal minimum wage since 1968 and the average minimum across all jobs since 1998, in November 2026 dollars' --to 2027 --out minimum-wage-floors.svg
 ```
 
 ## minimum-wage-states-2027
