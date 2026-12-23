@@ -4350,6 +4350,126 @@ mod floors_test {
     }
 }
 
+/// 같은 셈의 한도 몇 개를 나란히(같은 축): 연 해마다 한 칸, 그 뒤 금리 계단(파랑), 그날의 고정금리(회색 가로선), 고정보다 비싼 동안은 주황·싼 동안은 파랑으로 칠한다.
+/// panels: (연 해, 계단[(몇 년째, 금리)], 끝, 고정, 평균). 평균 하나로는 중간의 비싼 해가 안 보인다(2026-12-23 HELOC)
+pub fn linepaths(panels: &[(String, Vec<(f64, f64)>, f64, f64, f64)], years: f64, noun: &str, title: &str) -> String {
+    let n = panels.len().max(1) as f64;
+    let hi = panels.iter().flat_map(|p| p.1.iter().map(|q| q.1).chain([p.3])).fold(0.0, f64::max).ceil() + 0.4;
+    let lo = panels.iter().flat_map(|p| p.1.iter().map(|q| q.1).chain([p.3])).fold(f64::MAX, f64::min).floor() - 0.4;
+    let (l, gap, t, b) = (34.0, 18.0, T + 44.0, 46.0);
+    let pw = (W - l - 8.0 - gap * (n - 1.0)) / n;
+    let y = |v: f64| t + (hi - v) / (hi - lo) * (H - t - b);
+    let mut s = head(title);
+    let mut v = lo.ceil();
+    while v <= hi {
+        if (v as i64) % 2 == 0 {
+            let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"end\" fill=\"{INK}\" font-size=\"13\">{v:.0}%</text>", l - 4.0, y(v) + 4.0);
+            for i in 0..panels.len() { let x0 = l + i as f64 * (pw + gap); let _ = write!(s, "<line x1=\"{x0:.1}\" x2=\"{:.1}\" y1=\"{:.1}\" y2=\"{:.1}\" stroke=\"#e2e8f0\"/>", x0 + pw, y(v), y(v)); }
+        }
+        v += 1.0;
+    }
+    for (i, (yr, steps, stop, fixed, paid)) in panels.iter().enumerate() {
+        let x0 = l + i as f64 * (pw + gap);
+        let x = |a: f64| x0 + a / years * pw;
+        let mut path = String::new();
+        for (k, st) in steps.iter().enumerate() {
+            let e = steps.get(k + 1).map_or(*stop, |q| q.0);
+            let (top, bot) = (y(st.1.max(*fixed)), y(st.1.min(*fixed)));
+            let _ = write!(s, "<rect x=\"{:.1}\" y=\"{top:.1}\" width=\"{:.1}\" height=\"{:.1}\" fill=\"{}\"/>", x(st.0), x(e) - x(st.0) + 0.3, bot - top, if st.1 > *fixed { "#fbd5c2" } else { "#bfdbfe" });
+            path += &format!("{:.1},{:.1} {:.1},{:.1} ", x(st.0), y(st.1), x(e), y(st.1));
+        }
+        let _ = write!(s, "<line x1=\"{x0:.1}\" x2=\"{:.1}\" y1=\"{:.1}\" y2=\"{:.1}\" stroke=\"{INK}\" stroke-width=\"2\"/><polyline points=\"{}\" fill=\"none\" stroke=\"{BLUE}\" stroke-width=\"2.5\"/>", x(*stop), y(*fixed), y(*fixed), path.trim());
+        let _ = write!(s, "<text x=\"{x0:.1}\" y=\"{:.1}\" fill=\"{INK}\" font-size=\"14\" font-weight=\"700\">Opened in {yr}</text>", T + 8.0);
+        let _ = write!(s, "<text x=\"{x0:.1}\" y=\"{:.1}\" fill=\"{BLUE}\" font-size=\"13\">{noun} average {paid:.2}%</text><text x=\"{x0:.1}\" y=\"{:.1}\" fill=\"{INK}\" font-size=\"13\">Fixed then {fixed:.2}%</text>", T + 24.0, T + 39.0);
+        for a in [0.0, years / 2.0, years] {
+            let anchor = if a == 0.0 { "start" } else if a == years { "end" } else { "middle" };
+            let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"{anchor}\" fill=\"{INK}\" font-size=\"13\">{a:.0}</text>", x(a), H - b + 18.0);
+        }
+    }
+    let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"middle\" fill=\"{INK}\" font-size=\"13\">Years after opening</text>", (l + W) / 2.0, H - 8.0);
+    s.push_str("</svg>");
+    s
+}
+
+#[cfg(test)]
+mod linepaths_test {
+    #[test]
+    fn one_panel_per_line_shaded_against_its_fixed_rate() {
+        let p = [("2004".to_string(), vec![(0.0, 4.5), (2.0, 8.8), (4.0, 3.8)], 10.0, 6.0, 5.2), ("2010".to_string(), vec![(0.0, 5.6)], 10.0, 4.7, 5.6)];
+        let s = super::linepaths(&p, 10.0, "HELOC", "t");
+        assert!(s.contains("Opened in 2004") && s.contains("HELOC average 5.60%") && s.contains("Fixed then 4.70%"));
+        assert_eq!((s.matches("#fbd5c2").count(), s.matches("#bfdbfe").count()), (2, 2));
+    }
+}
+
+/// 연 달마다 변동 한도가 그 뒤 n년 동안 낸 평균(파랑)과 그달의 고정금리(회색). 한도가 싸면 사이를 파랑, 비싸면 주황으로 칠한다.
+/// pts: (연 달, 낸 평균, 고정, n년이 다 지났나). 아직 안 지난 한도는 점선과 회색 띠(지금까지 평균). (2026-12-23 HELOC 금리 역사)
+pub fn vintages(pts: &[(i64, f64, f64, bool)], ticks: &[(i64, String)], names: (&str, &str), _years: i32, title: &str) -> String {
+    let orange = "#eb6834";
+    if pts.len() < 2 { return format!("{}</svg>", head(title)); }
+    let (d0, d1) = (pts[0].0, pts[pts.len() - 1].0);
+    let lo = pts.iter().map(|p| p.1.min(p.2)).fold(f64::MAX, f64::min).floor();
+    let hi = (pts.iter().map(|p| p.1.max(p.2)).fold(f64::MIN, f64::max) + 0.6).ceil();
+    let (l, r, t, b) = (36.0, 12.0, T + 42.0, 46.0);
+    let short = names.0.split(' ').next().unwrap_or("Line");
+    let x = |d: i64| l + (d - d0) as f64 / (d1 - d0).max(1) as f64 * (W - l - r);
+    let y = |v: f64| t + (hi - v) / (hi - lo) * (H - t - b);
+    let mut s = head(title);
+    if let Some(p) = pts.iter().find(|p| !p.3) {
+        let _ = write!(s, "<rect x=\"{:.1}\" y=\"{t:.1}\" width=\"{:.1}\" height=\"{:.1}\" fill=\"#f1f5f9\"/><text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"end\" fill=\"{INK}\" font-size=\"13\">Still in progress</text>", x(p.0), W - r - x(p.0), H - b - t, W - r - 4.0, H - b - 8.0);
+    }
+    let mut v = lo;
+    while v <= hi + 1e-9 {
+        let _ = write!(s, "<line x1=\"{l}\" x2=\"{:.1}\" y1=\"{:.1}\" y2=\"{:.1}\" stroke=\"#e2e8f0\"/><text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"end\" fill=\"{INK}\" font-size=\"13\">{v:.0}%</text>", W - r, y(v), y(v), l - 4.0, y(v) + 4.0);
+        v += if hi - lo > 6.0 { 2.0 } else { 1.0 };
+    }
+    // 사이 칠: 달마다 한 칸, 두 선이 엇갈리는 칸은 엇갈린 점에서 나눈다
+    for w in pts.windows(2) {
+        let (a, c) = (&w[0], &w[1]);
+        let (ga, gc) = (a.1 - a.2, c.1 - c.2);
+        let col = |g: f64| if g < 0.0 { "#bfdbfe" } else { "#fbd5c2" };
+        let (xa, xc) = (x(a.0), x(c.0));
+        if ga * gc < 0.0 {
+            let k = ga / (ga - gc);
+            let (xm, ym) = (xa + (xc - xa) * k, y(a.2 + (c.2 - a.2) * k));
+            let _ = write!(s, "<polygon points=\"{xa:.1},{:.1} {xa:.1},{:.1} {xm:.1},{ym:.1}\" fill=\"{}\"/><polygon points=\"{xc:.1},{:.1} {xc:.1},{:.1} {xm:.1},{ym:.1}\" fill=\"{}\"/>", y(a.1), y(a.2), col(ga), y(c.1), y(c.2), col(gc));
+        } else {
+            let g = if ga.abs() > gc.abs() { ga } else { gc };
+            let _ = write!(s, "<polygon points=\"{xa:.1},{:.1} {xc:.1},{:.1} {xc:.1},{:.1} {xa:.1},{:.1}\" fill=\"{}\"/>", y(a.1), y(c.1), y(c.2), y(a.2), col(g));
+        }
+    }
+    let path = |v: &[(i64, f64)]| v.iter().map(|p| format!("{:.1},{:.1}", x(p.0), y(p.1))).collect::<Vec<_>>().join(" ");
+    let _ = write!(s, "<polyline points=\"{}\" fill=\"none\" stroke=\"{INK}\" stroke-width=\"2\"/>", path(&pts.iter().map(|p| (p.0, p.2)).collect::<Vec<_>>()));
+    let cut = pts.iter().position(|p| !p.3).unwrap_or(pts.len());
+    let _ = write!(s, "<polyline points=\"{}\" fill=\"none\" stroke=\"{BLUE}\" stroke-width=\"2.5\"/>", path(&pts[..cut].iter().map(|p| (p.0, p.1)).collect::<Vec<_>>()));
+    if cut < pts.len() { let _ = write!(s, "<polyline points=\"{}\" fill=\"none\" stroke=\"{BLUE}\" stroke-width=\"2.5\" stroke-dasharray=\"4 4\"/>", path(&pts[cut.saturating_sub(1)..].iter().map(|p| (p.0, p.1)).collect::<Vec<_>>())); }
+    // 위쪽 범례: 두 선과 두 칠
+    let mut lx = l;
+    for (n, c) in [(names.0, BLUE), (names.1, INK)] {
+        let _ = write!(s, "<line x1=\"{lx:.1}\" x2=\"{:.1}\" y1=\"{:.1}\" y2=\"{:.1}\" stroke=\"{c}\" stroke-width=\"3\"/><text x=\"{:.1}\" y=\"{:.1}\" fill=\"{c}\" font-size=\"13\" font-weight=\"600\">{}</text>", lx + 18.0, T + 8.0, T + 8.0, lx + 23.0, T + 12.0, n.replace('&', "&amp;"));
+        lx += 23.0 + n.chars().count() as f64 * 7.3 + 16.0;
+    }
+    // 둘째 줄: 칠의 뜻. 그림 안에 두면 좁은 파랑 칸에서 선이 글자를 지나갔다
+    for (lx, c, ink, word) in [(l, "#bfdbfe", BLUE, "HELOC cheaper"), (l + 140.0, "#fbd5c2", "#c2410c", "HELOC cost more")] {
+        let _ = write!(s, "<rect x=\"{lx:.1}\" y=\"{:.1}\" width=\"18\" height=\"11\" fill=\"{c}\"/><text x=\"{:.1}\" y=\"{:.1}\" fill=\"{ink}\" font-size=\"13\" font-weight=\"600\">{}</text>", T + 21.0, lx + 23.0, T + 31.0, word.replace("HELOC", short));
+    }
+    for (d, lab) in ticks { let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"middle\" fill=\"{INK}\" font-size=\"13\">{lab}</text>", x(*d), H - b + 18.0); }
+    let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"middle\" fill=\"{INK}\" font-size=\"13\">Year the line was opened</text>", (l + W - r) / 2.0, H - 8.0);
+    s.push_str("</svg>");
+    s
+}
+
+#[cfg(test)]
+mod vintages_test {
+    #[test]
+    fn shades_by_who_was_cheaper_and_dashes_the_unfinished() {
+        let p: Vec<(i64, f64, f64, bool)> = (0..40).map(|i| (i * 100, if i < 18 { 4.0 } else { 8.0 }, 6.0, i < 36)).collect();
+        let s = super::vintages(&p, &[(0, "2000".into())], ("HELOC", "Fixed"), 10, "t");
+        assert!(s.contains("#bfdbfe") && s.contains("#fbd5c2") && s.contains("Still in progress") && s.contains("stroke-dasharray"));
+        assert!(s.contains("HELOC cheaper") && s.contains("HELOC cost more"));
+    }
+}
+
 /// 계단과 선: 해마다 한 번 오르는 돈(계단, 파랑)과 달마다 오르는 물가(선, 주황)를 시작 달 = 100으로 같이 그린다.
 /// 물가가 계단보다 위인 달은 옅은 주황으로 칠한다(그동안 같은 돈으로 덜 산다). 끝에 두 값 이름표, 아래 해 눈금.
 pub fn lagsteps(prices: &[(i64, f64)], steps: &[(i64, f64)], ticks: &[(i64, String)], names: (&str, &str), title: &str) -> String {

@@ -1,0 +1,1 @@
+{"frame":"vintages","input":"data/series/fred_BRMHELOC01.csv","params":{"fixed":"data/series/fred_MORTGAGE30US.csv","index":"data/series/fred_DPRIME.csv","names":"HELOC over 10 years,30-year fixed that month","title":"Average rate a HELOC cost over ten years against the 30-year fixed mortgage rate when it was opened, by opening month","years":"10"}}

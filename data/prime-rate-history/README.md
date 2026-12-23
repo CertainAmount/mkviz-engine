@@ -4,11 +4,11 @@
 
 **Question.** Where does today's prime rate sit against every business day since 1955, before and after inflation; how closely has it followed the Federal Reserve; and how much do lenders add on top of it for credit cards?
 
-**Short answer.** The bank prime loan rate is 7.00% (Dec. 3, 2026; raised from 6.75% on Sept. 17, 2026), three points above the top of the Fed's 3.75% to 4.00% target range. It is at or above 57% of business days since Aug. 4, 1955 (median 6.25%) and 76% of days since 2000 (median 4.50%). After 12-month CPI inflation it was 3.28% in October 2026, against a median of 2.98% since 1949 and 3.24% since 1990. Since March 1994 prime has followed all 91 changes in the Fed's target, 89 of them within a day and 90 by exactly the Fed's step; from October 1982 to February 1994 it followed 55 of 94 within 30 days. The average credit card rate (Fed G.19, all accounts) was 21.19% in August 2026, 14.44 points above prime, the widest of 128 readings since November 1994.
+**Short answer.** The bank prime loan rate is 7.25% (raised on Dec. 10, 2026, from 7.00%), three points above the top of the Fed's 4.00% to 4.25% target range. It is at or above 59% of business days since Aug. 4, 1955 (median 6.25%) and 78% of days since 2000 (median 4.50%). After 12-month CPI inflation it was 3.27% in November 2026, against a median of 2.98% since 1949 and 3.24% since 1990. Since March 1994 prime has followed all 92 changes in the Fed's target, 90 of them within a day and 91 by exactly the Fed's step; from October 1982 to February 1994 it followed 55 of 94 within 30 days. The average credit card rate (Fed G.19, all accounts) was 21.19% in August 2026, 14.44 points above prime, the widest of 128 readings since November 1994.
 
 ### Definitions
 - Prime rate: the bank prime loan rate in the Federal Reserve's H.15 release, the rate posted by a majority of the 25 largest insured U.S.-chartered commercial banks (FRED DPRIME, daily business days from Aug. 4, 1955; MPRIME, monthly averages from 1949). The Fed does not set it; banks do. The Wall Street Journal publishes its own prime rate from a survey of the largest banks; the two have moved together for decades, and this page uses the Fed's.
-- After inflation ("real"): monthly prime minus the 12-month change in CPI-U (CPIAUCSL, seasonally adjusted), engine `--minus-pct-change 12 --fill-gaps`. October 2025 has no CPI survey; the engine fills it with the geometric mean of September and November, which also affects the 12-month change for October 2026. Yearly real values are the average of each year's months (2026: January to October).
+- After inflation ("real"): monthly prime minus the 12-month change in CPI-U (CPIAUCSL, seasonally adjusted), engine `--minus-pct-change 12 --fill-gaps`. October 2025 has no CPI survey; the engine fills it with the geometric mean of September and November, which also affects the 12-month change for October 2026. Yearly real values are the average of each year's months (2026: January to November).
 - Gap over the Fed: monthly prime minus the monthly effective federal funds rate (FEDFUNDS) since 1955. The Fed's announced target exists only since 1982 (DFEDTAR to 2008, the upper limit of the range DFEDTARU after), so the long gap uses the effective rate, which trades inside the range and puts the gap slightly above 3 points since 2008.
 - Following the Fed: for each change in the target (DFEDTAR, then DFEDTARU), the first change in prime in the same direction from one day before (the target is often dated the day after the announcement, when banks have already moved) to 30 days after (engine `follow`, new on Dec. 8, 2026). Prime changes with no target change within 30 days either way count as moving alone.
 - Card margin: the average interest rate on credit card plans, all accounts (Fed G.19, TERMCBCCALLNS, quarterly since November 1994, months February, May, August, November), minus prime on the same date. The CFPB uses a different data set (large issuers' revolving accounts) and also measures margin over prime.
@@ -17,7 +17,8 @@
 ### Data
 - Federal Reserve H.15 via FRED: DPRIME to Dec. 3, 2026; MPRIME to November 2026; PRIME (change dates, to Dec. 11, 2025 in FRED's table; the Sept. 17, 2026 change is in DPRIME).
 - Federal Reserve via FRED: FEDFUNDS to November 2026; DFEDTAR (1982-2008), DFEDTARU and DFEDTARL to Dec. 7, 2026.
-- BLS via FRED: CPIAUCSL to October 2026.
+- BLS via FRED: CPIAUCSL to November 2026.
+- Bankrate via FRED: BRMHELOC01, average rate on new home equity lines, weekly to Dec. 16, 2026 (copyright Bankrate, LLC; not redistributed here).
 - Federal Reserve G.19 via FRED: TERMCBCCALLNS to August 2026.
 
 ### Method
@@ -31,7 +32,7 @@
 ./engine/target/release/mkviz-engine position data/macro/fred_TERMCBCCALLNS.csv --minus data/macro/fred_DPRIME.csv
 ./engine/target/release/mkviz-engine yearly data/macro/fred_DPRIME.csv
 ./engine/target/release/mkviz-engine yearly data/macro/fred_DPRIME.csv --minus data/macro/fred_DFF.csv
-./engine/target/release/mkviz-engine yearly mprime_to_oct.csv --minus data/macro/fred_CPIAUCSL.csv --minus-pct-change 12 --fill-gaps   # MPRIME cut at October 2026, the last CPI month
+./engine/target/release/mkviz-engine yearly fred_MPRIME.csv --minus data/macro/fred_CPIAUCSL.csv --minus-pct-change 12 --fill-gaps
 ./engine/target/release/mkviz-engine follow data/macro/fred_DFEDTAR.csv,data/macro/fred_DFEDTARU.csv --follower data/macro/fred_DPRIME.csv --split 1994-03-01
 ./engine/target/release/mkviz-engine cycles data/macro/fred_DPRIME.csv
 ./engine/target/release/mkviz-engine spells data/macro/fred_DPRIME.csv --threshold 3.25 --below
@@ -46,7 +47,7 @@
 
 **Where it sits.** Since Aug. 4, 1955: at or above 57.3% of business days, median 6.25%, record 21.50% (Dec. 19, 1980), low 3.25% (1955, Dec. 16, 2008 to Dec. 16, 2015, and March 16, 2020 to March 16, 2022). Since 2000: at or above 76.3% of days, median 4.50%. The two 3.25% stretches lasted 2,556 and 730 days; together they are about 38% of all business days since 2008.
 
-**After inflation.** October 2026: 3.28% (prime 7.00% minus 12-month CPI 3.72%). At or above 58.9% of months since 1949 (median 2.98%) and 51.4% since 1990 (median 3.24%). Highest 10.33% (June 1981), lowest -7.10% (April 1951); lowest since 1990 -5.20% (March 2022).
+**After inflation.** November 2026: 3.27% (prime 7.00% minus 12-month CPI 3.73%). At or above +58.3% of months since 1949 (median 2.98%) and +51.2% since 1990 (median 3.24%). Highest 10.33% (June 1981), lowest -7.10% (April 1951); lowest since 1990 -5.20% (March 2022).
 
 **Gap over the Fed.** Prime minus effective fed funds, yearly averages: 2.93 to 3.17 points every year 1995-2026; -0.69 to 2.95 from 1955 to 1993. Monthly low -2.10 (July 1973, prime below fed funds), high 5.59 (May 1980). November 2026: 3.12.
 
@@ -92,6 +93,15 @@ Monthly prime minus 12-month CPI inflation: March 2022 = -5.20, lowest since Jun
 - Results on that series: prime is at or above 59% of business days since 1955 (median 6.25%) and 78% since 2000 (median 4.50%). Prime has changed 366 times since 1955. Since March 1994 the Fed has changed its target 92 times; prime followed all 92, 90 of them the same or next day, and 91 by the same step. The Dec. 10 move had a lag of 0 days from the effective date.
 - Fed projections (Summary of Economic Projections, [December 2026](https://www.federalreserve.gov/monetarypolicy/fomcprojtabl20261209.htm)): the median for end-2026 was 4.1% (unchanged from September), and the median for end-2027 was 4.6%, up 0.50 point from 4.1% in September.
 - Example home equity line at prime + 1 on $50,000: 8.25%, 343.75 usd a month interest-only.
+
+**Margins on home equity lines (added Dec. 23, 2026).** Average new HELOC rate minus prime: about zero in 2007, 2.34 points in 2010, 0.75 on Dec. 16, 2026; median since 1992 0.74. The card margin was 14.44 points in August 2026. Over the 2022-23 hikes new HELOC quotes rose 4.61 points (prime 5.25); over the 2024-25 cuts they moved -1.41 (prime -1.75). Prime is 91% of the average new HELOC rate and 34% of the average card rate.
+
+```
+./engine/target/release/mkviz-engine figure lines fred_TERMCBCCALLNS.csv --minus fred_DPRIME.csv --name Cards --series "fred_BRMHELOC01.csv|HELOCs|over=fred_DPRIME.csv,avg=13" --from 1994-11-01 --unit pt --out prime-margins-cards-helocs.svg
+```
+The full HELOC record is in the note for [HELOC rates since 1992](https://mkviz.com/heloc-rates-history/).
+
+**Correction, Dec. 23, 2026.** The missing October 2025 price index is now filled in the subtracted series too. Before, October 2025 and October 2026 used September's inflation. The 2025 average after inflation is 4.66% (was 4.65%) and 2026 to November 3.39%.
 
 ### Limits
 - Prime is what banks post for their most creditworthy business borrowers; what households pay is prime plus a margin set by each lender and each account.
@@ -142,3 +152,15 @@ Data: [prime-card-margin.csv](prime-card-margin.csv) · settings: [prime-card-ma
 ```
 ./engine/target/release/mkviz-engine figure spells data/content/figures/prime-card-margin-data.csv --threshold 0.10 --out prime-card-margin.svg
 ```
+
+## prime-margins-cards-helocs
+
+Data: [prime-margins-cards-helocs.csv](prime-margins-cards-helocs.csv) · settings: [prime-margins-cards-helocs.json](prime-margins-cards-helocs.json)
+
+![prime-margins-cards-helocs](prime-margins-cards-helocs.svg)
+
+```
+./engine/target/release/mkviz-engine figure lines data/series/fred_TERMCBCCALLNS.csv --colors '#eb6834,#2563eb' --from 1994-11-01 --minus data/series/fred_DPRIME.csv --name Cards --series 'data/series/fred_BRMHELOC01.csv|HELOCs|over=data/series/fred_DPRIME.csv,avg=13' --title 'What lenders add on top of prime since 1994, in points: credit cards and new home equity lines' --unit pt --out prime-margins-cards-helocs.svg
+```
+
+Not included: fred_BRMHELOC01.csv (copyright of its provider). Download it from FRED first.

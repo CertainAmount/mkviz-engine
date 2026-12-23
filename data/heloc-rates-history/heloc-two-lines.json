@@ -1,0 +1,1 @@
+{"frame":"linepaths","input":"data/series/fred_BRMHELOC01.csv","params":{"dates":"2004-06-30,2010-06-30","fixed":"data/series/fred_MORTGAGE30US.csv","index":"data/series/fred_DPRIME.csv","noun":"HELOC","title":"Rate on an average HELOC opened in June 2004 and one opened in June 2010 over ten years, against the 30-year fixed rate at opening","years":"10"}}

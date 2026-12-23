@@ -1,0 +1,1 @@
+{"frame":"spread","input":"data/series/fred_BRMHELOC01.csv","params":{"at":"2010-06-16","carry":"1","csv-yearly":"1","every":"5","lower":"data/series/fred_DPRIME.csv","lower-name":"Prime","name":"HELOC","title":"Average HELOC rate and the prime rate since 1992, with the gap between them"}}

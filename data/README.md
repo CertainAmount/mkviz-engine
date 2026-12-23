@@ -56,6 +56,7 @@
 | [prime-rate-history](https://mkviz.com/prime-rate-history/) | [prime-tracker](prime-rate-history/prime-tracker.csv) | tracker | fred_DPRIME.csv |
 | [prime-rate-history](https://mkviz.com/prime-rate-history/) | [prime-fed-gap](prime-rate-history/prime-fed-gap.csv) | spells |  |
 | [prime-rate-history](https://mkviz.com/prime-rate-history/) | [prime-card-margin](prime-rate-history/prime-card-margin.csv) | spells |  |
+| [prime-rate-history](https://mkviz.com/prime-rate-history/) | [prime-margins-cards-helocs](prime-rate-history/prime-margins-cards-helocs.csv) | lines | fred_BRMHELOC01.csv, fred_DPRIME.csv, fred_TERMCBCCALLNS.csv |
 | [recession-indicators](https://mkviz.com/recession-indicators/) | [recession-breadth](recession-indicators/recession-breadth.csv) | breadth |  |
 | [sp-500-returns-by-year](https://mkviz.com/sp-500-returns-by-year/) | [sp500-year-bins](sp-500-returns-by-year/sp500-year-bins.csv) | yearbins | fred_CPIAUCNS.csv, index_gspc_long.csv, index_sp500tr.csv, shiller_div.csv |
 | [sp-500-returns-by-year](https://mkviz.com/sp-500-returns-by-year/) | [sp500-decades](sp-500-returns-by-year/sp500-decades.csv) | decades | fred_CPIAUCNS.csv, index_gspc_long.csv, index_sp500tr.csv, shiller_div.csv |
@@ -86,6 +87,9 @@
 | [oil-prices-falling](https://mkviz.com/oil-prices-falling/) | [gas-margin](oil-prices-falling/gas-margin.csv) | recent | fred_DCOILWTICO.csv, fred_GASREGW.csv |
 | [gold-price](https://mkviz.com/gold-price/) | [gold-underwater](gold-price/gold-underwater.csv) | underwater |  |
 | [gold-price](https://mkviz.com/gold-price/) | [gold-after-peaks](gold-price/gold-after-peaks.csv) | paths |  |
+| [heloc-rates-history](https://mkviz.com/heloc-rates-history/) | [heloc-vs-fixed-by-opening](heloc-rates-history/heloc-vs-fixed-by-opening.csv) | vintages | fred_BRMHELOC01.csv, fred_DPRIME.csv, fred_MORTGAGE30US.csv |
+| [heloc-rates-history](https://mkviz.com/heloc-rates-history/) | [heloc-vs-prime](heloc-rates-history/heloc-vs-prime.csv) | spread | fred_BRMHELOC01.csv, fred_DPRIME.csv |
+| [heloc-rates-history](https://mkviz.com/heloc-rates-history/) | [heloc-two-lines](heloc-rates-history/heloc-two-lines.csv) | linepaths | fred_BRMHELOC01.csv, fred_DPRIME.csv, fred_MORTGAGE30US.csv |
 | [housing-market-crash-history](https://mkviz.com/housing-market-crash-history/) | [housing-crashes](housing-market-crash-history/housing-crashes.csv) | underwater | cpi_long.csv, fred_CSUSHPISA.csv, shiller_home.csv |
 | [housing-market-crash-history](https://mkviz.com/housing-market-crash-history/) | [housing-real-paths](housing-market-crash-history/housing-real-paths.csv) | paths | cpi_long.csv, fred_CSUSHPISA.csv, shiller_home.csv |
 | [how-bond-funds-lose-money](https://mkviz.com/how-bond-funds-lose-money/) | [bond-fund-split](how-bond-funds-lose-money/bond-fund-split.csv) | split | fred_DGS7.csv |
