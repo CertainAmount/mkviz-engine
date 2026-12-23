@@ -4416,7 +4416,7 @@ pub fn vintages(pts: &[(i64, f64, f64, bool)], ticks: &[(i64, String)], names: (
     let y = |v: f64| t + (hi - v) / (hi - lo) * (H - t - b);
     let mut s = head(title);
     if let Some(p) = pts.iter().find(|p| !p.3) {
-        let _ = write!(s, "<rect x=\"{:.1}\" y=\"{t:.1}\" width=\"{:.1}\" height=\"{:.1}\" fill=\"#f1f5f9\"/><text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"end\" fill=\"{INK}\" font-size=\"13\">Still in progress</text>", x(p.0), W - r - x(p.0), H - b - t, W - r - 4.0, H - b - 8.0);
+        let _ = write!(s, "<rect x=\"{:.1}\" y=\"{t:.1}\" width=\"{:.1}\" height=\"{:.1}\" fill=\"#f1f5f9\"/><text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"end\" fill=\"{INK}\" font-size=\"13\">Still in progress</text>", x(p.0), W - r - x(p.0), H - b - t, W - r - 4.0, t + 16.0);
     }
     let mut v = lo;
     while v <= hi + 1e-9 {
