@@ -44,7 +44,7 @@ Share of weeks below this week: rate 50% since 1971 and 95% since 2000; gap 85% 
 | 2010s | 1.69 points |
 | 2020s (to Nov. 2026) | 2.33 points |
 
-On a $400,000 loan, this week's rate means $2,717.86 a month in principal and interest; at the median gap it would be $2,572, a difference of $146.
+On a $400,000 loan, this week's rate means $2,718 a month in principal and interest; at the median gap it would be $2,572, a difference of $146.
 
 By year (table on the page): over the last ten full years (2016-2025) the yearly average ranged from 2.96% (2021) to 6.81% (2023). The widest yearly average gaps were 1982 (3.05 points), 2023 (2.85 points) and 1981 (2.75 points).
 
@@ -112,7 +112,7 @@ Data: [mortgage-windows.csv](mortgage-windows.csv) · settings: [mortgage-window
 ![mortgage-windows](mortgage-windows.svg)
 
 ```
-./engine/target/release/mkviz-engine figure windows data/series/fred_MORTGAGE30US.csv --now-label 'This week, 7.21%' --title '30-year mortgage rate over the last 5, 10 and 20 years' --years 5,10,20 --out mortgage-windows.svg
+./engine/target/release/mkviz-engine figure windows data/series/fred_MORTGAGE30US.csv --now-label 'Dec. 3, 7.21%' --title '30-year mortgage rate over the last 5, 10 and 20 years' --years 5,10,20 --out mortgage-windows.svg
 ```
 
 ## mortgage-locked

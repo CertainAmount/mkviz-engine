@@ -54,7 +54,21 @@ The author's quick sign, tested (Nov. 26, 2026): every run since 1985 of core CP
 
 On unrounded data (0.30% or more) the counts are 21 runs with 7 higher and 12 runs with 6 higher; the reading is the same. Runs overlap month to month, so the separate episodes are fewer. The slower measure from the inflation tracker (core's three-month pace at least a point above its yearly rate, since 1985) was followed by higher yearly core in 16 of 22 months; that cutoff was set on the tracker page and may flatter itself; 12 of those months fall in 2020-22, and outside them it was six of 10. Base rate: any month since 1985, +42%. Now: pace 3.7%, yearly 2.7%.
 
-Parts of the CPI over the year to October 2026 (October 2025 filled): energy 20%, shelter 3.4%, food 2.9%, core 2.7%, core goods 0.8% (FRED CPIENGSL, CUSR0000SAH1, CPIUFDSL, CPILFESL, CUSR0000SACL1E). Months since 1948 with prices lower than a year earlier: 41 of 946 (`spells --pct-change 12 --threshold 0 --below`).
+Parts of the CPI over the year to October 2026 (October 2025 filled): energy 20%, shelter 3.4%, food 2.9%, core 2.7%, core goods 0.8% (FRED CPIENGSL, CUSR0000SAH1, CPIUFDSL, CPILFESL, CUSR0000SACL1E). Months since 1948 with prices lower than a year earlier: 40 of 947 (`spells --pct-change 12 --threshold 0 --below` also counts August 1954, when prices were unchanged).
+
+### Update, Dec. 24, 2026: the November report
+
+| Year to November 2026 (official, not seasonally adjusted) | Change |
+|---|---|
+| All items | 3.7% |
+| Energy | 13.9% |
+| Eating out | 3.9% |
+| Shelter | 3.7% |
+| Groceries | 3.1% |
+| Core | 2.9% |
+| Core goods | 0.7% |
+
+Core's three-month pace to November was 3.6%, less than a point above its yearly rate, so the slower sign switched off after sitting on the line in October. Since 1985 (`accel fred_CPILFESL.csv --short 3 --ahead 12 --from 1985-01-01 --fill-gaps`, once with `--gap 0.01` and once with `--gap -1` for every month), yearly core was higher a year later after 16 of the 22 months with the sign on, and after 41% of the other 469. The quick sign ended too: core rose 0.2% in November as published.
 
 ### Limits
 - Six finished cases, four with core data; two of them (1949, 2009) rebounded from deflation. Too few for a rule; the post shows every case rather than a rate.
@@ -86,7 +100,7 @@ Data: [inflation-rebound-outcomes.csv](inflation-rebound-outcomes.csv) · settin
 ![inflation-rebound-outcomes](inflation-rebound-outcomes.svg)
 
 ```
-./engine/target/release/mkviz-engine figure arrows data/series/fred_CPIAUCSL.csv --names 'Lower two years on,Higher or the same' --open '2026, so far' --rows '1949 (deflation):-0.01903974,0.0699187;1952:0.02971826,0.00261292;1973:0.04830918,0.10460251;1983:0.03787103,0.03791469;1996:0.03378817,0.01606922;2009 (deflation):-0.00223968,0.03522268;2026, so far:0.03779246,0.039495' --title 'Yearly inflation from each rebound to two years later' --out inflation-rebound-outcomes.svg
+./engine/target/release/mkviz-engine figure arrows data/series/fred_CPIAUCSL.csv --names 'Lower two years on,Higher or the same' --open '2026, so far' --rows '1949 (deflation):-0.01903974,0.0699187;1952:0.02971826,0.00261292;1973:0.04830918,0.10460251;1983:0.03787103,0.03791469;1996:0.03378817,0.01606922;2009 (deflation):-0.00223968,0.03522268;2026, so far:0.03779246,0.037325' --title 'Yearly inflation from each rebound to two years later' --out inflation-rebound-outcomes.svg
 ```
 
 ## inflation-rebounds

@@ -65,7 +65,7 @@ Since the Sept. 17, 2026 hike the rate has gone from 6.95% to 7.21%.
 
 **Gap over the 10-year:** 2.24 points points in the week of Nov. 25. Stretches at or above 2.2 points before 2022 lasted at most about four months (2008-09, 2020); the one from March 2022 lasted until September 2025.
 
-**Payment arithmetic:** a 400,000-dollar 30-year loan costs $2,717.86 a month at 7.21% and $2,452.47 at 6.21%.
+**Payment arithmetic:** a 400,000-dollar 30-year loan costs $2,718 a month at 7.21% and $2,452.47 at 6.21%.
 
 **Other forecasts (reported):** Fannie Mae's November 12, 2026 outlook has the 30-year rate averaging about 7.2% in 2027 (its October outlook said 7.5%); the MBA's October forecast has it at 7.1-7.2%; the lowest in The Mortgage Reports' roundup is Goldman Sachs at 6.4%. The spread, about 0.8 point, is about one typical miss of the SPF year-ahead forecast. Those are mortgage-rate forecasts; we score only the SPF because it has a public record back to 1992 in one file.
 

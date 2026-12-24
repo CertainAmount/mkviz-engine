@@ -40,7 +40,7 @@ Monthly falls: `position gold-monthly-input.csv --change 1` ranks November 2026'
 
 | Measure | Value |
 |---|---|
-| Latest futures close (Nov. 24) | $3,730 |
+| Latest futures close (Dec. 3) | $3,730 |
 | Below the Jan. 29 record close | 30% |
 | November average so far | $3,821 |
 | Below the February record month | 24% |
@@ -58,7 +58,7 @@ Stock-down days, Oct. 7 to Nov. 23, 2026: the S&P 500 fell on 20 days; gold futu
 
 ### Added Nov. 25, 2026 (after cold reads asked why gold fell, whether it's cheap next to stocks, and what happened after falls like this)
 
-**What moved with gold (real yields).** `cond gold-monthly-input.csv --x fred_DFII10.csv --months 12 --at 1.0`; drawn with `figure quad` (same pairs, one dot per month since January 2004, the first month with a 12-month TIPS change). Both series are monthly averages. Of 22 months whose 10-year real yield was 1 point or more lower than a year earlier, gold was higher than a year earlier in all 22 (median +27.0%). Of 28 months with the real yield 1 point or more higher, gold was higher in nine (median -4.7%). Correlation of the two 12-month changes, 274 months: -0.42. November 2026: real yield 0.94 points higher than a year earlier, gold -6.5%. From the Jan. 29 record to Nov. 23 the 10-year real yield went from 1.89% to 2.79%, and the broad dollar index (DTWEXBGS) rose +5.2% to Nov. 20. Months overlap (each 12-month window shares 11 months with the next), so the counts are not independent cases.
+**What moved with gold (real yields).** `cond gold-monthly-input.csv --x fred_DFII10.csv --months 12 --at 1.0`; drawn with `figure quad` (same pairs, one dot per month since January 2004, the first month with a 12-month TIPS change). Both series are monthly averages. Of 22 months whose 10-year real yield was 1 point or more lower than a year earlier, gold was higher than a year earlier in all 22 (median +27.0%). Of 28 months with the real yield 1 point or more higher, gold was higher in nine (median -4.7%). Correlation of the two 12-month changes, 274 months: -0.42. November 2026: real yield 0.94 points higher than a year earlier, gold -6.5%. From the Jan. 29 record to Nov. 23 the 10-year real yield went from 1.89% to 2.86%, and the broad dollar index (DTWEXBGS) rose +7.2% to Nov. 20. Months overlap (each 12-month window shares 11 months with the next), so the counts are not independent cases.
 
 **Against stocks.** `position gold-monthly-input.csv --per index_gspc_long.csv` and `figure tracker … --per …`: each month's gold average divided by the S&P 500 close on the last trading day before that month (price index, no dividends). November 2026: 0.5, with 32% of months since August 1971 lower; median 0.72; highest 6.25 (January 1980), lowest 0.18 (September 2000).
 
@@ -94,6 +94,28 @@ Higher one year later in two of five, five years later in three. After inflation
 
 **Sources (added).** Erb, C. and Harvey, C. (2013), The Golden Dilemma, NBER w18706: https://www.nber.org/papers/w18706 ; Duke copy of The Golden Constant: https://people.duke.edu/~charvey/Research/Published_Papers/P128_The_golden_constant.pdf
 
+### Added Dec. 24, 2026 (from the retired post on gold slumps: each fall, followed from its record month)
+
+```
+grep -v gcf-mtd gold-monthly-input.csv > gold-monthly-official.csv   # World Bank months only, through November 2026
+./engine/target/release/mkviz-engine figure underwater gold-monthly-official.csv --lines 0.2 --out gold-underwater.svg
+./engine/target/release/mkviz-engine figure paths gold-monthly-official.csv --dates 1973-07-01,1974-12-01,1980-01-01,2008-03-01,2011-09-01,2026-02-01 --days 1100 --labels "1973,1974,1980,2008,2011,2026" --out gold-after-peaks.svg
+```
+
+| Record month | Nine months later | Depth then |
+|---|---|---|
+| Jul. 1973 | Apr. 1974 | above the record (new high) |
+| Dec. 1974 | Sep. 1975 | -21.7% |
+| Jan. 1980 | Oct. 1980 | -2.1% |
+| Mar. 2008 | Dec. 2008 | -15.7% |
+| Sep. 2011 | Jun. 2012 | -9.8% |
+| Feb. 2026 | Nov. 2026 | -23.9% |
+
+- Months from first reaching 24% below the record to a new record: 1974 fall 31 (Dec. 1975 to Jul. 1978), 2011 fall 85 (Jun. 2013 to Jul. 2020), 1980 fall 314 (Feb. 1981 to Apr. 2007). The two quick falls (1973, 2008) never got this deep.
+- $10,000 of gold bought at the February 2026 monthly average was worth $7,610 at November's.
+- February to November 2026 monthly averages: S&P 500 +7.2% (FRED SP500), gold -23.9%. The 10-year real yield went from 1.89% on Jan. 29 to 2.86% on Dec. 22, and the broad dollar rose 7% from Jan. 29 to Dec. 18.
+- Six falls are not a distribution, and nine months is one point on each path.
+
 ### Limits
 - CPI is one price index; another index would move the inflation-adjusted figures somewhat.
 - Monthly averages blur daily peaks; the November figure is a partial-month futures average, not the World Bank's.
@@ -112,7 +134,7 @@ Higher one year later in two of five, five years later in three. After inflation
 - Yahoo Finance, S&P 500 (^GSPC) history: https://finance.yahoo.com/quote/%5EGSPC/history/
 
 ### Builds on and leads to
-- Builds on [How long do gold slumps last?](https://mkviz.com/gold-price/) (same falls, followed month by month).
+- Builds on [Is the dollar getting weaker?](https://mkviz.com/dollar-weaker-2026/) (the dollar side of gold).
 - Open: gold and Fed rate cuts; gold in recessions (the two longtail questions under this page).
 
 ### Cite
@@ -167,5 +189,25 @@ Data: [gold-real-yield.csv](gold-real-yield.csv) · settings: [gold-real-yield.j
 ![gold-real-yield](gold-real-yield.svg)
 
 ```
-./engine/target/release/mkviz-engine figure quad gold-monthly-input.csv --at 1.0 --months 12 --title 'Gold'\''s 12-month change against the change in the 10-year real yield, monthly since 2004' --x ../../macro/fred_DFII10.csv --xlabel 'Real yield' --xunit pt --ylabel 'Gold, 12-month change' --out gold-real-yield.svg
+./engine/target/release/mkviz-engine figure quad gold-monthly-official.csv --at 1.0 --months 12 --title 'Gold'\''s 12-month change against the change in the 10-year real yield, monthly since 2004' --x ../../macro/fred_DFII10.csv --xlabel 'Real yield' --xunit pt --ylabel 'Gold, 12-month change' --out gold-real-yield.svg
+```
+
+## gold-underwater
+
+Data: [gold-underwater.csv](gold-underwater.csv) · settings: [gold-underwater.json](gold-underwater.json)
+
+![gold-underwater](gold-underwater.svg)
+
+```
+./engine/target/release/mkviz-engine figure underwater gold-monthly-official.csv --lines 0.2 --out gold-underwater.svg
+```
+
+## gold-after-peaks
+
+Data: [gold-after-peaks.csv](gold-after-peaks.csv) · settings: [gold-after-peaks.json](gold-after-peaks.json)
+
+![gold-after-peaks](gold-after-peaks.svg)
+
+```
+./engine/target/release/mkviz-engine figure paths gold-monthly-official.csv --dates 1973-07-01,1974-12-01,1980-01-01,2008-03-01,2011-09-01,2026-02-01 --days 1100 --labels 1973,1974,1980,2008,2011,2026 --out gold-after-peaks.svg
 ```

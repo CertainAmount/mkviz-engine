@@ -95,7 +95,7 @@ Data: [mortgage-rate-stack.csv](mortgage-rate-stack.csv) · settings: [mortgage-
 ![mortgage-rate-stack](mortgage-rate-stack.svg)
 
 ```
-./engine/target/release/mkviz-engine figure stack data/series/fred_MORTGAGE30US.csv --base data/series/fred_DGS10.csv --dates 2021-01-07,2023-10-26,2025-11-13,2026-11-12 --labels 'Jan 2021,Oct 2023,Nov 2025,This week' --names '10-year Treasury,Gap on top' --title 'What a 30-year mortgage rate is made of: the 10-year Treasury yield during the survey week plus the gap lenders and investors add' --typical 1.67 --window 7 --out mortgage-rate-stack.svg
+./engine/target/release/mkviz-engine figure stack data/series/fred_MORTGAGE30US.csv --base data/series/fred_DGS10.csv --dates 2021-01-07,2023-10-26,2025-11-13,2026-11-12 --labels 'Jan 2021,Oct 2023,Nov 2025,Nov 2026' --names '10-year Treasury,Gap on top' --title 'What a 30-year mortgage rate is made of: the 10-year Treasury yield during the survey week plus the gap lenders and investors add' --typical 1.67 --window 7 --out mortgage-rate-stack.svg
 ```
 
 ## mortgage-gap-savings

@@ -38,6 +38,8 @@
 | [gold-price-history](https://mkviz.com/gold-price-history/) | [gold-vs-stocks](gold-price-history/gold-vs-stocks.csv) | tracker | index_gspc_long.csv |
 | [gold-price-history](https://mkviz.com/gold-price-history/) | [gold-starts](gold-price-history/gold-starts.csv) | starts | fred_CPIAUCSL.csv |
 | [gold-price-history](https://mkviz.com/gold-price-history/) | [gold-real-yield](gold-price-history/gold-real-yield.csv) | quad |  |
+| [gold-price-history](https://mkviz.com/gold-price-history/) | [gold-underwater](gold-price-history/gold-underwater.csv) | underwater |  |
+| [gold-price-history](https://mkviz.com/gold-price-history/) | [gold-after-peaks](gold-price-history/gold-after-peaks.csv) | paths |  |
 | [grocery-prices-history](https://mkviz.com/grocery-prices-history/) | [grocery-years](grocery-prices-history/grocery-years.csv) | yearchange | fred_CUUR0000SAF11.csv, fred_USREC.csv |
 | [grocery-prices-history](https://mkviz.com/grocery-prices-history/) | [grocery-worktime](grocery-prices-history/grocery-worktime.csv) | worktime | fred_AHETPI.csv, fred_APU0000702111.csv, fred_APU0000703112.csv, fred_APU0000706111.csv, fred_APU0000708111.csv, fred_APU0000709112.csv, fred_APU0000711211.csv, fred_APU0000715211.csv, fred_APU0000717311.csv |
 | [home-affordability-index](https://mkviz.com/home-affordability-index/) | [home-affordability-index](home-affordability-index/home-affordability-index.csv) | tracker | fred_MEHOINUSA646N.csv, fred_MORTGAGE30US.csv, fred_MSPUS.csv |
@@ -85,8 +87,6 @@
 | [fuel-prices](https://mkviz.com/fuel-prices/) | [gas-year-rules](fuel-prices/gas-year-rules.csv) | timeline |  |
 | [fuel-prices](https://mkviz.com/fuel-prices/) | [gas-after-drops](fuel-prices/gas-after-drops.csv) | fan |  |
 | [oil-prices-falling](https://mkviz.com/oil-prices-falling/) | [gas-margin](oil-prices-falling/gas-margin.csv) | recent | fred_DCOILWTICO.csv, fred_GASREGW.csv |
-| [gold-price](https://mkviz.com/gold-price/) | [gold-underwater](gold-price/gold-underwater.csv) | underwater |  |
-| [gold-price](https://mkviz.com/gold-price/) | [gold-after-peaks](gold-price/gold-after-peaks.csv) | paths |  |
 | [heloc-rates-history](https://mkviz.com/heloc-rates-history/) | [heloc-vs-fixed-by-opening](heloc-rates-history/heloc-vs-fixed-by-opening.csv) | vintages | fred_BRMHELOC01.csv, fred_DPRIME.csv, fred_MORTGAGE30US.csv |
 | [heloc-rates-history](https://mkviz.com/heloc-rates-history/) | [heloc-vs-prime](heloc-rates-history/heloc-vs-prime.csv) | spread | fred_BRMHELOC01.csv, fred_DPRIME.csv |
 | [heloc-rates-history](https://mkviz.com/heloc-rates-history/) | [heloc-two-lines](heloc-rates-history/heloc-two-lines.csv) | linepaths | fred_BRMHELOC01.csv, fred_DPRIME.csv, fred_MORTGAGE30US.csv |

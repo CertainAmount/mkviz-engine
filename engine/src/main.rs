@@ -94,6 +94,7 @@ mod episodes;
 mod events;
 mod fit;
 mod floors;
+mod ibond;
 mod vintage;
 mod bond;
 mod breadth;
@@ -269,6 +270,65 @@ fn vintage_cmd(csv_path: &str, o: &HashMap<String, String>) -> Result<String, St
     let by: Vec<String> = ys.iter().filter_map(|y| row(y, &rows.iter().filter(|r| &&r.date[..4] == y).collect::<Vec<_>>())).collect();
     let last = done.iter().filter(|r| r.paid < r.fixed).next_back().map(|r| s(&r.date)).unwrap_or("null".into());
     Ok(format!("{{\"years\":{years},\"first\":{},\"last_finished\":{},\"last_cheaper\":{last},\"ahead\":{ahead},\"groups\":[{}],\"by_year\":[{}]}}", s(&rows[0].date), done.last().map_or("null".into(), |r| s(&r.date)), groups.into_iter().flatten().collect::<Vec<_>>().join(","), by.join(",")))
+}
+
+/// ibonds <고정금리 csv> --semi <반년 물가율 csv> --cpi <CPIAUCNS> --nominal <DGS5> --one <DGS1> [--from 1998-09 --to YYYY-MM --hold 5 --cuts 1.5,3 --since 1950-01,1983-01]
+fn ibond_load(path: &str, o: &HashMap<String, String>) -> Result<(ibond::Model, std::collections::BTreeMap<i32, f64>, std::collections::BTreeMap<i32, f64>, i32, i32), String> {
+    let get = |k: &str| -> Result<std::collections::BTreeMap<i32, f64>, String> { Ok(ibond::monthly(&series::load(o.get(k).ok_or(format!("--{k} <csv> 가 필요"))?)?)) };
+    let m = ibond::Model { fixed: ibond::monthly(&series::load(path)?), semi: get("semi")?, cpi: get("cpi")? };
+    let (nominal, one) = (get("nominal")?, get("one")?);
+    let at = |k: &str| o.get(k).and_then(|v| ibond::month(v));
+    let to = at("to").or_else(|| one.keys().next_back().copied()).ok_or("--to 는 YYYY-MM")?;
+    Ok((m, nominal, one, at("from").unwrap_or(ibond::month("1998-09").unwrap()), to))
+}
+
+fn ibond_cmd(path: &str, o: &HashMap<String, String>) -> Result<String, String> {
+    let (m, nominal, one, from, to) = ibond_load(path, o)?;
+    let hold: i32 = o.get("hold").and_then(|v| v.parse().ok()).unwrap_or(5);
+    let all = ibond::holds(&m, &nominal, &one, from, to, hold);
+    if all.is_empty() { return Err("끝까지 든 달이 없음".into()); }
+    let med = |v: &[&ibond::Hold], f: fn(&ibond::Hold) -> f64| stats::median(&v.iter().map(|h| f(h)).collect::<Vec<_>>());
+    let row = |name: &str, v: &[&ibond::Hold]| if v.is_empty() { String::new() } else { format!("{{\"group\":{},\"months\":{},\"ahead_of_nominal\":{},\"ahead_of_one_year\":{},\"ahead_of_inflation\":{},\"median\":{{\"bond\":{},\"nominal\":{},\"one_year\":{},\"inflation\":{},\"gap\":{}}},\"first\":{},\"last\":{}}}",
+        s(name), v.len(), v.iter().filter(|h| h.bond > h.nominal).count(), v.iter().filter(|h| h.bond > h.roll).count(), v.iter().filter(|h| h.inflation.is_some_and(|i| h.bond > i)).count(),
+        num(med(v, |h| h.bond * 100.0)), num(med(v, |h| h.nominal * 100.0)), num(med(v, |h| h.roll * 100.0)), num(stats::median(&v.iter().filter_map(|h| h.inflation.map(|i| i * 100.0)).collect::<Vec<_>>())), num(med(v, |h| (h.bond - h.nominal) * 100.0)), s(&ibond::label(v[0].bought)), s(&ibond::label(v[v.len() - 1].bought))) };
+    let refs: Vec<&ibond::Hold> = all.iter().collect();
+    let mut groups = vec![row("all", &refs)];
+    let mut cuts: Vec<f64> = o.get("cuts").map(String::as_str).unwrap_or("1.5,3").split(',').filter_map(|v| v.trim().parse().ok()).collect();
+    cuts.insert(0, f64::MIN);
+    cuts.push(f64::MAX);
+    for w in cuts.windows(2) {
+        let name = if w[0] == f64::MIN { format!("hurdle under {}", w[1]) } else if w[1] == f64::MAX { format!("hurdle {} or more", w[0]) } else { format!("hurdle {} to {}", w[0], w[1]) };
+        groups.push(row(&name, &all.iter().filter(|h| h.hurdle >= w[0] && h.hurdle < w[1]).collect::<Vec<_>>()));
+    }
+    // 고정금리가 지금과 같거나 높았던 마지막 고시와, 그때 산 달들
+    let now_fixed = m.fixed_on(to).ok_or("--to 의 고정금리")?;
+    let sets: Vec<i32> = m.fixed.keys().copied().collect();
+    let cur = sets.iter().rev().find(|k| **k <= to).copied().unwrap_or(to);
+    let same: Vec<i32> = sets.iter().copied().filter(|k| *k < cur && (m.fixed[k] - now_fixed).abs() < 1e-9).collect();
+    if let (Some(a), Some(b)) = (same.first(), same.last()) {
+        groups.push(row(&format!("fixed rate {now_fixed} last time"), &all.iter().filter(|h| h.bought >= *a && h.bought < b + 6 && (h.fixed - now_fixed).abs() < 1e-9).collect::<Vec<_>>()));
+    }
+    // 고시 구간마다: 첫 달에 산 1,000달러의 지금 값
+    let periods: Vec<String> = sets.iter().filter(|k| **k >= from && **k <= to).filter_map(|k| {
+        let (v, n) = (m.grow(*k, to)?, to - k);
+        let h = all.iter().find(|h| h.bought == *k);
+        Some(format!("{{\"from\":{},\"fixed\":{},\"first_rate\":{},\"rate_now\":{},\"worth_1000\":{},\"yearly\":{},\"bond\":{},\"nominal\":{},\"one_year\":{},\"hurdle\":{}}}", s(&ibond::label(*k)), num(m.fixed_on(*k)), num(m.composite(*k, *k).map(|v| v * 100.0)),
+            num(m.composite(*k, k + (to - k) / 6 * 6).map(|v| v * 100.0)), num(Some((v * 1000.0).round())), num((n >= 12).then(|| (v.powf(12.0 / n as f64) - 1.0) * 100.0)),
+            num(h.map(|h| h.bond * 100.0)), num(h.map(|h| h.nominal * 100.0)), num(h.map(|h| h.roll * 100.0)), num(nominal.get(k).map(|y| y - m.fixed[k]))))
+    }).collect();
+    // 지금 산다면: 문턱, 그만한 물가가 hold년 이어진 적의 몫
+    let hurdle = nominal.get(&to).copied().ok_or("--nominal 에 --to 달이 없음")? - now_fixed;
+    let last_cpi = *m.cpi.keys().next_back().unwrap();
+    let infl: Vec<String> = o.get("since").map(String::as_str).unwrap_or("").split(',').filter_map(|d| Some((d, ibond::month(d)?))).map(|(d, a)| {
+        let v: Vec<f64> = (a..=last_cpi - hold * 12).filter_map(|b| m.inflation(b, b + hold * 12)).map(|v| v * 100.0).collect();
+        format!("{{\"since\":{},\"windows\":{},\"above_hurdle\":{},\"median\":{},\"highest\":{}}}", s(d), v.len(), v.iter().filter(|x| **x > hurdle).count(), num(stats::median(&v)), num(v.iter().copied().reduce(f64::max)))
+    }).collect();
+    let below = all.iter().filter(|h| h.hurdle < hurdle).count();
+    // 아직 hold년이 안 된 채권: 산 달부터 지금까지 1년 국채를 다시 산 것과 견준 값
+    let open: Vec<String> = (to - hold * 12 + 1..=to - 12).filter_map(|b| { let (v, r) = (m.grow(b, to)?, ibond::roll(&one, b, to)?); Some(format!("{{\"bought\":{},\"bond\":{},\"one_year\":{}}}", s(&ibond::label(b)), num(Some((v * 1000.0).round())), num(Some((r * 1000.0).round())))) }).collect();
+    Ok(format!("{{\"hold_years\":{hold},\"to\":{},\"now\":{{\"fixed\":{now_fixed},\"composite\":{},\"half_year_inflation\":{},\"nominal\":{},\"one_year\":{},\"hurdle\":{},\"months_with_lower_hurdle\":{below},\"last_same_or_higher\":{}}},\"groups\":[{}],\"inflation\":[{}],\"periods\":[{}],\"open\":[{}]}}",
+        s(&ibond::label(to)), num(m.composite(to, to).map(|v| v * 100.0)), num(m.semi.range(..=to).next_back().map(|v| *v.1)), num(nominal.get(&to).copied()), num(one.get(&to).copied()), num(Some(hurdle)),
+        sets.iter().rev().find(|k| **k < cur && m.fixed[k] >= now_fixed).map_or("null".into(), |k| s(&ibond::label(*k))), groups.into_iter().filter(|g| !g.is_empty()).collect::<Vec<_>>().join(","), infl.join(","), periods.join(","), open.join(",")))
 }
 
 /// 따라가는 금리가 첫 변화 전날 값에서 움직인 만큼을 첫 변화부터 해 단위로(climbs --follower)
@@ -1714,6 +1774,24 @@ fn figure_cmd(frame: &str, path: &str, o: &HashMap<String, String>) -> Result<St
                 panels.push((r.date[..4].to_string(), steps, stop, r.fixed, r.paid));
             }
             viz::linepaths(&panels, years as f64, o.get("noun").map_or("Line", |v| v), &title)
+        }
+        "ibond-rates" => {
+            // 고시마다 새 I 본드의 첫 금리를 고정(평생)과 물가 몫(6개월마다)으로 나눈 막대
+            let (m, _, _, from, to) = ibond_load(path, o)?;
+            let rows: Vec<(i32, f64, f64)> = std::iter::once(from).chain(m.fixed.keys().copied().filter(|k| *k > from && *k <= to)).filter_map(|k| Some((k, m.fixed_on(k)?, m.composite(k, k)? * 100.0))).collect();
+            csv = format!("set,fixed,composite\n{}", rows.iter().map(|r| format!("{},{:.2},{:.2}\n", ibond::label(r.0), r.1, r.2)).collect::<String>());
+            viz::ibond_rates(&rows, &title)
+        }
+        "hurdle" => {
+            // 산 달마다 한 점: 가로 = 산 날 아는 값(만기 국채 금리 - 고정금리), 세로 = 끝까지 든 뒤 I 본드가 국채보다 해마다 앞선 몫. --cuts 문턱 둘, --labels "글자:x,y;…"
+            let (m, nominal, one, from, to) = ibond_load(path, o)?;
+            let hold: i32 = o.get("hold").and_then(|v| v.parse().ok()).unwrap_or(5);
+            let rows: Vec<(String, f64, f64)> = ibond::holds(&m, &nominal, &one, from, to, hold).into_iter().map(|h| (ibond::label(h.bought), h.hurdle, (h.bond - h.nominal) * 100.0)).collect();
+            let cuts: Vec<f64> = o.get("cuts").map(String::as_str).unwrap_or("1.5,3").split(',').filter_map(|v| v.trim().parse().ok()).collect();
+            let now = nominal.get(&to).zip(m.fixed_on(to)).map(|(y, f)| y - f);
+            let labels: Vec<(String, f64, f64)> = o.get("labels").map(|v| v.split(';').filter_map(|x| x.rsplit_once(':')).filter_map(|(n, xy)| { let (a, b) = xy.split_once(',')?; Some((n.to_string(), a.trim().parse().ok()?, b.trim().parse().ok()?)) }).collect()).unwrap_or_default();
+            csv = format!("bought,hurdle,bond_minus_nominal\n{}", rows.iter().map(|r| format!("{},{:.2},{:.2}\n", r.0, r.1, r.2)).collect::<String>());
+            viz::hurdle(&rows, &cuts, now, &labels, &title)
         }
         "vintages" => {
             // 연 달마다: 그 뒤 n년 낸 평균 금리와 그때의 고정금리(vintage와 같은 자료·옵션), 아직 n년이 안 된 한도는 점선
@@ -3424,6 +3502,7 @@ fn with_meta(j: String, cmd: &str, path: &str, o: &HashMap<String, String>) -> S
         "levelgap" => "Each week as a dot: the higher rate across, the gap between the two rates up; chosen periods colored, with each period's average gap.",
         "spread" => "Two rates on the same dates: the upper and lower lines, the gap between them shaded, and the gap in percentage points marked on chosen dates.",
         "diverge" => "Values given on the command line: one bar per row from a zero line, falls to the left in orange, rises to the right (the highlighted row in blue).",
+        "ibonds" | "ibond-rates" | "hurdle" => "Series I savings bonds rebuilt from Treasury's published fixed rates and half-year inflation rates. The composite is fixed + 2 x half-year + fixed x half-year, never below zero, rounded to 0.01%. A bond takes the setting in force in the month of purchase and again every six months after it, and interest is added to principal twice a year; months inside a half-year are compounded. Holds under five years lose the last three months of interest. The same-month Treasury is held to maturity with interest reinvested at its own yield; one-year Treasuries are bought again every 12 months at that month's average yield. The hurdle is the Treasury yield minus the bond's fixed rate in the month of purchase. Before tax. Values are per dollar, so a bond's redemption value can differ by cents.",
         "vintage" | "vintages" | "linepaths" => "For each date a variable-rate line could be opened: its margin is the quoted rate minus the index on that date and stays for the life of the line, so its rate is the index plus that margin; the average over the given years is weighted by days (each index value lasts until the next). It is set against the fixed rate on the opening date (the last value on or before it). Lines whose years are not over are averaged to the last day of the index and marked unfinished; lines under a year old are left out. breakeven_margin is the margin at which the average would have equaled the fixed rate. Fees, caps, floors, introductory rates and changes in the balance are not included; --shift adds the given points to every margin. peak is the highest rate inside the window and days_above_fixed the share of its days above the fixed rate. ahead puts a path of year-end index values (--path, plus --plus) on a line opened at the last quote: straight lines between year ends, then flat.",
         "floors" => "For each state (and D.C.), the higher of the federal minimum wage and the state's own on Jan. 1 (or the month given with --at), averaged with the state's nonfarm payroll jobs in that month as weights; real values in dollars of the latest consumer price month. States without a law of their own, or below the federal rate, count at the federal rate. at_peak lists the states whose floor buys at least what the federal minimum bought at its highest month.",
         "projections" => "Each projection made on a date for the end of a later year (or that year's average, with --actual avg) against what happened. Horizon = target year minus the year the projection was made. The call is the projection minus the same release's estimate for its own year; the outcome is the actual value in the target year minus the actual value in the year the projection was made; moves within the flat band (default 0.125 point) count as no change. Miss = projection minus actual. A target year counts as settled once the series has a value in its December (year-end) or in the next year (average).",
@@ -3488,6 +3567,7 @@ fn main() {
         ("spikes", Some(p), _) => spikes_cmd(p, &opt).map(|j| with_meta(j, cmd, p, &opt)),
         ("leadlag", Some(p), _) => leadlag_cmd(p, &opt).map(|j| with_meta(j, cmd, p, &opt)),
         ("vintage", Some(p), _) => vintage_cmd(p, &opt).map(|j| with_meta(j, cmd, p, &opt)),
+        ("ibonds", Some(p), _) => ibond_cmd(p, &opt).map(|j| with_meta(j, cmd, p, &opt)),
         ("floors", Some(p), _) => floors_cmd(p, &opt).map(|j| with_meta(j, cmd, p, &opt)),
         ("projections", Some(p), _) => projections_cmd(p, &opt).map(|j| with_meta(j, cmd, p, &opt)),
         ("forecasts", Some(p), _) => forecasts_cmd(p, &opt).map(|j| with_meta(j, cmd, p, &opt)),

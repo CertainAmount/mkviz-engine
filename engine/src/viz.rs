@@ -2484,6 +2484,85 @@ pub fn levelgap(pts: &[(i64, f64, f64)], groups: &[(i64, i64, String)], now_labe
     s
 }
 
+/// 고시마다 새 I 본드의 첫 금리: 고정(파랑, 평생 간다) 위에 물가 몫(회색). 물가가 내려 고정까지 깎이면 0%까지만. rows: (달 번호, 고정, 합성)
+pub fn ibond_rates(rows: &[(i32, f64, f64)], title: &str) -> String {
+    let Some(last) = rows.last() else { return format!("{}</svg>", head(title)) };
+    let (l, r, t, b) = (34.0, 12.0, 52.0, 26.0);
+    let hi = rows.iter().map(|x| x.2.max(x.1)).fold(0.0_f64, f64::max).ceil();
+    let w = (W - l - r) / rows.len() as f64;
+    let x = |i: usize| l + i as f64 * w;
+    let y = |v: f64| t + (hi - v) / hi * (H - t - b);
+    let mut s = head(title);
+    let _ = write!(s, "<rect x=\"{l}\" y=\"9\" width=\"11\" height=\"11\" fill=\"{BLUE}\"/><text x=\"{}\" y=\"19\" fill=\"{INK}\" font-size=\"13\">Fixed rate, for the bond's life</text><rect x=\"{}\" y=\"9\" width=\"11\" height=\"11\" fill=\"#cbd5e1\"/><text x=\"{}\" y=\"19\" fill=\"{INK}\" font-size=\"13\">Inflation part, first six months</text>", l + 16.0, l + 218.0, l + 234.0);
+    for v in (0..=hi as i32).step_by(2) {
+        let _ = write!(s, "<line x1=\"{l}\" x2=\"{:.1}\" y1=\"{:.1}\" y2=\"{:.1}\" stroke=\"#eef2f7\"/><text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"end\" fill=\"{INK}\" font-size=\"13\">{v}%</text>", W - r, y(v as f64), y(v as f64), l - 5.0, y(v as f64) + 4.0);
+    }
+    for (i, (m, f, c)) in rows.iter().enumerate() {
+        let f = f.min(*c);
+        let _ = write!(s, "<g><title>{}-{:02}: fixed {:.2}%, first rate {:.2}%</title>", m / 12, m % 12 + 1, rows[i].1, c);
+        if c > &f { let _ = write!(s, "<rect x=\"{:.1}\" y=\"{:.1}\" width=\"{:.1}\" height=\"{:.1}\" fill=\"#cbd5e1\"/>", x(i), y(*c), w - 1.2, y(f) - y(*c)); }
+        if f > 0.0 { let _ = write!(s, "<rect x=\"{:.1}\" y=\"{:.1}\" width=\"{:.1}\" height=\"{:.1}\" fill=\"{BLUE}\"/>", x(i), y(f), w - 1.2, y(0.0) - y(f)); }
+        s.push_str("</g>");
+        if m % 12 == 4 && (m / 12) % 5 == 0 { let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"middle\" fill=\"{INK}\" font-size=\"13\">{}</text>", x(i) + w / 2.0, H - 8.0, m / 12); }
+    }
+    let _ = write!(s, "<line x1=\"{l}\" x2=\"{:.1}\" y1=\"{:.1}\" y2=\"{:.1}\" stroke=\"{INK}\"/>", W - r, y(0.0), y(0.0));
+    // 이름표 셋: 가장 높은 첫 금리, 가장 높은 고정금리, 지금
+    let halo = "stroke=\"#fff\" stroke-width=\"4\" paint-order=\"stroke\"";
+    let top = |f: &dyn Fn(&(i32, f64, f64)) -> f64| rows.iter().enumerate().fold(0, |a, (i, r)| if f(r) > f(&rows[a]) { i } else { a });
+    let (hc, hf) = (top(&|r| r.2), top(&|r| r.1));
+    let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"middle\" fill=\"#0f172a\" font-size=\"13\" font-weight=\"600\" {halo}>{:.2}%, {}</text>", x(hc), y(rows[hc].2) - 6.0, rows[hc].2, rows[hc].0 / 12);
+    let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" fill=\"{BLUE}\" font-size=\"13\" font-weight=\"600\" {halo}>{:.2}% fixed, {}</text>", x(hf) - 14.0, y(rows[hf].2) - 6.0, rows[hf].1, rows[hf].0 / 12);
+    let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"end\" fill=\"#0f172a\" font-size=\"13\" font-weight=\"600\" {halo}>Now {:.2}%</text></svg>", W - 2.0, y(last.2) - 6.0, last.2);
+    s
+}
+
+/// 산 달마다 한 점: 가로는 산 날 아는 값(국채 금리 - 고정금리), 세로는 끝까지 든 뒤 앞선 몫(연 %포인트). 문턱(cuts) 점선이 나눈 칸마다 앞선 달 수, 지금 값은 세로선.
+pub fn hurdle(pts: &[(String, f64, f64)], cuts: &[f64], now: Option<f64>, labels: &[(String, f64, f64)], title: &str) -> String {
+    const ORANGE: &str = "#eb6834";
+    if pts.is_empty() { return format!("{}</svg>", head(title)); }
+    let (l, r, t, b) = (36.0, 10.0, 62.0, 42.0);
+    let lo = |f: &dyn Fn(&(String, f64, f64)) -> f64| pts.iter().map(f).fold(f64::MAX, f64::min);
+    let hi = |f: &dyn Fn(&(String, f64, f64)) -> f64| pts.iter().map(f).fold(f64::MIN, f64::max);
+    let (x0, x1) = (lo(&|p| p.1).min(0.0).floor(), hi(&|p| p.1).max(now.unwrap_or(0.0)).ceil());
+    let (y0, y1) = (lo(&|p| p.2).min(0.0).floor(), hi(&|p| p.2).ceil());
+    let x = |v: f64| l + (v - x0) / (x1 - x0) * (W - l - r);
+    let y = |v: f64| t + (y1 - v) / (y1 - y0) * (H - t - b);
+    let halo = "stroke=\"#fff\" stroke-width=\"4\" paint-order=\"stroke\"";
+    let mut s = head(title);
+    for v in y0 as i32..=y1 as i32 {
+        let _ = write!(s, "<line x1=\"{l}\" x2=\"{:.1}\" y1=\"{:.1}\" y2=\"{:.1}\" stroke=\"{}\"/><text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"end\" fill=\"{INK}\" font-size=\"13\">{}</text>", W - r, y(v as f64), y(v as f64), if v == 0 { INK } else { "#eef2f7" }, l - 5.0, y(v as f64) + 4.0, if v > 0 { format!("+{v}") } else { v.to_string() });
+    }
+    for v in x0 as i32..=x1 as i32 {
+        let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"middle\" fill=\"{INK}\" font-size=\"13\">{v}</text>", x(v as f64), H - b + 17.0);
+    }
+    let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"middle\" fill=\"{INK}\" font-size=\"13\">5-year Treasury yield minus the bond's fixed rate, points</text>", (l + W - r) / 2.0, H - 6.0);
+    // 칸마다 앞선 달 수(그림 위쪽): 답이 여기서 읽힌다
+    let mut edge = vec![x0];
+    edge.extend(cuts);
+    edge.push(x1);
+    for w in edge.windows(2) {
+        let v: Vec<f64> = pts.iter().filter(|p| p.1 >= w[0] && p.1 < w[1]).map(|p| p.2).collect();
+        let up = v.iter().filter(|g| **g > 0.0).count();
+        let c = if up == v.len() { BLUE } else if up == 0 { ORANGE } else { INK };
+        let _ = write!(s, "<text x=\"{:.1}\" y=\"32\" text-anchor=\"middle\" fill=\"{c}\" font-size=\"15\" font-weight=\"600\">{up} of {}</text>", (x(w[0]) + x(w[1])) / 2.0, v.len());
+    }
+    let _ = write!(s, "<text x=\"{l}\" y=\"14\" fill=\"{INK}\" font-size=\"13\">Purchase months when the I bond came out ahead</text>");
+    for c in cuts {
+        let _ = write!(s, "<line x1=\"{:.1}\" x2=\"{:.1}\" y1=\"20\" y2=\"{:.1}\" stroke=\"{GRAY}\" stroke-dasharray=\"4 3\"/>", x(*c), x(*c), H - b);
+    }
+    for (m, h, g) in pts {
+        let _ = write!(s, "<circle cx=\"{:.1}\" cy=\"{:.1}\" r=\"3\" fill=\"{}\" fill-opacity=\"0.6\"><title>{m}: {h:.2} points, {g:+.2} a year</title></circle>", x(*h), y(*g), if *g > 0.0 { BLUE } else { ORANGE });
+    }
+    for (n, lx, ly) in labels {
+        let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"middle\" fill=\"{INK}\" font-size=\"13\" {halo}>{}</text>", x(*lx), y(*ly), n.replace('&', "&amp;"));
+    }
+    if let Some(v) = now {
+        let _ = write!(s, "<line x1=\"{:.1}\" x2=\"{:.1}\" y1=\"44\" y2=\"{:.1}\" stroke=\"#0f172a\" stroke-width=\"2\"/><text x=\"{:.1}\" y=\"56\" text-anchor=\"end\" fill=\"#0f172a\" font-size=\"14\" font-weight=\"600\" {halo}>Now {v:.1}</text>", x(v), x(v), H - b, x(v) - 5.0);
+    }
+    s.push_str("</svg>");
+    s
+}
+
 /// 달마다 평균 간격 막대, 0 위는 주황(위 이름), 아래는 파랑(아래 이름). --at 날짜에 세로 표시와 글자.
 pub fn signbars(months: &[(i64, String, f64)], at: &[(i64, String)], names: (&str, &str), title: &str) -> String {
     if months.is_empty() { return format!("{}</svg>", head(title)); }

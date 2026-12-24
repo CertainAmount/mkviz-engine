@@ -34,7 +34,7 @@ Within-year falls, 1950-2025 (76 years):
 | 10% or more | 41 | 22 |
 | 20% or more | 13 | |
 
-The index ended higher in 56 of the 76 years. The longest run without a 10% within-year fall was six years, 1991 to 1996. Recent 10% years: 2003, 2007, 2008, 2009, 2010, 2011, 2015, 2018, 2020, 2022, 2023, 2025. In 2026 so far the deepest fall is 9.1% (Jan. 27 to March 30), and the index is up 4.8% for the year through Nov. 19, 2026.
+The index ended higher in 56 of the 76 years. The longest run without a 10% within-year fall was six years, 1991 to 1996. Recent 10% years: 2003, 2007, 2008, 2009, 2010, 2011, 2015, 2018, 2020, 2022, 2023, 2025. In 2026 so far the deepest fall is 9.1% (Jan. 27 to March 30), and the index is up 7.8% for the year through Nov. 19, 2026.
 
 Declines of 10% or more from a record, 1950-2026:
 

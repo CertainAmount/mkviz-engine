@@ -41,7 +41,7 @@
 
 Two-year waits: 451 windows; the payment fell in 156 (rate down more than a point: 102 of 125; between: 54 of 273; up more than a point: 0 of 53).
 
-**Worked example ($400,000 loan, 30 years):** $2,717.86 at 7.21% today. A year later with prices up 4.5% (loan $418,000): $2,840.16 at the same rate, $2,562.83 a point lower. Two years later, prices up 4.5% a year (loan about $436,700) and a point lower: $2,678.16.
+**Worked example ($400,000 loan, 30 years):** $2,718 at 7.21% today. A year later with prices up 4.5% (loan $418,000): $2,840.16 at the same rate, $2,562.83 a point lower. Two years later, prices up 4.5% a year (loan about $436,700) and a point lower: $2,678.16.
 
 ### Limits
 - A constant-quality price index, not the home a given buyer would buy; local prices differ widely.
