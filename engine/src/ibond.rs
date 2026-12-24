@@ -91,6 +91,17 @@ pub fn roll(one: &BTreeMap<i32, f64>, a: i32, b: i32) -> Option<f64> {
     Some(v)
 }
 
+/// 은행 예금처럼 연 수익률(APY, %)로 매긴 상품: 한 번 넣고 두기(again=false) 또는 12달마다 그때 금리로 다시 넣기
+pub fn deposit(apy: &BTreeMap<i32, f64>, a: i32, b: i32, again: bool) -> Option<f64> {
+    let (mut v, mut m) = (1.0, a);
+    while m < b {
+        let step = if again { 12.min(b - m) } else { b - m };
+        v *= (1.0 + apy.get(&m)? / 100.0).powf(step as f64 / 12.0);
+        m += step;
+    }
+    Some(v)
+}
+
 /// from부터 산 달마다 years년을 든 결과(끝까지 채운 달만, end까지). 5년이 안 되면 I 본드에서 마지막 석 달 이자를 뺀다.
 pub fn holds(m: &Model, nominal: &BTreeMap<i32, f64>, one: &BTreeMap<i32, f64>, from: i32, end: i32, years: i32) -> Vec<Hold> {
     let n = years * 12;
@@ -132,6 +143,14 @@ mod tests {
         let v = m.grow(d("2022-04"), d("2023-04")).unwrap();
         assert!((v - 1.0356 * 1.0481).abs() < 1e-9, "{v}");
         assert!((m.grow(d("2022-04"), d("2022-07")).unwrap() - 1.0356_f64.sqrt()).abs() < 1e-9);
+    }
+
+    #[test]
+    fn deposits_lock_or_renew() {
+        let apy: BTreeMap<i32, f64> = [(24000, 5.0), (24012, 1.0)].into();
+        assert!((deposit(&apy, 24000, 24024, false).unwrap() - 1.05_f64.powi(2)).abs() < 1e-12);
+        assert!((deposit(&apy, 24000, 24024, true).unwrap() - 1.05 * 1.01).abs() < 1e-12);
+        assert!(deposit(&apy, 24000, 24036, true).is_none()); // 다시 넣을 달의 금리가 없으면 결과도 없다
     }
 
     #[test]

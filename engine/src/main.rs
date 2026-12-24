@@ -272,7 +272,7 @@ fn vintage_cmd(csv_path: &str, o: &HashMap<String, String>) -> Result<String, St
     Ok(format!("{{\"years\":{years},\"first\":{},\"last_finished\":{},\"last_cheaper\":{last},\"ahead\":{ahead},\"groups\":[{}],\"by_year\":[{}]}}", s(&rows[0].date), done.last().map_or("null".into(), |r| s(&r.date)), groups.into_iter().flatten().collect::<Vec<_>>().join(","), by.join(",")))
 }
 
-/// ibonds <고정금리 csv> --semi <반년 물가율 csv> --cpi <CPIAUCNS> --nominal <DGS5> --one <DGS1> [--from 1998-09 --to YYYY-MM --hold 5 --cuts 1.5,3 --since 1950-01,1983-01]
+/// ibonds <고정금리 csv> --semi <반년 물가율 csv> --cpi <CPIAUCNS> --nominal <DGS5> --one <DGS1> [--from 1998-09 --to YYYY-MM --hold 5 --cuts 1.5,3 --since 1950-01,1983-01 --tips <DFII5> --against "이름=a.csv+b.csv@hold;…@roll"]
 fn ibond_load(path: &str, o: &HashMap<String, String>) -> Result<(ibond::Model, std::collections::BTreeMap<i32, f64>, std::collections::BTreeMap<i32, f64>, i32, i32), String> {
     let get = |k: &str| -> Result<std::collections::BTreeMap<i32, f64>, String> { Ok(ibond::monthly(&series::load(o.get(k).ok_or(format!("--{k} <csv> 가 필요"))?)?)) };
     let m = ibond::Model { fixed: ibond::monthly(&series::load(path)?), semi: get("semi")?, cpi: get("cpi")? };
@@ -288,9 +288,9 @@ fn ibond_cmd(path: &str, o: &HashMap<String, String>) -> Result<String, String> 
     let all = ibond::holds(&m, &nominal, &one, from, to, hold);
     if all.is_empty() { return Err("끝까지 든 달이 없음".into()); }
     let med = |v: &[&ibond::Hold], f: fn(&ibond::Hold) -> f64| stats::median(&v.iter().map(|h| f(h)).collect::<Vec<_>>());
-    let row = |name: &str, v: &[&ibond::Hold]| if v.is_empty() { String::new() } else { format!("{{\"group\":{},\"months\":{},\"ahead_of_nominal\":{},\"ahead_of_one_year\":{},\"ahead_of_inflation\":{},\"median\":{{\"bond\":{},\"nominal\":{},\"one_year\":{},\"inflation\":{},\"gap\":{}}},\"first\":{},\"last\":{}}}",
+    let row = |name: &str, v: &[&ibond::Hold]| if v.is_empty() { String::new() } else { format!("{{\"group\":{},\"months\":{},\"ahead_of_nominal\":{},\"ahead_of_one_year\":{},\"ahead_of_inflation\":{},\"median\":{{\"bond\":{},\"nominal\":{},\"one_year\":{},\"inflation\":{},\"gap\":{},\"gap_one_year\":{}}},\"first\":{},\"last\":{}}}",
         s(name), v.len(), v.iter().filter(|h| h.bond > h.nominal).count(), v.iter().filter(|h| h.bond > h.roll).count(), v.iter().filter(|h| h.inflation.is_some_and(|i| h.bond > i)).count(),
-        num(med(v, |h| h.bond * 100.0)), num(med(v, |h| h.nominal * 100.0)), num(med(v, |h| h.roll * 100.0)), num(stats::median(&v.iter().filter_map(|h| h.inflation.map(|i| i * 100.0)).collect::<Vec<_>>())), num(med(v, |h| (h.bond - h.nominal) * 100.0)), s(&ibond::label(v[0].bought)), s(&ibond::label(v[v.len() - 1].bought))) };
+        num(med(v, |h| h.bond * 100.0)), num(med(v, |h| h.nominal * 100.0)), num(med(v, |h| h.roll * 100.0)), num(stats::median(&v.iter().filter_map(|h| h.inflation.map(|i| i * 100.0)).collect::<Vec<_>>())), num(med(v, |h| (h.bond - h.nominal) * 100.0)), num(med(v, |h| (h.bond - h.roll) * 100.0)), s(&ibond::label(v[0].bought)), s(&ibond::label(v[v.len() - 1].bought))) };
     let refs: Vec<&ibond::Hold> = all.iter().collect();
     let mut groups = vec![row("all", &refs)];
     let mut cuts: Vec<f64> = o.get("cuts").map(String::as_str).unwrap_or("1.5,3").split(',').filter_map(|v| v.trim().parse().ok()).collect();
@@ -324,11 +324,39 @@ fn ibond_cmd(path: &str, o: &HashMap<String, String>) -> Result<String, String> 
         format!("{{\"since\":{},\"windows\":{},\"above_hurdle\":{},\"median\":{},\"highest\":{}}}", s(d), v.len(), v.iter().filter(|x| **x > hurdle).count(), num(stats::median(&v)), num(v.iter().copied().reduce(f64::max)))
     }).collect();
     let below = all.iter().filter(|h| h.hurdle < hurdle).count();
+    // --against "이름=a.csv+b.csv@hold;이름=c.csv@roll": 예금(APY)과 견준 달 수. b는 a가 끝난 뒤를 잇는다. hold는 만기까지 한 번, roll은 12달마다 다시
+    let mut against = Vec::new();
+    for x in o.get("against").map(String::as_str).unwrap_or("").split(';').filter(|x| !x.is_empty()) {
+        let (name, rest) = x.split_once('=').ok_or("--against 는 이름=경로@hold|roll")?;
+        let (paths, kind) = rest.split_once('@').ok_or("--against 는 이름=경로@hold|roll")?;
+        let mut rates: std::collections::BTreeMap<i32, f64> = Default::default();
+        for f in paths.split('+') { let last = rates.keys().next_back().copied().unwrap_or(i32::MIN); rates.extend(ibond::monthly(&series::load(f)?).into_iter().filter(|r| r.0 > last)); }
+        let v: Vec<(i32, f64)> = all.iter().filter_map(|h| Some((h.bought, h.bond - (ibond::deposit(&rates, h.bought, h.bought + hold * 12, kind == "roll")?.powf(1.0 / hold as f64) - 1.0)))).collect();
+        if let (Some(a), Some(b)) = (v.first(), v.last()) {
+            against.push(format!("{{\"name\":{},\"months\":{},\"ahead\":{},\"median_gap\":{},\"first\":{},\"last\":{}}}", s(name), v.len(), v.iter().filter(|x| x.1 > 0.0).count(), num(stats::median(&v.iter().map(|x| x.1 * 100.0).collect::<Vec<_>>())), s(&ibond::label(a.0)), s(&ibond::label(b.0))));
+        }
+    }
+    // --tips <같은 만기의 물가연동국채 실질 금리>: 고정금리와의 차이가 지금 얼마나 큰가
+    let tips = match o.get("tips") {
+        None => "null".into(),
+        Some(f) => {
+            let g: Vec<(i32, f64)> = ibond::monthly(&series::load(f)?).into_iter().filter(|r| r.0 <= to).filter_map(|(k, v)| Some((k, v - m.fixed_on(k)?))).collect();
+            let now = *g.last().ok_or("--tips 자료 없음")?;
+            format!("{{\"yield\":{},\"gap\":{},\"months\":{},\"smaller_gap\":{},\"first\":{},\"bond_ahead\":{}}}", num(Some(now.1 + now_fixed)), num(Some(now.1)), g.len(), g.iter().filter(|x| x.1 < now.1).count(), s(&ibond::label(g[0].0)), g.iter().filter(|x| x.1 < 0.0).count())
+        }
+    };
+    // 첫 반년 금리는 이미 정해졌다: 그 뒤 물가가 해마다 얼마여야 만기 국채와 같아지나
+    let after_first = m.composite(to, to).zip(nominal.get(&to)).map(|(c, y)| {
+        let k = hold as f64 * 2.0;
+        let need = 2.0 * (((1.0 + y / 200.0).powf(k) / (1.0 + c / 2.0)).powf(1.0 / (k - 1.0)) - 1.0);
+        let f = now_fixed / 100.0;
+        ((1.0 + (need - f) / (2.0 + f)).powi(2) - 1.0) * 100.0
+    });
     // 아직 hold년이 안 된 채권: 산 달부터 지금까지 1년 국채를 다시 산 것과 견준 값
     let open: Vec<String> = (to - hold * 12 + 1..=to - 12).filter_map(|b| { let (v, r) = (m.grow(b, to)?, ibond::roll(&one, b, to)?); Some(format!("{{\"bought\":{},\"bond\":{},\"one_year\":{}}}", s(&ibond::label(b)), num(Some((v * 1000.0).round())), num(Some((r * 1000.0).round())))) }).collect();
-    Ok(format!("{{\"hold_years\":{hold},\"to\":{},\"now\":{{\"fixed\":{now_fixed},\"composite\":{},\"half_year_inflation\":{},\"nominal\":{},\"one_year\":{},\"hurdle\":{},\"months_with_lower_hurdle\":{below},\"last_same_or_higher\":{}}},\"groups\":[{}],\"inflation\":[{}],\"periods\":[{}],\"open\":[{}]}}",
-        s(&ibond::label(to)), num(m.composite(to, to).map(|v| v * 100.0)), num(m.semi.range(..=to).next_back().map(|v| *v.1)), num(nominal.get(&to).copied()), num(one.get(&to).copied()), num(Some(hurdle)),
-        sets.iter().rev().find(|k| **k < cur && m.fixed[k] >= now_fixed).map_or("null".into(), |k| s(&ibond::label(*k))), groups.into_iter().filter(|g| !g.is_empty()).collect::<Vec<_>>().join(","), infl.join(","), periods.join(","), open.join(",")))
+    Ok(format!("{{\"hold_years\":{hold},\"to\":{},\"now\":{{\"fixed\":{now_fixed},\"composite\":{},\"half_year_inflation\":{},\"nominal\":{},\"one_year\":{},\"hurdle\":{},\"needed_after_first_half_year\":{},\"months_with_lower_hurdle\":{below},\"last_same_or_higher\":{}}},\"tips\":{tips},\"against\":[{}],\"groups\":[{}],\"inflation\":[{}],\"periods\":[{}],\"open\":[{}]}}",
+        s(&ibond::label(to)), num(m.composite(to, to).map(|v| v * 100.0)), num(m.semi.range(..=to).next_back().map(|v| *v.1)), num(nominal.get(&to).copied()), num(one.get(&to).copied()), num(Some(hurdle)), num(after_first),
+        sets.iter().rev().find(|k| **k < cur && m.fixed[k] >= now_fixed).map_or("null".into(), |k| s(&ibond::label(*k))), against.join(","), groups.into_iter().filter(|g| !g.is_empty()).collect::<Vec<_>>().join(","), infl.join(","), periods.join(","), open.join(",")))
 }
 
 /// 따라가는 금리가 첫 변화 전날 값에서 움직인 만큼을 첫 변화부터 해 단위로(climbs --follower)

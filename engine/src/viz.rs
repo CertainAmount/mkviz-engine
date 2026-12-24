@@ -2512,7 +2512,8 @@ pub fn ibond_rates(rows: &[(i32, f64, f64)], title: &str) -> String {
     let (hc, hf) = (top(&|r| r.2), top(&|r| r.1));
     let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"middle\" fill=\"#0f172a\" font-size=\"13\" font-weight=\"600\" {halo}>{:.2}%, {}</text>", x(hc), y(rows[hc].2) - 6.0, rows[hc].2, rows[hc].0 / 12);
     let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" fill=\"{BLUE}\" font-size=\"13\" font-weight=\"600\" {halo}>{:.2}% fixed, {}</text>", x(hf) - 14.0, y(rows[hf].2) - 6.0, rows[hf].1, rows[hf].0 / 12);
-    let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"end\" fill=\"#0f172a\" font-size=\"13\" font-weight=\"600\" {halo}>Now {:.2}%</text></svg>", W - 2.0, y(last.2) - 6.0, last.2);
+    // 지금 막대는 오른쪽 끝이라 두 줄로 세운다: 한 줄이면 2022년의 높은 막대를 덮는다
+    let _ = write!(s, "<text text-anchor=\"end\" fill=\"#0f172a\" font-size=\"13\" font-weight=\"600\" {halo}><tspan x=\"{0:.1}\" y=\"{1:.1}\">Now</tspan><tspan x=\"{0:.1}\" y=\"{2:.1}\">{3:.2}%</tspan></text></svg>", W - 4.0, y(last.2) - 21.0, y(last.2) - 6.0, last.2);
     s
 }
 
@@ -2547,6 +2548,7 @@ pub fn hurdle(pts: &[(String, f64, f64)], cuts: &[f64], now: Option<f64>, labels
         let _ = write!(s, "<text x=\"{:.1}\" y=\"32\" text-anchor=\"middle\" fill=\"{c}\" font-size=\"15\" font-weight=\"600\">{up} of {}</text>", (x(w[0]) + x(w[1])) / 2.0, v.len());
     }
     let _ = write!(s, "<text x=\"{l}\" y=\"14\" fill=\"{INK}\" font-size=\"13\">Purchase months when the I bond came out ahead</text>");
+    let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" fill=\"{INK}\" font-size=\"12\">points a year ahead</text>", l + 3.0, t - 7.0);
     for c in cuts {
         let _ = write!(s, "<line x1=\"{:.1}\" x2=\"{:.1}\" y1=\"20\" y2=\"{:.1}\" stroke=\"{GRAY}\" stroke-dasharray=\"4 3\"/>", x(*c), x(*c), H - b);
     }

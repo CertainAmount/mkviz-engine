@@ -4,11 +4,11 @@
 
 **Question.** Where does today's gold price sit among every month since the fixed gold price ended in 1971, before and after inflation, and what did each year and each fall of 20% or more look like?
 
-**Short answer.** Gold futures closed at $3,730 on Dec. 3, 2026, 30% below the Jan. 29, 2026 record close. In monthly averages adjusted to October 2026 dollars with the CPI, November's average so far is higher than 98% of months since August 1971; the median month is about $1,136. The January 1980 monthly average ($2,920 in today's dollars) was first topped in Feb. 1, 2025.
+**Short answer.** Gold futures closed at $3,619 on Dec. 23, 2026, 32% below the Jan. 29, 2026 record close. In monthly averages adjusted to October 2026 dollars with the CPI, November's average so far is higher than 98% of months since August 1971; the median month is about $1,136. The January 1980 monthly average ($2,920 in today's dollars) was first topped in Feb. 1, 2025.
 
 ### Definitions
 - Gold price, long history: the World Bank's monthly average (Pink Sheet, US dollars per troy ounce), August 1971 to October 2026. November 2026 is the average of COMEX front-month futures closes (Yahoo Finance GC=F) from Nov. 2 to Nov. 24 ($3,821), because the World Bank's November value is not out yet.
-- Gold price, this year: COMEX front-month futures daily closes. The record close is $5,318 on Jan. 29, 2026; the record monthly average is $5,020 (February 2026). Daily figures run further from the record than monthly ones (30% against 24%) because averaging smooths spikes; the page names the basis wherever it gives a number.
+- Gold price, this year: COMEX front-month futures daily closes. The record close is $5,318 on Jan. 29, 2026; the record monthly average is $5,020 (February 2026). Daily figures run further from the record than monthly ones (32% against 24%) because averaging smooths spikes; the page names the basis wherever it gives a number.
 - After inflation: each month's value times CPI (CPIAUCSL) for October 2026 over CPI for that month; November uses October's CPI.
 - Other definitions: the London fix is the benchmark most often quoted for the 1980 peak ($850 on Jan. 21, 1980, afternoon fix); New York's intraday high that day was higher. The page compares that daily figure only with daily futures closes, never with monthly averages.
 - Re-scan: with the monthly definition, every fall of 20% or more from a prior record monthly average since August 1971 was kept: five finished (1973, 1974, 1980, 2008, 2011) and the one under way since February 2026. None was dropped. The same five as in the slump note (gold-price.md).
@@ -40,8 +40,8 @@ Monthly falls: `position gold-monthly-input.csv --change 1` ranks November 2026'
 
 | Measure | Value |
 |---|---|
-| Latest futures close (Dec. 3) | $3,730 |
-| Below the Jan. 29 record close | 30% |
+| Latest futures close (Dec. 3) | $3,619 |
+| Below the Jan. 29 record close | 32% |
 | November average so far | $3,821 |
 | Below the February record month | 24% |
 | Median month since 1971, October 2026 dollars | $1,136 |
@@ -52,7 +52,7 @@ Monthly falls: `position gold-monthly-input.csv --change 1` ranks November 2026'
 
 Yearly: the largest rises in the yearly average were 1980 (+98%), 1973, 1974, 1979 and 2025 (+44%); the yearly average fell in 16 of the 54 full-year changes from 1972 to 2025, most in 1981.
 
-Falls of 20% or more (monthly averages, record to lowest month, months from the record to the first month back at or above it): July 1973 -20.8%, six; December 1974 -40.2%, 39; January 1980 -62.1%, 316; March 2008 -21.4%, 18; September 2011 -39.3%, 106; February 2026 -23.9% so far.
+Falls of 20% or more (monthly averages, record to lowest month, months from the record to the first month back at or above it): July 1973 -20.8%, six; December 1974 -40.2%, 43; January 1980 -62.1%, 316; March 2008 -21.4%, 18; September 2011 -39.3%, 106; February 2026 -23.9% so far.
 
 Stock-down days, Oct. 7 to Nov. 23, 2026: the S&P 500 fell on 20 days; gold futures rose on six of them. Of the 9 days the S&P 500 fell 1% or more, gold rose on 3. On the worst, Nov. 5 (-4.4%), gold rose 1.0%; on Nov. 20 (S&P 500 -3.7%) gold fell 4.6%.
 
