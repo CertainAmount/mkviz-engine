@@ -20,6 +20,8 @@ All inputs are files with a date column and a value column. Dates are compared a
 | `during` | For every big fall in another series, the change in this one over the same dates. |
 | `spells` | Every stretch at or above (or below) a line: start, end, length, most extreme value, and whether it is still under way. |
 | `payment` | Fixed-rate monthly payment: loan × r / (1 − (1 + r)^−n), r = annual rate / 12. |
+| `ibonds` | Series I savings bonds followed from every purchase month: rates and values rebuilt from Treasury's published fixed and half-year inflation rates, then set against a same-month Treasury held to maturity, one-year Treasuries bought again each year, bank CDs (`--against`) and inflation. The hurdle is the Treasury yield minus the bond's fixed rate on the purchase date. |
+| `beta` | How much of a policy-rate cycle reached another rate. `--spans "name=start..end"` treats a cycle with brief reversals as one, and `--before N` also measures from N days before the first move. |
 
 ## Transforms (any command)
 

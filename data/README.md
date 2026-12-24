@@ -80,6 +80,7 @@
 | [dollar-weaker-2026](https://mkviz.com/dollar-weaker-2026/) | [dollar-store-goods-tariffs](dollar-weaker-2026/dollar-store-goods-tariffs.csv) | arrows | fred_CUSR0000SACL1E.csv |
 | [fed-rate-cut-mortgage-rates](https://mkviz.com/fed-rate-cut-mortgage-rates/) | [cut-around](fed-rate-cut-mortgage-rates/cut-around.csv) | around | fred_MORTGAGE30US.csv |
 | [fed-rate-cut-mortgage-rates](https://mkviz.com/fed-rate-cut-mortgage-rates/) | [cut-lines](fed-rate-cut-mortgage-rates/cut-lines.csv) | lines | fred_DFEDTARU.csv, fred_DGS10.csv, fred_MORTGAGE30US.csv |
+| [fed-rate-cut-mortgage-rates](https://mkviz.com/fed-rate-cut-mortgage-rates/) | [cut-passon](fed-rate-cut-mortgage-rates/cut-passon.csv) | passon | fred_DFEDTAR.csv, fred_DFEDTARU.csv, fred_MORTGAGE30US.csv |
 | [fed-interest-rates](https://mkviz.com/fed-interest-rates/) | [fed-vs-10y-mortgage](fed-interest-rates/fed-vs-10y-mortgage.csv) | rowdots | fred_DGS10.csv |
 | [fed-interest-rates](https://mkviz.com/fed-interest-rates/) | [fed-2y-before-hike](fed-interest-rates/fed-2y-before-hike.csv) | hbars | fred_DGS2.csv |
 | [fed-rates-and-inflation](https://mkviz.com/fed-rates-and-inflation/) | [fed-hikes-inflation-peak](fed-rates-and-inflation/fed-hikes-inflation-peak.csv) | afterhike | fred_CPILFESL.csv |

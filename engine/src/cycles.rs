@@ -67,6 +67,30 @@ pub fn beta(c: &Cycle, f: &[Point], after: i64) -> Option<(f64, f64, f64, bool)>
     Some((f0, f1, (f1 - f0) / dp, want <= last))
 }
 
+/// 한 사이클 전체에서 따라간 폭: 첫 변화 날부터 마지막 변화 날까지 정책 금리와 따라가는 금리가 각각 움직인 폭, 그리고 첫 변화 before일 전부터 잰 폭.
+/// 중간에 잠깐 되돌린 사이클(1984-86)은 cycles가 여럿으로 나누므로 시작·끝을 날짜로 받는다. 따라가는 금리의 기준은 그날 또는 그 앞의 마지막 값이다.
+/// (정책 변화, 첫 변화부터 마지막 변화까지, before일 전부터, 마지막 변화 after일 뒤까지 따라간 변화)(2026-12-24 연준 인하와 모기지 금리: 창을 바꿔도 결론이 서는지)
+pub fn span(policy: &[Point], f: &[Point], start: &str, end: &str, before: i64, after: i64) -> Option<(f64, f64, f64, f64)> {
+    use crate::series::day_number;
+    let (a, b) = (day_number(start)?, day_number(end)?);
+    let at = |s: &[Point], d: i64| s.iter().take_while(|p| p.day <= d).last().map(|p| p.value);
+    let (first, last) = (at(f, a)?, at(f, b)?);
+    Some((at(policy, b)? - at(policy, a - 1)?, last - first, last - at(f, a - before)?, at(f, b + after)? - first))
+}
+
+#[cfg(test)]
+mod span_test {
+    use crate::series::{day_number, Point};
+    #[test]
+    fn whole_cycle_counts_from_the_first_move_and_from_before_it() {
+        let p = |d: &str, v: f64| Point { date: d.into(), day: day_number(d).unwrap(), value: v };
+        let fed = [p("2024-09-18", 5.5), p("2024-09-19", 5.0), p("2025-12-11", 3.75)];
+        let mort = [p("2024-06-20", 6.87), p("2024-09-19", 6.09), p("2025-12-11", 6.22), p("2026-06-11", 6.50)];
+        let (dp, df, pre, post) = super::span(&fed, &mort, "2024-09-19", "2025-12-11", 91, 182).unwrap();
+        assert!((dp + 1.75).abs() < 1e-9 && (df - 0.13).abs() < 1e-9 && (pre + 0.65).abs() < 1e-9 && (post - 0.41).abs() < 1e-9);
+    }
+}
+
 /// 따라가기(2026-12-08 prime rate 역사): 기준 계열(연준 목표금리)이 바뀔 때마다 따라가는 계열(prime)이 같은 방향으로
 /// 처음 바뀐 날까지 며칠(기준이 바뀐 날 early일 전부터 window일 안: 연준은 발표 다음 날 효력이라 prime이 하루 먼저 기록되기도 한다), 그 폭. 따라간 적이 없으면 None.
 /// 그리고 따라가는 계열의 변화 가운데 앞뒤 window일 안에 기준 변화가 없던 것(혼자 움직인 변화)의 날짜.

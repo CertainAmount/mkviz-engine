@@ -3107,6 +3107,39 @@ mod hbars_test {
     }
 }
 
+/// 정책 금리가 내린 폭 가운데 따라간 몫: 줄마다 회색 막대(정책이 내린 폭) 안에 파란 막대(따라간 폭), 거꾸로 올랐으면 0 왼쪽 주황 막대, 오른쪽에 몫(%).
+/// rows: (이름, 정책 변화, 따라간 변화) 둘 다 내리면 음수.
+pub fn passon(rows: &[(String, f64, f64)], names: (&str, &str), title: &str) -> String {
+    const ORANGE: &str = "#eb6834";
+    let (row, top) = (34.0, 58.0);
+    let h = top + rows.len() as f64 * row + 8.0;
+    let (l, r) = (100.0, 74.0);
+    let max = rows.iter().map(|x| x.1.abs().max(x.2.abs())).fold(0.0_f64, f64::max).max(1e-9);
+    let k = (W - l - r) / max;
+    let mut s = head(title).replacen(&format!("0 0 {W} {H}\" width=\"{W}\" height=\"{H}\""), &format!("0 0 {W} {h}\" width=\"{W}\" height=\"{h}\""), 1);
+    let _ = write!(s, "<rect x=\"{l}\" y=\"9\" width=\"14\" height=\"12\" rx=\"2\" fill=\"#cbd5e1\"/><text x=\"{}\" y=\"20\" fill=\"{INK}\" font-size=\"13\">{}</text><rect x=\"{}\" y=\"9\" width=\"14\" height=\"12\" rx=\"2\" fill=\"{BLUE}\"/><text x=\"{}\" y=\"20\" fill=\"{INK}\" font-size=\"13\">{}</text>", l + 20.0, names.0.replace('&', "&amp;"), l + 130.0, l + 150.0, names.1.replace('&', "&amp;"));
+    let _ = write!(s, "<text x=\"{:.1}\" y=\"44\" text-anchor=\"end\" fill=\"{INK}\" font-size=\"13\">Passed on</text>", W - 4.0);
+    for (i, (n, p, f)) in rows.iter().enumerate() {
+        let y = top + i as f64 * row;
+        let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"end\" fill=\"{INK}\" font-size=\"14\">{}</text><rect x=\"{l}\" y=\"{:.1}\" width=\"{:.1}\" height=\"20\" rx=\"2\" fill=\"#cbd5e1\"><title>{}: {:.2} points</title></rect>", l - 40.0, y + 15.0, n, y, p.abs() * k, names.0, p.abs());
+        let (x0, w, c) = if *f <= 0.0 { (l, -f * k, BLUE) } else { (l - f * k, f * k, ORANGE) };
+        let _ = write!(s, "<rect x=\"{x0:.1}\" y=\"{:.1}\" width=\"{:.1}\" height=\"10\" rx=\"2\" fill=\"{c}\"><title>{}: {:.2} points</title></rect>", y + 5.0, w.max(1.5), if *f > 0.0 { names.1.replace("fell", "rose") } else { names.1.into() }, f.abs());
+        let share = f / p;
+        let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"end\" fill=\"{}\" font-size=\"14\" font-weight=\"600\">{}</text>", W - 4.0, y + 15.0, if share < 0.0 { ORANGE } else { "#0f172a" }, if share < 0.0 { "rose".to_string() } else { pct(share) });
+    }
+    let _ = write!(s, "<line x1=\"{l}\" x2=\"{l}\" y1=\"{:.1}\" y2=\"{:.1}\" stroke=\"{INK}\"/></svg>", top - 6.0, h - 12.0);
+    s
+}
+
+#[cfg(test)]
+mod passon_test {
+    #[test]
+    fn a_rate_that_rose_goes_left_and_says_so() {
+        let svg = super::passon(&[("2001-03".into(), -5.5, -1.92), ("1998".into(), -0.75, 0.29)], ("Fed cut", "Mortgage rate fell"), "t");
+        assert!(svg.contains(">35%<") && svg.contains(">rose<") && svg.matches("#eb6834").count() == 2);
+    }
+}
+
 /// 쿠션 그림(산점도): 해마다 점 하나, 가로 = 그해 이자 쿠션(시작 금리 ÷ 듀레이션, %p), 세로 = 그해 금리 변화(%p).
 /// 대각선(상승 = 쿠션) 위쪽에 놓인 해는 값 손실이 한 해 이자를 넘은 해다: 손실 해는 진한 점, 나머지는 회색, 아직 안 끝난 해는 파랑.
 /// "채권 펀드는 언제 돈을 잃나"를 규칙 하나(선)와 실제 해들(점)로 한 번에 보인다(Cleveland & McGill: 같은 축 위치 비교)
@@ -4486,7 +4519,6 @@ mod linepaths_test {
 /// 연 달마다 변동 한도가 그 뒤 n년 동안 낸 평균(파랑)과 그달의 고정금리(회색). 한도가 싸면 사이를 파랑, 비싸면 주황으로 칠한다.
 /// pts: (연 달, 낸 평균, 고정, n년이 다 지났나). 아직 안 지난 한도는 점선과 회색 띠(지금까지 평균). (2026-12-23 HELOC 금리 역사)
 pub fn vintages(pts: &[(i64, f64, f64, bool)], ticks: &[(i64, String)], names: (&str, &str), _years: i32, title: &str) -> String {
-    let orange = "#eb6834";
     if pts.len() < 2 { return format!("{}</svg>", head(title)); }
     let (d0, d1) = (pts[0].0, pts[pts.len() - 1].0);
     let lo = pts.iter().map(|p| p.1.min(p.2)).fold(f64::MAX, f64::min).floor();

@@ -76,6 +76,8 @@ pub struct Hold {
     /// 연 복리 수익(소수): I 본드, 만기까지 든 국채, 1년 국채를 해마다 다시 산 것, 물가
     pub bond: f64,
     pub nominal: f64,
+    /// 국채 이자를 제 금리가 아니라 받은 달의 1년물에 다시 넣었을 때(이자 재투자 가정을 바꿔도 결론이 서는지)
+    pub nominal_market: f64,
     pub roll: f64,
     pub inflation: Option<f64>,
 }
@@ -109,7 +111,8 @@ pub fn holds(m: &Model, nominal: &BTreeMap<i32, f64>, one: &BTreeMap<i32, f64>, 
     (from..=end - n).filter_map(|b| {
         let (f, y) = (m.fixed_on(b)?, *nominal.get(&b)?);
         let v = m.grow(b, if years < 5 { b + n - 3 } else { b + n })?;
-        Some(Hold { bought: b, fixed: f, hurdle: y - f, bond: yr(v), nominal: (1.0 + y / 200.0).powi(2) - 1.0, roll: yr(roll(one, b, b + n)?), inflation: m.inflation(b, b + n) })
+        let coupons = (1..=years * 2).map(|i| roll(one, b + i * 6, b + n).map(|g| y / 200.0 * g)).sum::<Option<f64>>()?;
+        Some(Hold { bought: b, fixed: f, hurdle: y - f, bond: yr(v), nominal: (1.0 + y / 200.0).powi(2) - 1.0, nominal_market: yr(1.0 + coupons), roll: yr(roll(one, b, b + n)?), inflation: m.inflation(b, b + n) })
     }).collect()
 }
 

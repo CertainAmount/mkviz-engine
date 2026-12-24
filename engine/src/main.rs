@@ -288,9 +288,9 @@ fn ibond_cmd(path: &str, o: &HashMap<String, String>) -> Result<String, String> 
     let all = ibond::holds(&m, &nominal, &one, from, to, hold);
     if all.is_empty() { return Err("끝까지 든 달이 없음".into()); }
     let med = |v: &[&ibond::Hold], f: fn(&ibond::Hold) -> f64| stats::median(&v.iter().map(|h| f(h)).collect::<Vec<_>>());
-    let row = |name: &str, v: &[&ibond::Hold]| if v.is_empty() { String::new() } else { format!("{{\"group\":{},\"months\":{},\"ahead_of_nominal\":{},\"ahead_of_one_year\":{},\"ahead_of_inflation\":{},\"median\":{{\"bond\":{},\"nominal\":{},\"one_year\":{},\"inflation\":{},\"gap\":{},\"gap_one_year\":{}}},\"first\":{},\"last\":{}}}",
-        s(name), v.len(), v.iter().filter(|h| h.bond > h.nominal).count(), v.iter().filter(|h| h.bond > h.roll).count(), v.iter().filter(|h| h.inflation.is_some_and(|i| h.bond > i)).count(),
-        num(med(v, |h| h.bond * 100.0)), num(med(v, |h| h.nominal * 100.0)), num(med(v, |h| h.roll * 100.0)), num(stats::median(&v.iter().filter_map(|h| h.inflation.map(|i| i * 100.0)).collect::<Vec<_>>())), num(med(v, |h| (h.bond - h.nominal) * 100.0)), num(med(v, |h| (h.bond - h.roll) * 100.0)), s(&ibond::label(v[0].bought)), s(&ibond::label(v[v.len() - 1].bought))) };
+    let row = |name: &str, v: &[&ibond::Hold]| if v.is_empty() { String::new() } else { format!("{{\"group\":{},\"months\":{},\"ahead_of_nominal\":{},\"ahead_with_market_reinvestment\":{},\"ahead_of_one_year\":{},\"ahead_of_inflation\":{},\"median\":{{\"nominal_market\":{},\"bond\":{},\"nominal\":{},\"one_year\":{},\"inflation\":{},\"gap\":{},\"gap_one_year\":{}}},\"first\":{},\"last\":{}}}",
+        s(name), v.len(), v.iter().filter(|h| h.bond > h.nominal).count(), v.iter().filter(|h| h.bond > h.nominal_market).count(), v.iter().filter(|h| h.bond > h.roll).count(), v.iter().filter(|h| h.inflation.is_some_and(|i| h.bond > i)).count(),
+        num(med(v, |h| h.nominal_market * 100.0)), num(med(v, |h| h.bond * 100.0)), num(med(v, |h| h.nominal * 100.0)), num(med(v, |h| h.roll * 100.0)), num(stats::median(&v.iter().filter_map(|h| h.inflation.map(|i| i * 100.0)).collect::<Vec<_>>())), num(med(v, |h| (h.bond - h.nominal) * 100.0)), num(med(v, |h| (h.bond - h.roll) * 100.0)), s(&ibond::label(v[0].bought)), s(&ibond::label(v[v.len() - 1].bought))) };
     let refs: Vec<&ibond::Hold> = all.iter().collect();
     let mut groups = vec![row("all", &refs)];
     let mut cuts: Vec<f64> = o.get("cuts").map(String::as_str).unwrap_or("1.5,3").split(',').filter_map(|v| v.trim().parse().ok()).collect();
@@ -299,6 +299,9 @@ fn ibond_cmd(path: &str, o: &HashMap<String, String>) -> Result<String, String> 
     for w in cuts.windows(2) {
         let name = if w[0] == f64::MIN { format!("hurdle under {}", w[1]) } else if w[1] == f64::MAX { format!("hurdle {} or more", w[0]) } else { format!("hurdle {} to {}", w[0], w[1]) };
         groups.push(row(&name, &all.iter().filter(|h| h.hurdle >= w[0] && h.hurdle < w[1]).collect::<Vec<_>>()));
+    }
+    for (name, lo, hi) in [("fixed 0", 0.0, 0.0), ("fixed under 1", 0.01, 0.99), ("fixed 1 to 2", 1.0, 1.99), ("fixed 2 to 3", 2.0, 2.99), ("fixed 3 or more", 3.0, 99.0)] {
+        groups.push(row(name, &all.iter().filter(|h| (lo..=hi).contains(&h.fixed)).collect::<Vec<_>>()));
     }
     // 고정금리가 지금과 같거나 높았던 마지막 고시와, 그때 산 달들
     let now_fixed = m.fixed_on(to).ok_or("--to 의 고정금리")?;
@@ -313,7 +316,7 @@ fn ibond_cmd(path: &str, o: &HashMap<String, String>) -> Result<String, String> 
         let (v, n) = (m.grow(*k, to)?, to - k);
         let h = all.iter().find(|h| h.bought == *k);
         Some(format!("{{\"from\":{},\"fixed\":{},\"first_rate\":{},\"rate_now\":{},\"worth_1000\":{},\"yearly\":{},\"bond\":{},\"nominal\":{},\"one_year\":{},\"hurdle\":{}}}", s(&ibond::label(*k)), num(m.fixed_on(*k)), num(m.composite(*k, *k).map(|v| v * 100.0)),
-            num(m.composite(*k, k + (to - k) / 6 * 6).map(|v| v * 100.0)), num(Some((v * 1000.0).round())), num((n >= 12).then(|| (v.powf(12.0 / n as f64) - 1.0) * 100.0)),
+            num(m.composite(*k, k + (to - k) / 6 * 6).map(|v| v * 100.0)), num(Some(v * 1000.0)), num((n >= 12).then(|| (v.powf(12.0 / n as f64) - 1.0) * 100.0)),
             num(h.map(|h| h.bond * 100.0)), num(h.map(|h| h.nominal * 100.0)), num(h.map(|h| h.roll * 100.0)), num(nominal.get(k).map(|y| y - m.fixed[k]))))
     }).collect();
     // 지금 산다면: 문턱, 그만한 물가가 hold년 이어진 적의 몫
@@ -2576,6 +2579,13 @@ fn figure_cmd(frame: &str, path: &str, o: &HashMap<String, String>) -> Result<St
             csv = format!("row,value\n{}", rows.iter().map(|(n, v)| format!("{n},{v}\n")).collect::<String>());
             viz::diverge(&rows, o.get("highlight").map_or("", String::as_str), o.get("unit").map_or("", String::as_str), &title)
         }
+        "passon" => {
+            // 사이클마다 연준이 내린 폭(회색) 안에 따라간 금리가 내린 폭(파랑), 올랐으면 0 왼쪽(주황). beta --spans와 같은 계산. --then 이어지는 정책 금리 csv, --names "연준,대출"
+            let r = spans(&o.get("then").map_or(path.to_string(), |t| format!("{path},{t}")), o)?;
+            let names = o.get("names").and_then(|n| n.split_once(',')).unwrap_or(("Fed cut", "Rate fell"));
+            csv = format!("cycle,policy_change,follower_change,share\n{}", r.iter().map(|x| format!("{},{:.2},{:.2},{:.2}\n", x.0, x.1, x.2, x.2 / x.1)).collect::<String>());
+            viz::passon(&r.iter().map(|x| (x.0.clone(), x.1, x.2)).collect::<Vec<_>>(), names, &title)
+        }
         "hbars" => {
             // 가로 막대: --rows "1994:0.22;…" --line "0.25|The first hike" --highlight 2026 --unit " pt" (입력 csv는 쓰지 않는다)
             let rows: Vec<(String, f64)> = o.get("rows").ok_or("--rows 가 필요")?.split(';').filter_map(|r| r.split_once(':')).filter_map(|(n, v)| Some((n.to_string(), v.trim().parse().ok()?))).collect();
@@ -3044,7 +3054,26 @@ fn join_paths(paths: &str) -> Result<Vec<series::Point>, String> {
 
 /// beta: 정책 금리 사이클마다 따라가는 금리(--follower, 쉼표로 이어 붙임)가 마지막 변화 뒤 after일까지 움직인 폭과 베타(예금 베타).
 /// 따라가는 자료가 시작 전에 없으면 그 사이클은 뺀다. 방향별 베타 중앙값(끝난 사이클만).
+/// --spans "1984-86=1984-09-20..1986-08-21;…": 사이클마다 (이름, 정책 변화, 첫 변화부터 따라간 변화, --before일 전부터, 마지막 변화 --after일 뒤까지)
+fn spans(paths: &str, o: &HashMap<String, String>) -> Result<Vec<(String, f64, f64, f64, f64)>, String> {
+    let (pol, f) = (join_paths(paths)?, join_paths(o.get("follower").ok_or("--follower <csv>[,<newer.csv>] 가 필요")?)?);
+    let days = |k: &str, d: i64| o.get(k).and_then(|v| v.parse().ok()).unwrap_or(d);
+    let (before, after) = (days("before", 91), days("after", 0));
+    o.get("spans").ok_or("--spans 는 이름=시작..끝;…")?.split(';').filter(|x| !x.trim().is_empty()).map(|x| {
+        let (n, r) = x.split_once('=').ok_or("--spans 는 이름=시작..끝")?;
+        let (a, b) = r.split_once("..").ok_or("--spans 는 이름=시작..끝")?;
+        let (dp, df, pre, post) = cycles::span(&pol, &f, a.trim(), b.trim(), before, after).ok_or(format!("{n}: 자료가 그 기간을 덮지 못함"))?;
+        Ok((n.trim().to_string(), dp, df, pre, post))
+    }).collect()
+}
+
 fn beta_cmd(paths: &str, o: &HashMap<String, String>) -> Result<String, String> {
+    if o.contains_key("spans") {
+        let r = spans(paths, o)?;
+        let med = |g: &dyn Fn(&(String, f64, f64, f64, f64)) -> f64| num(stats::median(&r.iter().map(|x| g(x)).collect::<Vec<_>>()));
+        let rows: Vec<String> = r.iter().map(|x| format!("{{\"cycle\":{},\"policy_change\":{},\"follower_change\":{},\"share\":{},\"with_run_up\":{},\"share_with_run_up\":{},\"with_follow_up\":{},\"share_with_follow_up\":{}}}", s(&x.0), num(Some(x.1)), num(Some(x.2)), num(Some(x.2 / x.1)), num(Some(x.3)), num(Some(x.3 / x.1)), num(Some(x.4)), num(Some(x.4 / x.1)))).collect();
+        return Ok(format!("{{\"cycles\":[{}],\"median_share\":{},\"median_share_with_run_up\":{},\"median_share_with_follow_up\":{}}}", rows.join(","), med(&|x| x.2 / x.1), med(&|x| x.3 / x.1), med(&|x| x.4 / x.1)));
+    }
     let pol = join_paths(paths)?;
     let f = join_paths(o.get("follower").ok_or("--follower <csv>[,<newer.csv>] 가 필요")?)?;
     let afters: Vec<i64> = o.get("after").map(|v| v.split(',').filter_map(|x| x.parse().ok()).collect()).unwrap_or(vec![0, 182, 365]);
@@ -3490,6 +3519,7 @@ fn with_meta(j: String, cmd: &str, path: &str, o: &HashMap<String, String>) -> S
         "passthrough" => "For every rise or fall of the threshold or more in the leading series within the window, the later change in the following series from the day the threshold was crossed, divided by the size of the leading move (pass-through).",
         "follow" => "For every change in the lead series (a policy target), the first change in the follower series in the same direction from --early days before (default 1: a target is often dated the day after the announcement, when banks have already moved) to the window days after; lag is days from the lead change; same size means the follower moved by exactly the lead's change. Follower changes with no lead change within the window before or after are counted as moving alone. With --split, the counts are given before and since that date.",
         "layers" => "Each bar splits the total on that date into the given parts (each series at its latest value on or before the date) and what is left over; parts are drawn in order and the leftover last.",
+        "passon" => "For each easing cycle, from the day of the first cut to the day of the last: how far the policy rate fell (day before the first cut to the last cut) and how far the follower rate moved over the same stretch, measured from its last reading on or before each date; the share is the second divided by the first.",
         "beta" => "Deposit beta: for every policy-rate cycle (consecutive target changes in one direction), the change in the follower rate from the day before the first move to the given days after the last move, divided by the policy change; cycles the follower does not cover from the start are left out; medians use completed windows only.",
         "cycles" => "Policy-rate cycles: consecutive target-rate changes in the same direction grouped together; a new cycle starts when the direction reverses.",
         "export" => "Month-end values for the reader tool, carried forward over gaps.",
