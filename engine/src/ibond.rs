@@ -48,6 +48,12 @@ impl Model {
         Some(r4(f + 2.0 * s + f * s).max(0.0))
     }
 
+    /// 앞으로 물가가 해마다 infl(%)씩 오른다면 years년 뒤 1달러의 값(전망이 아니라 산수). 첫 반년은 이미 고시된 금리를 받는다.
+    pub fn if_inflation(&self, issue: i32, years: i32, infl: f64) -> Option<f64> {
+        let (f, s) = (self.fixed_on(issue)? / 100.0, (1.0 + infl / 100.0).sqrt() - 1.0);
+        Some((1.0 + self.composite(issue, issue)? / 2.0) * (1.0 + (f + 2.0 * s + f * s).max(0.0) / 2.0).powi(years * 2 - 1))
+    }
+
     /// issue 달 1일에 1달러를 넣었을 때 end 달 1일의 값(중도 해지 벌칙 전)
     pub fn grow(&self, issue: i32, end: i32) -> Option<f64> {
         let (mut v, mut k) = (1.0, 0);
@@ -146,6 +152,14 @@ mod tests {
         let v = m.grow(d("2022-04"), d("2023-04")).unwrap();
         assert!((v - 1.0356 * 1.0481).abs() < 1e-9, "{v}");
         assert!((m.grow(d("2022-04"), d("2022-07")).unwrap() - 1.0356_f64.sqrt()).abs() < 1e-9);
+    }
+
+    #[test]
+    fn steady_inflation_sets_every_half_year_after_the_first() {
+        let m = model(); // 2021-11: 고정 0%, 첫 반년 7.12%
+        let v = m.if_inflation(month("2021-11").unwrap(), 5, 3.0).unwrap();
+        assert!((v - 1.0356 * 1.03f64.powf(4.5)).abs() < 1e-9); // 고정 0%면 나머지 네 해 반은 물가 그대로
+        assert!((m.if_inflation(month("2021-11").unwrap(), 5, -4.0).unwrap() - 1.0356).abs() < 1e-9); // 0% 아래로는 안 내려간다
     }
 
     #[test]

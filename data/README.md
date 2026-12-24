@@ -98,6 +98,8 @@
 | [how-long-do-recessions-last](https://mkviz.com/how-long-do-recessions-last/) | [recession-aftermath](how-long-do-recessions-last/recession-aftermath.csv) | aftermath | fred_PAYEMS.csv, fred_UNRATE.csv, fred_USREC.csv |
 | [how-long-fed-pauses](https://mkviz.com/how-long-fed-pauses/) | [fed-second-hike](how-long-fed-pauses/fed-second-hike.csv) | moves | fred_DFEDTAR.csv, fred_DFEDTARU.csv |
 | [how-long-fed-pauses](https://mkviz.com/how-long-fed-pauses/) | [fed-hike-passthrough](how-long-fed-pauses/fed-hike-passthrough.csv) | hbars |  |
+| [i-bond-rates-history](https://mkviz.com/i-bond-rates-history/) | [ibond-rates-history](i-bond-rates-history/ibond-rates-history.csv) | ibond-rates | fred_CPIAUCNS.csv, fred_DGS1.csv, fred_DGS5.csv, treasury_ibond_fixed.csv, treasury_ibond_semi.csv |
+| [i-bond-rates-history](https://mkviz.com/i-bond-rates-history/) | [ibond-hurdle](i-bond-rates-history/ibond-hurdle.csv) | hurdle | fred_CPIAUCNS.csv, fred_DGS1.csv, fred_DGS5.csv, treasury_ibond_fixed.csv, treasury_ibond_semi.csv |
 | [is-food-more-affordable](https://mkviz.com/is-food-more-affordable/) | [food-minutes-lines](is-food-more-affordable/food-minutes-lines.csv) | worklines | fred_APU0000702111.csv, fred_APU0000706111.csv, fred_APU0000708111.csv, fred_APU0000711211.csv, fred_APU0000715211.csv, fred_FEDMINNFRWG.csv, fred_LES1252881500Q.csv, fred_LEU0252911200Q.csv |
 | [is-inflation-going-down](https://mkviz.com/is-inflation-going-down/) | [inflation-rebound-outcomes](is-inflation-going-down/inflation-rebound-outcomes.csv) | arrows | fred_CPIAUCSL.csv |
 | [is-inflation-going-down](https://mkviz.com/is-inflation-going-down/) | [inflation-rebounds](is-inflation-going-down/inflation-rebounds.csv) | rebounds | fred_CPIAUCSL.csv, fred_CPILFESL.csv |

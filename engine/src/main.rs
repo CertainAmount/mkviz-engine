@@ -322,9 +322,15 @@ fn ibond_cmd(path: &str, o: &HashMap<String, String>) -> Result<String, String> 
     // 지금 산다면: 문턱, 그만한 물가가 hold년 이어진 적의 몫
     let hurdle = nominal.get(&to).copied().ok_or("--nominal 에 --to 달이 없음")? - now_fixed;
     let last_cpi = *m.cpi.keys().next_back().unwrap();
-    let infl: Vec<String> = o.get("since").map(String::as_str).unwrap_or("").split(',').filter_map(|d| Some((d, ibond::month(d)?))).map(|(d, a)| {
-        let v: Vec<f64> = (a..=last_cpi - hold * 12).filter_map(|b| m.inflation(b, b + hold * 12)).map(|v| v * 100.0).collect();
-        format!("{{\"since\":{},\"windows\":{},\"above_hurdle\":{},\"median\":{},\"highest\":{}}}", s(d), v.len(), v.iter().filter(|x| **x > hurdle).count(), num(stats::median(&v)), num(v.iter().copied().reduce(f64::max)))
+    let windows: Vec<(&str, Vec<f64>)> = o.get("since").map(String::as_str).unwrap_or("").split(',').filter_map(|d| Some((d, ibond::month(d)?)))
+        .map(|(d, a)| (d, (a..=last_cpi - hold * 12).filter_map(|b| m.inflation(b, b + hold * 12)).map(|v| v * 100.0).collect())).collect();
+    let infl: Vec<String> = windows.iter().map(|(d, v)| {
+        format!("{{\"since\":{},\"windows\":{},\"above_hurdle\":{},\"median\":{},\"highest\":{}}}", s(d), v.len(), v.iter().filter(|x| **x > hurdle).count(), num(stats::median(v)), num(v.iter().copied().reduce(f64::max)))
+    }).collect();
+    // --if 2,3,4,5: 앞으로 물가가 해마다 그만큼이면 지금 산 채권과 국채가 각각 얼마가 되나, 그보다 물가가 높았던 구간이 얼마나 있었나
+    let scen: Vec<String> = o.get("if").map(String::as_str).unwrap_or("").split(',').filter_map(|x| x.trim().parse::<f64>().ok()).filter_map(|i| {
+        let hot: Vec<String> = windows.iter().map(|(d, v)| format!("{{\"since\":{},\"windows\":{},\"hotter\":{}}}", s(d), v.len(), v.iter().filter(|x| **x > i).count())).collect();
+        Some(format!("{{\"inflation\":{},\"bond\":{},\"nominal\":{},\"windows\":[{}]}}", num(Some(i)), num(Some(m.if_inflation(to, hold, i)?)), num(Some((1.0 + nominal.get(&to)? / 200.0).powi(hold * 2))), hot.join(",")))
     }).collect();
     let below = all.iter().filter(|h| h.hurdle < hurdle).count();
     // --against "이름=a.csv+b.csv@hold;이름=c.csv@roll": 예금(APY)과 견준 달 수. b는 a가 끝난 뒤를 잇는다. hold는 만기까지 한 번, roll은 12달마다 다시
@@ -356,10 +362,14 @@ fn ibond_cmd(path: &str, o: &HashMap<String, String>) -> Result<String, String> 
         ((1.0 + (need - f) / (2.0 + f)).powi(2) - 1.0) * 100.0
     });
     // 아직 hold년이 안 된 채권: 산 달부터 지금까지 1년 국채를 다시 산 것과 견준 값
-    let open: Vec<String> = (to - hold * 12 + 1..=to - 12).filter_map(|b| { let (v, r) = (m.grow(b, to)?, ibond::roll(&one, b, to)?); Some(format!("{{\"bought\":{},\"bond\":{},\"one_year\":{}}}", s(&ibond::label(b)), num(Some((v * 1000.0).round())), num(Some((r * 1000.0).round())))) }).collect();
-    Ok(format!("{{\"hold_years\":{hold},\"to\":{},\"now\":{{\"fixed\":{now_fixed},\"composite\":{},\"half_year_inflation\":{},\"nominal\":{},\"one_year\":{},\"hurdle\":{},\"needed_after_first_half_year\":{},\"months_with_lower_hurdle\":{below},\"last_same_or_higher\":{}}},\"tips\":{tips},\"against\":[{}],\"groups\":[{}],\"inflation\":[{}],\"periods\":[{}],\"open\":[{}]}}",
+    let open: Vec<String> = (to - hold * 12 + 1..=to - 12).filter_map(|b| {
+        let (v, r, y) = (m.grow(b, to)?, ibond::roll(&one, b, to)?, *nominal.get(&b)?);
+        Some(format!("{{\"bought\":{},\"bond\":{},\"one_year\":{},\"hurdle\":{},\"yearly\":{},\"nominal\":{}}}", s(&ibond::label(b)), num(Some((v * 1000.0).round())), num(Some((r * 1000.0).round())),
+            num(Some(y - m.fixed_on(b)?)), num(Some((v.powf(12.0 / (to - b) as f64) - 1.0) * 100.0)), num(Some(((1.0 + y / 200.0).powi(2) - 1.0) * 100.0))))
+    }).collect();
+    Ok(format!("{{\"hold_years\":{hold},\"to\":{},\"now\":{{\"fixed\":{now_fixed},\"composite\":{},\"half_year_inflation\":{},\"nominal\":{},\"one_year\":{},\"hurdle\":{},\"needed_after_first_half_year\":{},\"months_with_lower_hurdle\":{below},\"last_same_or_higher\":{}}},\"tips\":{tips},\"against\":[{}],\"groups\":[{}],\"inflation\":[{}],\"if_inflation\":[{}],\"periods\":[{}],\"open\":[{}]}}",
         s(&ibond::label(to)), num(m.composite(to, to).map(|v| v * 100.0)), num(m.semi.range(..=to).next_back().map(|v| *v.1)), num(nominal.get(&to).copied()), num(one.get(&to).copied()), num(Some(hurdle)), num(after_first),
-        sets.iter().rev().find(|k| **k < cur && m.fixed[k] >= now_fixed).map_or("null".into(), |k| s(&ibond::label(*k))), against.join(","), groups.into_iter().filter(|g| !g.is_empty()).collect::<Vec<_>>().join(","), infl.join(","), periods.join(","), open.join(",")))
+        sets.iter().rev().find(|k| **k < cur && m.fixed[k] >= now_fixed).map_or("null".into(), |k| s(&ibond::label(*k))), against.join(","), groups.into_iter().filter(|g| !g.is_empty()).collect::<Vec<_>>().join(","), infl.join(","), scen.join(","), periods.join(","), open.join(",")))
 }
 
 /// 따라가는 금리가 첫 변화 전날 값에서 움직인 만큼을 첫 변화부터 해 단위로(climbs --follower)

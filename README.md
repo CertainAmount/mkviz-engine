@@ -6,15 +6,15 @@ The calculation engine and chart data behind [MKViz](https://mkviz.com), a blog 
 
 Every number in an MKViz article that comes from our own calculation is produced by this engine, and every chart's data is published here so anyone can check it.
 
-![HELOCs Used to Beat Fixed Rates. HELOC Rates History Since 1992](data/heloc-rates-history/heloc-vs-fixed-by-opening.svg)
+![I Bond Rates History Since 1998, and How Each Rate Turned Out](data/i-bond-rates-history/ibond-rates-history.svg)
 
 **Latest articles**
 
+- [I Bond Rates History Since 1998, and How Each Rate Turned Out](https://mkviz.com/i-bond-rates-history/) · [data](data/i-bond-rates-history/)
 - [HELOCs Used to Beat Fixed Rates. HELOC Rates History Since 1992](https://mkviz.com/heloc-rates-history/) · [data](data/heloc-rates-history/)
 - [Minimum Wage History by Year Shows $7.25 Worth the Least Since 1949](https://mkviz.com/minimum-wage-history/) · [data](data/minimum-wage-history/)
 - [Medicare Part B Premium History by Year, and How Far Ahead You Can Plan It](https://mkviz.com/medicare-part-b-premium-history/) · [data](data/medicare-part-b-premium-history/)
 - [Social Security COLA History by Year: Has It Kept Up With Prices?](https://mkviz.com/social-security-cola-history/) · [data](data/social-security-cola-history/)
-- [Do Fed Rate Hikes Lower Inflation? Slowly, and Fast Drops Cost Jobs](https://mkviz.com/fed-rates-and-inflation/) · [data](data/fed-rates-and-inflation/)
 
 ## What's here
 

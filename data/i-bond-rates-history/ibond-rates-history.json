@@ -1,0 +1,1 @@
+{"frame":"ibond-rates","input":"data/series/treasury_ibond_fixed.csv","params":{"cpi":"data/series/fred_CPIAUCNS.csv","nominal":"data/series/fred_DGS5.csv","one":"data/series/fred_DGS1.csv","semi":"data/series/treasury_ibond_semi.csv","title":"First rate on a new I bond at each setting since 1998, split into the fixed rate and the inflation part","to":"2026-12"}}
