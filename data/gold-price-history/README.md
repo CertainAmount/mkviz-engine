@@ -4,7 +4,7 @@
 
 **Question.** Where does today's gold price sit among every month since the fixed gold price ended in 1971, before and after inflation, and what did each year and each fall of 20% or more look like?
 
-**Short answer.** Gold futures closed at $3,730 on Dec. 3, 2026, 30% below the Jan. 29, 2026 record close. In monthly averages adjusted to October 2026 dollars with the CPI, November's average so far is higher than 98% of months since August 1971; the median month is about $1,134. The January 1980 monthly average ($2,920 in today's dollars) was first topped in Feb. 1, 2025.
+**Short answer.** Gold futures closed at $3,730 on Dec. 3, 2026, 30% below the Jan. 29, 2026 record close. In monthly averages adjusted to October 2026 dollars with the CPI, November's average so far is higher than 98% of months since August 1971; the median month is about $1,136. The January 1980 monthly average ($2,920 in today's dollars) was first topped in Feb. 1, 2025.
 
 ### Definitions
 - Gold price, long history: the World Bank's monthly average (Pink Sheet, US dollars per troy ounce), August 1971 to October 2026. November 2026 is the average of COMEX front-month futures closes (Yahoo Finance GC=F) from Nov. 2 to Nov. 24 ($3,821), because the World Bank's November value is not out yet.
@@ -44,7 +44,7 @@ Monthly falls: `position gold-monthly-input.csv --change 1` ranks November 2026'
 | Below the Jan. 29 record close | 30% |
 | November average so far | $3,821 |
 | Below the February record month | 24% |
-| Median month since 1971, October 2026 dollars | $1,134 |
+| Median month since 1971, October 2026 dollars | $1,136 |
 | Share of months below November, after inflation | 98% |
 | Jan. 1980 month, October 2026 dollars | $2,920 |
 | Feb. 2026 record month, October 2026 dollars | $5,174 |
