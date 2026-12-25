@@ -1,0 +1,36 @@
+rate,recession_start,change
+The Fed's rate,1973-11,-4.4900
+The Fed's rate,1980-01,-4.7900
+The Fed's rate,1981-07,-9.8400
+The Fed's rate,1990-07,-2.0300
+The Fed's rate,2001-03,-3.2200
+The Fed's rate,2007-12,-4.0300
+The Fed's rate,2020-02,-1.5300
+3-month Treasury bill,1973-11,-2.3400
+3-month Treasury bill,1980-01,-3.9400
+3-month Treasury bill,1981-07,-6.8800
+3-month Treasury bill,1990-07,-1.7100
+3-month Treasury bill,2001-03,-2.5500
+3-month Treasury bill,2007-12,-2.8200
+3-month Treasury bill,2020-02,-1.3800
+Prime rate (base for HELOCs),1973-11,-1.8571
+Prime rate (base for HELOCs),1980-01,-3.7955
+Prime rate (base for HELOCs),1981-07,-8.5591
+Prime rate (base for HELOCs),1990-07,-1.0000
+Prime rate (base for HELOCs),2001-03,-3.2182
+Prime rate (base for HELOCs),2007-12,-4.0750
+Prime rate (base for HELOCs),2020-02,-1.5000
+30-year mortgage,1973-11,0.3205
+30-year mortgage,1980-01,-0.6850
+30-year mortgage,1981-07,-3.0070
+30-year mortgage,1990-07,-0.5350
+30-year mortgage,2001-03,-0.2940
+30-year mortgage,2007-12,-0.6750
+30-year mortgage,2020-02,-0.1590
+48-month new car loan,1973-11,0.9000
+48-month new car loan,1980-01,1.0600
+48-month new car loan,1981-07,-0.0700
+48-month new car loan,1990-07,-0.5400
+48-month new car loan,2001-03,-1.3100
+48-month new car loan,2007-12,-0.9800
+48-month new car loan,2020-02,-0.1600

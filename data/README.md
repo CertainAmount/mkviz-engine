@@ -120,6 +120,10 @@
 | [mortgage-rates-back-to-3-percent](https://mkviz.com/mortgage-rates-back-to-3-percent/) | [m3-falls](mortgage-rates-back-to-3-percent/m3-falls.csv) | falls | fred_DGS10.csv, fred_MORTGAGE30US.csv |
 | [mortgage-rates-back-to-3-percent](https://mkviz.com/mortgage-rates-back-to-3-percent/) | [m3-fed3](mortgage-rates-back-to-3-percent/m3-fed3.csv) | rowdots |  |
 | [mortgage-rates-back-to-3-percent](https://mkviz.com/mortgage-rates-back-to-3-percent/) | [m3-savings](mortgage-rates-back-to-3-percent/m3-savings.csv) | savings | fred_MORTGAGE30US.csv |
+| [mortgage-rates-in-a-recession](https://mkviz.com/mortgage-rates-in-a-recession/) | [recession-usual](mortgage-rates-in-a-recession/recession-usual.csv) | usual | fred_MORTGAGE30US.csv, fred_USREC.csv |
+| [mortgage-rates-in-a-recession](https://mkviz.com/mortgage-rates-in-a-recession/) | [recession-phases](mortgage-rates-in-a-recession/recession-phases.csv) | phases | fred_MORTGAGE30US.csv, fred_USREC.csv |
+| [mortgage-rates-in-a-recession](https://mkviz.com/mortgage-rates-in-a-recession/) | [recession-rates](mortgage-rates-in-a-recession/recession-rates.csv) | during-rates | fred_DPRIME.csv, fred_FEDFUNDS.csv, fred_MORTGAGE30US.csv, fred_TB3MS.csv, fred_TERMCBAUTO48NS.csv, fred_USREC.csv |
+| [mortgage-rates-in-a-recession](https://mkviz.com/mortgage-rates-in-a-recession/) | [recession-wait](mortgage-rates-in-a-recession/recession-wait.csv) | waits | fred_CSUSHPISA.csv, fred_MORTGAGE30US.csv, fred_USREC.csv |
 | [nasdaq-correction-history](https://mkviz.com/nasdaq-correction-history/) | [nasdaq-drops-dots](nasdaq-correction-history/nasdaq-drops-dots.csv) | dots |  |
 | [nasdaq-correction-history](https://mkviz.com/nasdaq-correction-history/) | [nasdaq-depth-ladder](nasdaq-correction-history/nasdaq-depth-ladder.csv) | ladder |  |
 | [personal-loan-rates-history](https://mkviz.com/personal-loan-rates-history/) | [personal-loan-tracker](personal-loan-rates-history/personal-loan-tracker.csv) | tracker | fred_TERMCBPER24NS.csv |

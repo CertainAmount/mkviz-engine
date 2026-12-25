@@ -2200,8 +2200,9 @@ pub fn strips_with(rows: &[(String, Vec<(String, f64)>)], unit: &str, refline: O
     let step = [1.0, 2.0, 2.5, 5.0, 10.0].iter().map(|m| m * mag).find(|st| span / st <= 6.0).unwrap_or(raw);
     let mut t = (lo / step).ceil() * step;
     while t <= hi + 1e-9 {
-        let td = if step < 1.0 && unit != "%" { if step < 0.1 { 2 } else { 1 } } else { 0 };
-        let lab = if unit == "%" { format!("{:.0}%", t * 100.0) } else { format!("{:.td$}{unit}", if t.abs() < 1e-9 { 0.0 } else { t }) }; // 단위를 눈금에(독자가 단위를 못 읽었다)
+        let td = if step < 1.0 && unit != "%" { if step < 0.1 { 2 } else { 1 } } else if step.fract().abs() > 1e-9 && unit != "%" { 1 } else { 0 }; // 2.5 걸음이 -8, -2로 찍혔다(2026-12-25)
+        let pd = if (step * 100.0).fract().abs() > 1e-9 { 1 } else { 0 };
+        let lab = if unit == "%" { format!("{:.pd$}%", t * 100.0) } else { format!("{:.td$}{unit}", if t.abs() < 1e-9 { 0.0 } else { t }) }; // 단위를 눈금에(독자가 단위를 못 읽었다)
         let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"middle\" fill=\"{INK}\" font-size=\"12\">{lab}</text>", x(t), bottom + 20.0);
         t += step;
     }
@@ -2210,7 +2211,7 @@ pub fn strips_with(rows: &[(String, Vec<(String, f64)>)], unit: &str, refline: O
     }
     for (k, (name, pts)) in rows.iter().enumerate() {
         let y = top + rh * k as f64;
-        let up = pts.iter().filter(|p| p.1 > 0.0).count();
+        let up = pts.iter().filter(|p| if up_word.starts_with("fell") { p.1 < 0.0 } else { p.1 > 0.0 }).count(); // "fell in"이면 내린 사례를 센다
         let mut v: Vec<f64> = pts.iter().map(|p| p.1).collect();
         v.sort_by(|a, b| a.partial_cmp(b).unwrap());
         let med = if v.is_empty() { 0.0 } else if v.len() % 2 == 1 { v[v.len() / 2] } else { (v[v.len() / 2 - 1] + v[v.len() / 2]) / 2.0 };
@@ -3104,6 +3105,163 @@ mod hbars_test {
         let rows = vec![("1994".to_string(), 0.22), ("2022".to_string(), 1.26), ("2026".to_string(), 0.48)];
         let svg = super::hbars(&rows, Some((0.25, "The first hike, 0.25".into())), "2026", " pt", "t");
         assert!(svg.contains("fill=\"#94a3b8\"") && svg.contains("fill=\"#2563eb\"") && svg.contains(">+1.26 pt<") && svg.contains("The first hike"));
+    }
+}
+
+/// 침체 앞·중·뒤 하락 세 칸(2026-12-25): 줄마다 침체, 칸마다 막대(오른쪽 = 내린 폭 %p, 왼쪽 주황 = 오른 폭). 세 칸이 같은 눈금이라 "하락이 어느 때 왔나"가 길이로 보인다.
+/// rows: (이름, 앞, 중, 뒤) 변화(내리면 음수). shares: 맨 아래 줄에 칸마다 하락의 몫(since 해부터).
+pub fn phases(rows: &[(String, f64, f64, f64)], names: [&str; 3], shares: Option<(f64, f64, f64)>, time: Option<(f64, f64, f64)>, since: Option<i32>, title: &str) -> String {
+    const ORANGE: &str = "#eb6834";
+    let (row, top, l, gap) = (30.0, 54.0, 66.0, 14.0);
+    let pw = (W - l - 2.0 * gap - 6.0) / 3.0; // 칸 폭
+    let h = top + rows.len() as f64 * row + if shares.is_none() { 14.0 } else if time.is_some() { 78.0 } else { 48.0 };
+    let max = rows.iter().flat_map(|r| [-r.1, -r.2, -r.3]).fold(0.0_f64, f64::max).max(1e-9);
+    let rise = rows.iter().flat_map(|r| [r.1, r.2, r.3]).fold(0.0_f64, f64::max);
+    let num = 34.0; // 막대 끝 숫자 자리
+    let k = (pw - num) / (max + rise);
+    let px = |c: usize| l + c as f64 * (pw + gap) + rise * k; // 칸마다 0선
+    let mut s = head(title).replacen(&format!("0 0 {W} {H}\" width=\"{W}\" height=\"{H}\""), &format!("0 0 {W} {h}\" width=\"{W}\" height=\"{h}\""), 1);
+    for (c, n) in names.iter().enumerate() {
+        let on = c == 1;
+        let _ = write!(s, "<text x=\"{:.1}\" y=\"20\" fill=\"{}\" font-size=\"14\" font-weight=\"600\">{}</text>", px(c), if on { BLUE } else { INK }, n.replace('&', "&amp;"));
+        let _ = write!(s, "<line x1=\"{0:.1}\" x2=\"{0:.1}\" y1=\"{1:.1}\" y2=\"{2:.1}\" stroke=\"#cbd5e1\"/>", px(c), top - 9.0, top + rows.len() as f64 * row);
+    }
+    let _ = write!(s, "<text x=\"{:.1}\" y=\"37\" fill=\"{INK}\" font-size=\"12\">points the rate fell</text>", px(0));
+    for (i, r) in rows.iter().enumerate() {
+        let y = top + i as f64 * row;
+        let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"end\" fill=\"{INK}\" font-size=\"14\">{}</text>", l - 8.0, y + 11.0, r.0);
+        for (c, v) in [r.1, r.2, r.3].into_iter().enumerate() {
+            let w = (v.abs() * k).max(1.5);
+            let (x0, fill) = if v > 0.0 { (px(c) - w, ORANGE) } else { (px(c), if c == 1 { BLUE } else { "#cbd5e1" }) };
+            let what = if v > 0.0 { "rose" } else { "fell" };
+            let _ = write!(s, "<rect x=\"{x0:.1}\" y=\"{:.1}\" width=\"{w:.1}\" height=\"14\" rx=\"2\" fill=\"{fill}\"><title>{}, {}: {what} {:.2} points</title></rect>", y - 1.0, r.0, names[c].replace('&', "&amp;"), v.abs());
+            let label = if v > 0.005 { format!("up {:.1}", v) } else { format!("{:.1}", v.abs()) };
+            let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" fill=\"{}\" font-size=\"13\"{}>{label}</text>", if v > 0.0 { px(c) + 5.0 } else { px(c) + w + 5.0 }, y + 11.0, if v > 0.005 { ORANGE } else if c == 1 { "#0f172a" } else { INK }, if c == 1 { " font-weight=\"600\"" } else { "" });
+        }
+    }
+    if let Some((a, b, c)) = shares {
+        let y = top + rows.len() as f64 * row + 14.0;
+        let _ = write!(s, "<line x1=\"0\" x2=\"{W}\" y1=\"{0:.1}\" y2=\"{0:.1}\" stroke=\"#cbd5e1\"/>", y - 8.0);
+        let _ = write!(s, "<text x=\"0\" y=\"{:.1}\" fill=\"{INK}\" font-size=\"13\">Since</text><text x=\"0\" y=\"{:.1}\" fill=\"{INK}\" font-size=\"13\">{}</text>", y + 6.0, y + 21.0, since.unwrap_or(0));
+        for (i, v) in [a, b, c].into_iter().enumerate() {
+            let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" fill=\"{}\" font-size=\"20\" font-weight=\"700\">{:.0}%</text><text x=\"{:.1}\" y=\"{:.1}\" fill=\"{INK}\" font-size=\"13\">of the drop</text>", px(i), y + 20.0, if i == 1 { BLUE } else { INK }, v * 100.0, px(i) + 48.0, y + 19.0);
+        }
+        if let Some((a, b, c)) = time {
+            for (i, v) in [a, b, c].into_iter().enumerate() {
+                let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" fill=\"{INK}\" font-size=\"14\">{:.0}% of the months</text>", px(i), y + 44.0, v * 100.0);
+            }
+        }
+    }
+    s.push_str("</svg>");
+    s
+}
+
+#[cfg(test)]
+mod phases_test {
+    #[test]
+    fn three_columns_share_one_scale_and_rises_go_left() {
+        let rows = vec![("1973-75".to_string(), -0.23, 0.32, -0.23), ("2001".to_string(), -1.56, -0.29, -1.43)];
+        let svg = super::phases(&rows, ["Before it began", "During it", "After it ended"], Some((0.355, 0.127, 0.518)), Some((0.295, 0.187, 0.518)), Some(1990), "t");
+        assert!(svg.contains(">up 0.3<") && svg.contains(">1.6<") && svg.contains(">13%<") && svg.contains(">19% of the months<") && svg.contains(">1990<") && svg.matches("#eb6834").count() == 2);
+        assert!(!super::phases(&rows, ["a", "b", "c"], None, None, None, "t").contains("of the drop"));
+    }
+}
+
+/// 두 갈래 내기(모자이크, 2026-12-25): 기둥 폭 = 그 갈래가 온 몫, 기둥 안 파랑 높이 = 그중 좋은 결과의 몫. 넓이가 곧 전체에서의 비율이라
+/// "좋은 갈래는 확률이 높지만 드물게 온다"가 한눈에 보인다. groups: (이름, 경우 수, 좋은 결과 수), names: (좋은 결과, 나쁜 결과).
+pub fn mosaic(groups: &[(String, usize, usize)], names: (&str, &str), unit: &str, title: &str) -> String {
+    let (top, ph, gap) = (56.0, 206.0, 6.0);
+    let h = top + ph + 34.0;
+    let total: usize = groups.iter().map(|g| g.1).sum::<usize>().max(1);
+    let w = W - 2.0 - gap * (groups.len() as f64 - 1.0);
+    let mut s = head(title).replacen(&format!("0 0 {W} {H}\" width=\"{W}\" height=\"{H}\""), &format!("0 0 {W} {h}\" width=\"{W}\" height=\"{h}\""), 1);
+    let mut x = 1.0;
+    for (name, n, good) in groups {
+        let gw = *n as f64 / total as f64 * w;
+        let share = *good as f64 / (*n).max(1) as f64;
+        let bh = share * ph; // 좋은 결과는 아래에서 위로
+        let narrow = gw < 150.0;
+        let (first, rest) = if narrow { name.rsplit_once(' ').unwrap_or((name, "")) } else { (name.as_str(), "") };
+        let freq = format!("{:.0}% of {unit}", *n as f64 / total as f64 * 100.0);
+        if narrow {
+            let _ = write!(s, "<text x=\"{x:.1}\" y=\"14\" fill=\"#0f172a\" font-size=\"14\" font-weight=\"600\">{first}</text><text x=\"{x:.1}\" y=\"31\" fill=\"#0f172a\" font-size=\"14\" font-weight=\"600\">{rest}</text><text x=\"{x:.1}\" y=\"48\" fill=\"{INK}\" font-size=\"13\">{freq}</text>");
+        } else {
+            let _ = write!(s, "<text x=\"{x:.1}\" y=\"31\" fill=\"#0f172a\" font-size=\"14\" font-weight=\"600\">{first}</text><text x=\"{x:.1}\" y=\"48\" fill=\"{INK}\" font-size=\"13\">{freq}</text>");
+        }
+        let _ = write!(s, "<rect x=\"{x:.1}\" y=\"{top}\" width=\"{gw:.1}\" height=\"{:.1}\" fill=\"{SHADE}\"><title>{name}: {} of {n} {}</title></rect><rect x=\"{x:.1}\" y=\"{:.1}\" width=\"{gw:.1}\" height=\"{bh:.1}\" fill=\"{BLUE}\"><title>{name}: {good} of {n} {}</title></rect>", ph - bh - 2.0, n - good, names.1, top + ph - bh, names.0);
+        for (y0, bh, pct, what, c) in [(top, ph - bh, 1.0 - share, names.1, "#0f172a"), (top + ph - bh, bh, share, names.0, "#fff")] {
+            let cy = y0 + bh / 2.0;
+            // 좁은 기둥은 첫 낱말만(넓은 기둥이 온 이름을 보인다): 두 줄이 낮은 칸 밖으로 넘쳤다
+            let word = if narrow { what.split(' ').next().unwrap_or(what) } else { what };
+            let _ = write!(s, "<text x=\"{0:.1}\" y=\"{1:.1}\" fill=\"{c}\" font-size=\"22\" font-weight=\"700\">{2:.0}%</text><text x=\"{0:.1}\" y=\"{3:.1}\" fill=\"{c}\" font-size=\"13\">{word}</text>", x + 9.0, cy + 1.0, pct * 100.0, cy + 18.0);
+        }
+        x += gw + gap;
+    }
+    let _ = write!(s, "<text x=\"1\" y=\"{:.1}\" fill=\"{INK}\" font-size=\"12\">Wider column = happened more often. {total} {unit} in all.</text></svg>", top + ph + 22.0);
+    s
+}
+
+#[cfg(test)]
+mod mosaic_test {
+    #[test]
+    fn widths_follow_how_often_and_heights_the_odds() {
+        let svg = super::mosaic(&[("No recession came".into(), 381, 140), ("A recession came".into(), 84, 64)], ("lower payment", "higher payment"), "waits", "t");
+        assert!(svg.contains(">82% of waits<") && svg.contains(">18% of waits<") && svg.contains(">63%<") && svg.contains(">76%<") && svg.contains("465 waits in all"));
+        assert!(svg.contains(">A recession<") && svg.contains(">came<") && svg.contains(">higher<") && svg.contains(">higher payment<")); // 좁은 기둥은 이름을 두 줄로
+    }
+}
+
+/// 침체 동안의 변화가 보통 때와 다른가(2026-12-25): 줄마다 침체, 옅은 띠 = 같은 길이의 보통 구간 열 개 중 여덟, 눈금 = 그 중앙값, 점 = 그 침체.
+/// 점이 띠 밖이면 주황. rows: (이름, 침체 동안 변화, 띠 아래, 중앙값, 띠 위) %p.
+pub fn usual(rows: &[(String, f64, f64, f64, f64)], title: &str) -> String {
+    const ORANGE: &str = "#eb6834";
+    let (row, top, l, r) = (31.0, 44.0, 66.0, 74.0);
+    let h = top + rows.len() as f64 * row + 72.0;
+    let lo = rows.iter().map(|x| x.1.min(x.2)).fold(0.0_f64, f64::min) - 0.15;
+    let hi = rows.iter().map(|x| x.1.max(x.4)).fold(0.0_f64, f64::max) + 0.1;
+    let x = |v: f64| l + (v - lo) / (hi - lo) * (W - l - r);
+    let bottom = top + rows.len() as f64 * row;
+    let mut s = head(title).replacen(&format!("0 0 {W} {H}\" width=\"{W}\" height=\"{H}\""), &format!("0 0 {W} {h}\" width=\"{W}\" height=\"{h}\""), 1);
+    let signed = |v: f64| if v.abs() < 0.05 { "0".to_string() } else { format!("{}{:.1}", if v > 0.0 { "+" } else { "\u{2212}" }, v.abs()) };
+    let _ = write!(s, "<text x=\"{:.1}\" y=\"16\" text-anchor=\"end\" fill=\"{INK}\" font-size=\"13\">Change in</text><text x=\"{:.1}\" y=\"32\" text-anchor=\"end\" fill=\"{INK}\" font-size=\"13\">recession</text>", W - 4.0, W - 4.0);
+    let mut t = lo.ceil();
+    while t <= hi {
+        let zero = t.abs() < 1e-9;
+        let _ = write!(s, "<line x1=\"{0:.1}\" x2=\"{0:.1}\" y1=\"{1:.1}\" y2=\"{2:.1}\" stroke=\"{3}\"/><text x=\"{0:.1}\" y=\"{4:.1}\" text-anchor=\"middle\" fill=\"{INK}\" font-size=\"12\">{5}</text>", x(t), top - 8.0, bottom, if zero { "#94a3b8" } else { "#eef2f7" }, bottom + 16.0, if zero { "no change".to_string() } else { format!("{}{:.0} pt", if t > 0.0 { "+" } else { "\u{2212}" }, t.abs()) });
+        t += 1.0;
+    }
+    for (i, (n, v, p10, med, p90)) in rows.iter().enumerate() {
+        let y = top + i as f64 * row + 10.0;
+        let out = v < p10 || v > p90;
+        let c = if out { ORANGE } else { BLUE };
+        let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"end\" fill=\"{INK}\" font-size=\"14\">{n}</text>", l - 8.0, y + 5.0);
+        let _ = write!(s, "<rect x=\"{:.1}\" y=\"{:.1}\" width=\"{:.1}\" height=\"16\" rx=\"3\" fill=\"{SHADE}\"><title>Eight in ten ordinary stretches this long: {} to {} points</title></rect>", x(*p10), y - 8.0, x(*p90) - x(*p10), signed(*p10), signed(*p90));
+        let _ = write!(s, "<line x1=\"{0:.1}\" x2=\"{0:.1}\" y1=\"{1:.1}\" y2=\"{2:.1}\" stroke=\"{INK}\" stroke-width=\"2\"/>", x(*med), y - 8.0, y + 8.0);
+        // 첫 줄에 띠와 점의 이름을 바로 붙인다(콜드 리드: 범례를 먼저 읽어야 했다). 자리가 모자라면 범례만
+        if i == 0 {
+            if x(*med).min(x(*v) - 7.0) - x(*p10) > 72.0 { let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" fill=\"{INK}\" font-size=\"12\">usual range</text>", x(*p10) + 6.0, y + 4.0); }
+            if x(*p90) - x(*v).max(x(*med)) > 72.0 { let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" fill=\"{BLUE}\" font-size=\"12\" font-weight=\"600\">recession</text>", x(*v).max(x(*med)) + 11.0, y + 4.0); }
+        }
+        let _ = write!(s, "<circle cx=\"{:.1}\" cy=\"{y:.1}\" r=\"6.5\" fill=\"{c}\" stroke=\"#fff\" stroke-width=\"1.5\"><title>{n}: {v:+.2} points</title></circle>", x(*v));
+        let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"end\" fill=\"{}\" font-size=\"14\" font-weight=\"600\">{} pt</text>", W - 4.0, y + 5.0, if out { "#c2410c" } else { "#0f172a" }, signed(*v));
+    }
+    let y = bottom + 40.0;
+    let _ = write!(s, "<rect x=\"4\" y=\"{:.1}\" width=\"26\" height=\"12\" rx=\"3\" fill=\"{SHADE}\"/><text x=\"36\" y=\"{:.1}\" fill=\"{INK}\" font-size=\"13\">8 in 10 stretches this long with no recession</text>", y - 10.0, y);
+    let _ = write!(s, "<line x1=\"17\" x2=\"17\" y1=\"{:.1}\" y2=\"{:.1}\" stroke=\"{INK}\" stroke-width=\"2\"/><text x=\"36\" y=\"{:.1}\" fill=\"{INK}\" font-size=\"13\">their middle</text>", y + 9.0, y + 23.0, y + 21.0);
+    let _ = write!(s, "<circle cx=\"152\" cy=\"{:.1}\" r=\"6\" fill=\"{BLUE}\"/><text x=\"164\" y=\"{:.1}\" fill=\"{INK}\" font-size=\"13\">the recession</text><circle cx=\"272\" cy=\"{:.1}\" r=\"6\" fill=\"{ORANGE}\"/><text x=\"284\" y=\"{:.1}\" fill=\"{INK}\" font-size=\"13\">outside that range</text></svg>", y + 16.0, y + 21.0, y + 16.0, y + 21.0);
+    s
+}
+
+#[cfg(test)]
+mod usual_test {
+    #[test]
+    fn a_recession_outside_the_ordinary_range_turns_orange() {
+        let rows = vec![("1981-82".to_string(), -3.01, -1.22, -0.04, 1.41), ("2001".to_string(), -0.29, -0.87, -0.03, 0.99)];
+        let svg = super::usual(&rows, "t");
+        assert!(svg.contains(">\u{2212}3.0 pt<") && svg.contains(">\u{2212}0.3 pt<") && svg.contains(">no change<"));
+        assert_eq!(svg.matches("#eb6834").count(), 2); // 그 점과 범례
+        let wide = super::usual(&[("1973-75".to_string(), 0.32, -1.22, -0.04, 1.41)], "t");
+        assert!(wide.contains(">usual range<") && wide.contains(">recession<"));
     }
 }
 

@@ -1,0 +1,1 @@
+{"frame":"waits","input":"data/series/fred_MORTGAGE30US.csv","params":{"flag":"data/series/fred_USREC.csv","price":"data/series/fred_CSUSHPISA.csv","title":"One-year waits to buy the same house since 1987: how often the payment ended lower, with and without a recession","wait":"12","wait-from":"1987-01"}}

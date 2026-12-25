@@ -68,6 +68,7 @@
 //!   payment --loan 300000 --rates 6.66,7.18 [--years 30]
 //!       고정금리 대출의 월 상환액(원리금 균등: P = L·r / (1 - (1+r)^-n), r = 연이율/12).
 //!   recessions <usrec.csv> [--with <unrate.csv> --after 24 --from YYYY-MM-DD --recover <payems.csv>]   침체마다 길이(개월), --with 계열의 시작 직전 값 → 최고값(끝 뒤 after개월까지) 상승폭, --recover 계열이 시작 전 12개월 고점을 되찾은 달(끝 뒤 몇 달).
+//!   phases <rate.csv> --flag <usrec.csv> [--before 24 --after 60 --cpi <csv> --official d1,d2 --since YYYY-MM --loan 400000 --now 7.21 --drop 0.5 --within 12 --price new.csv,old.csv]   침체마다 금리를 앞(2년 고점→시작)·중(시작→끝)·뒤(끝→저점)로 나눈 하락과 몫, 침체 중 최고, 공식 발표일의 금리와 그 뒤 남은 하락, 지금 금리를 같은 폭으로 옮긴 월 상환액. figure phases
 //!   dca <csv> --dates d1,d2 [--splice --deflate]   그달부터 매달 같은 돈을 넣은 계좌가 넣은 돈 아래로 내려갔다가 다시 넘은 달(몇 달), 가장 깊은 손실.
 //!   regain <csv> --dates d1,d2 [--lows l1,l2 --splice <old.csv> --deflate <cpi.csv>]   날짜마다 그날 값에서 내려간 뒤 다시 그 값 이상이 된 첫날(같은 출발일로 주가·배당 포함·실질 회복을 견준다).
 //!   fit <y.csv> --x <a.csv>,<b.csv> [--change ,12 --train-from YYYY-MM --train-to YYYY-MM --from YYYY-MM]
@@ -101,6 +102,7 @@ mod breadth;
 mod together;
 mod gapfill;
 mod pace;
+mod phases;
 mod revisions;
 mod forward;
 mod indicators;
@@ -761,6 +763,116 @@ fn recession_rows(path: &str, o: &HashMap<String, String>) -> Result<Vec<Recessi
 fn months_between(a: &str, b: &str) -> i64 {
     let ym = |d: &str| d[..4].parse::<i64>().unwrap_or(0) * 12 + d[5..7].parse::<i64>().unwrap_or(1);
     ym(b) - ym(a)
+}
+
+fn phase_rows(path: &str, o: &HashMap<String, String>) -> Result<Vec<phases::Phase>, String> {
+    let rate = ibond::monthly(&load_with(path, o)?);
+    let rec = phases::spans(&ibond::monthly(&series::load(o.get("flag").ok_or("--flag <usrec.csv> 가 필요")?)?));
+    let from = o.get("from").and_then(|d| ibond::month(d)).unwrap_or(i32::MIN);
+    Ok(phases::phases(&rate, &rec, opt_f(o, "before", 24.0) as i32, opt_f(o, "after", 60.0) as i32).into_iter().filter(|p| p.start >= from).collect())
+}
+
+/// 침체 이름: 시작 해와 끝 해("2007-09", 같은 해면 "2001")
+fn phase_label(p: &phases::Phase) -> String {
+    let (a, b) = (p.start / 12, p.end / 12);
+    if a == b { format!("{b}") } else { format!("{a}-{:02}", b % 100) }
+}
+
+fn phases_cmd(path: &str, o: &HashMap<String, String>) -> Result<String, String> {
+    let rows = phase_rows(path, o)?;
+    let raw = load_with(path, o)?;
+    let cpi = match o.get("cpi") { Some(c) => ibond::monthly(&series::load(c)?), None => Default::default() };
+    let official: Vec<&str> = o.get("official").map(|d| d.split(',').collect()).unwrap_or_default();
+    let since = o.get("since").and_then(|d| ibond::month(d)).unwrap_or(i32::MIN);
+    let rate = ibond::monthly(&raw);
+    let flag = ibond::monthly(&series::load(&o["flag"])?);
+    let pay = |r: f64| monthly_payment(opt_f(o, "loan", 400000.0), r, 30.0);
+    // --price 새.csv[,옛.csv]: 집값(옛 계열은 비율로 잇는다). 같은 집을 시작 달과 끝 달에 샀을 때 월 상환액의 변화
+    let price = match o.get("price").map(|p| p.split(',').collect::<Vec<_>>()) {
+        Some(p) => { let new = series::load(p[0])?; ibond::monthly(&match p.get(1) { Some(old) => series::splice(&new, &series::load(old)?), None => new }) }
+        None => Default::default(),
+    };
+    let now = o.get("now").and_then(|v| v.parse::<f64>().ok());
+    let at = |a: phases::At| format!("[{},{}]", s(&ibond::label(a.0)), num(Some(a.1)));
+    let items: Vec<String> = rows.iter().enumerate().map(|(i, p)| {
+        let mut x = format!("{{\"start\":{},\"end\":{},\"months\":{},\"high_before\":{},\"at_start\":{},\"high_in\":{},\"low_in\":{},\"at_end\":{},\"low_after\":{},\"before\":{},\"during\":{},\"after\":{},\"total\":{},\"during_pct\":{},\"rise_in\":{},\"months_to_low\":{}",
+            s(&ibond::label(p.start)), s(&ibond::label(p.end)), p.end - p.start, at(p.high_before), at(p.at_start), at(p.high_in), at(p.low_in), at(p.at_end), at(p.low_after),
+            num(Some(p.before())), num(Some(p.during())), num(Some(p.after())), num(Some(p.total())), num(Some(p.at_end.1 / p.at_start.1 - 1.0)), num(Some(p.high_in.1 - p.at_start.1)), p.low_after.0 - p.end);
+        if let (Some(a), Some(b)) = (cpi.get(&p.start), cpi.get(&(p.start - 12))) { x += &format!(",\"inflation\":{}", num(Some((a / b - 1.0) * 100.0))); }
+        if let (Some(a), Some(b)) = (price.get(&p.start), price.get(&p.end)) {
+            x += &format!(",\"price_pct\":{},\"payment_pct\":{}", num(Some(b / a - 1.0)), num(Some(b * pay(p.at_end.1) / (a * pay(p.at_start.1)) - 1.0)));
+        }
+        // 침체 없는 같은 길이 구간들과 견주기
+        let mut u = phases::usual(&rate, &flag, p.end - p.start);
+        u.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        if !u.is_empty() {
+            let part = |f: &dyn Fn(f64) -> bool| u.iter().filter(|v| f(**v)).count() as f64 / u.len() as f64;
+            x += &format!(",\"usual\":{{\"n\":{},\"fell\":{},\"p10\":{},\"median\":{},\"p90\":{},\"fell_more\":{}}}", u.len(), num(Some(part(&|v| v < 0.0))), num(Some(need::quantile(&u, 0.1))), num(stats::median(&u)), num(Some(need::quantile(&u, 0.9))), num(Some(part(&|v| v < p.during()))));
+        }
+        // 공식 발표: 시작 뒤, 다음 침체 앞에 있는 날짜. 그날까지의 마지막 조사 값, 그 1년 뒤, 그 뒤 저점까지 남은 하락
+        let next = rows.get(i + 1).map_or(i32::MAX, |n| n.start);
+        if let Some(d) = official.iter().find(|d| ibond::month(d).map_or(false, |m| m > p.start && m <= next)) {
+            let day = series::day_number(d).ok_or("--official 은 YYYY-MM-DD").unwrap_or(0);
+            let on = |day: i64| raw.iter().take_while(|q| q.day <= day).last().map(|q| q.value);
+            if let (Some(v), Some(y)) = (on(day), on(day + 365)) { x += &format!(",\"official\":{},\"at_official\":{},\"year_on\":{},\"left\":{}", s(d), num(Some(v)), num(Some(y - v)), num(Some(p.low_after.1 - v))); }
+        }
+        if let Some(r) = now {
+            let (a, b) = (r + p.during(), r + p.low_after.1 - p.at_start.1);
+            x += &format!(",\"now_end\":{},\"pay_end\":{},\"now_low\":{},\"pay_low\":{}", num(Some(a)), num(Some(pay(a))), num(Some(b)), num(Some(pay(b))));
+        }
+        x + "}"
+    }).collect();
+    let d: Vec<f64> = rows.iter().map(phases::Phase::during).collect();
+    let recent: Vec<phases::Phase> = rows.iter().filter(|p| p.start >= since).cloned().collect();
+    let sh = phases::shares(&recent).map_or("null".into(), |(a, b, c)| format!("{{\"n\":{},\"before\":{},\"during\":{},\"after\":{}}}", recent.len(), num(Some(a)), num(Some(b)), num(Some(c))));
+    let pn = now.map_or(String::new(), |r| format!(",\"pay_now\":{}", num(Some(pay(r)))));
+    // --drop 0.5 --within 12: 침체 없는 달에서 그만큼 낮아진 달이 온 비율과, 침체 시작 달에서는 몇 달 만이었나
+    let (points, within) = (opt_f(o, "drop", 0.5), opt_f(o, "within", 12.0) as i32);
+    let (dn, dh) = phases::drop_odds(&rate, &flag, points, within, since);
+    let starts: Vec<String> = rows.iter().map(|p| phases::first_drop(&rate, p.start, points, within).map_or("null".into(), |k| k.to_string())).collect();
+    let (all_n, all_h) = phases::drop_odds(&rate, &flag, points, within, i32::MIN);
+    let (lo_m, hi_m) = phases::drop_odds_by_month(&rate, &flag, points, within).map_or((None, None), |(a, b)| (Some(a), Some(b)));
+    let ts = phases::time_shares(&recent).map_or("null".into(), |(a, b, c)| format!("[{},{},{}]", num(Some(a)), num(Some(b)), num(Some(c))));
+    // 발표일과 견줄 보통 때: 첫 발표일부터 모든 조사 주에서 1년 뒤가 더 낮았던 몫
+    let base = official.first().and_then(|d| series::day_number(d)).map_or("null".into(), |d0| {
+        let last = raw.last().map_or(0, |q| q.day);
+        // 발표일 계산과 같은 정의: 365일 뒤까지의 마지막 조사 값
+        let v: Vec<bool> = raw.iter().filter(|q| q.day >= d0 && q.day + 365 <= last).filter_map(|q| raw.iter().take_while(|z| z.day <= q.day + 365).last().map(|z| z.value < q.value)).collect();
+        format!("{{\"n\":{},\"lower\":{}}}", v.len(), num(Some(v.iter().filter(|x| **x).count() as f64 / v.len().max(1) as f64)))
+    });
+    let until = o.get("until").and_then(|d| ibond::month(d)).unwrap_or(i32::MAX); // 가까운 달·나머지 달 셈을 어디까지(YYYY-MM)
+    // --near 12: 침체와 앞뒤 n달 안의 달과 나머지 달에서 금리가 합쳐 얼마나 움직였나(since부터)
+    let ((nm, nc), (om, oc)) = phases::near(&rate, &phases::spans(&flag), opt_f(o, "near", 12.0) as i32, since.max(*rate.keys().next().unwrap_or(&0)), until);
+    // --price가 있으면: --wait 12달을 기다린 경우(--wait-from부터)를 침체가 왔나로 나눠 같은 집 상환액이 낮아진 수
+    let wait = if price.is_empty() { "null".into() } else {
+        let from = o.get("wait-from").and_then(|d| ibond::month(d)).unwrap_or(i32::MIN);
+        let to = o.get("wait-to").and_then(|d| ibond::month(d)).unwrap_or(i32::MAX - 1200);
+        let (r, n) = phases::waits(&rate, &price, &flag, opt_f(o, "wait", 12.0) as i32, from, to, &pay);
+        let side = |v: &[f64]| format!("[{},{},{}]", v.len(), v.iter().filter(|x| **x < 0.0).count(), num(stats::median(v)));
+        format!("{{\"recession\":{},\"none\":{}}}", side(&r), side(&n)) // [경우 수, 상환액이 낮아진 수, 변화 중앙값]
+    };
+    // 발표 뒤 1년 안에 points 이상 낮은 주가 있었나, 견줄 보통 주: 그 뒤 12달에 침체 달이 없는 주
+    let dips = |q: &series::Point| raw.iter().filter(|z| z.day > q.day && z.day <= q.day + 365).any(|z| z.value <= q.value - points + 1e-9);
+    let after_word: Vec<bool> = official.iter().filter_map(|d| series::day_number(d)).filter_map(|day| raw.iter().take_while(|q| q.day <= day).last()).map(|q| dips(q)).collect();
+    let word_base: Vec<bool> = official.first().and_then(|d| series::day_number(d)).map_or(vec![], |d0| {
+        let last = raw.last().map_or(0, |q| q.day);
+        raw.iter().filter(|q| q.day >= d0 && q.day + 365 <= last).filter(|q| { let m = ibond::month(&q.date).unwrap_or(0); !flag.range(m..=m + 12).any(|(_, v)| *v >= 0.5) }).map(|q| dips(q)).collect()
+    });
+    // 창 하나로 결론의 세기가 갈린다(12달 4/7 대 42%, 18달 6/7 대 50%): 늘 네 창과 다섯 폭을 함께 낸다
+    let by_window: Vec<String> = [6, 12, 18, 24].iter().map(|h| {
+        let (n, k) = phases::drop_odds(&rate, &flag, points, *h, i32::MIN);
+        format!("[{h},{},{n},{}]", rows.iter().filter(|p| phases::first_drop(&rate, p.start, points, *h).is_some()).count(), num(Some(k as f64 / n.max(1) as f64)))
+    }).collect();
+    let spans = phases::spans(&flag);
+    let by_width: Vec<String> = [0, 6, 12, 18, 24].iter().map(|w| {
+        let ((a, b), (c, d)) = phases::near(&rate, &spans, *w, since.max(*rate.keys().next().unwrap_or(&0)), until);
+        format!("[{w},{a},{},{c},{}]", num(Some(b)), num(Some(d)))
+    }).collect();
+    let hits = |v: &[bool]| format!("[{},{}]", v.len(), v.iter().filter(|x| **x).count());
+    let more = format!(",\"near\":{{\"months\":{nm},\"change\":{},\"other_months\":{om},\"other_change\":{}}},\"near_by_width\":[{}],\"drop_by_window\":[{}],\"wait\":{wait},\"word_dips\":{},\"ordinary_week_dips\":{}", num(Some(nc)), num(Some(oc)), by_width.join(","), by_window.join(","), hits(&after_word), hits(&word_base));
+    let pace = phases::pace(&rate, &recent, opt_f(o, "pace", 12.0) as i32).map_or("null".into(), |m| format!("[{},{},{}]", num(Some(m[0])), num(Some(m[1])), num(Some(m[2]))));
+    let odds = format!(",\"time_shares\":{ts},\"year_on_any_week\":{base},\"pace_per_month\":{pace},\"drop\":{{\"points\":{points},\"within\":{within},\"n\":{all_n},\"hit\":{all_h},\"share\":{},\"by_start_month\":[{},{}],\"n_since\":{dn},\"hit_since\":{dh},\"from_starts\":[{}]}}", num(Some(all_h as f64 / all_n.max(1) as f64)), num(lo_m), num(hi_m), starts.join(","));
+    Ok(format!("{{\"n\":{},\"fell\":{},\"median_during\":{},\"shares\":{sh}{pn}{odds}{more},\"recessions\":[{}]}}", rows.len(), d.iter().filter(|v| **v < 0.0).count(), num(stats::median(&d)), items.join(",")))
 }
 
 fn recessions_cmd(path: &str, o: &HashMap<String, String>) -> Result<String, String> {
@@ -2589,6 +2701,51 @@ fn figure_cmd(frame: &str, path: &str, o: &HashMap<String, String>) -> Result<St
             csv = format!("row,value\n{}", rows.iter().map(|(n, v)| format!("{n},{v}\n")).collect::<String>());
             viz::diverge(&rows, o.get("highlight").map_or("", String::as_str), o.get("unit").map_or("", String::as_str), &title)
         }
+        "during-rates" => {
+            // 여러 금리가 같은 침체들 동안(시작 달→끝 달) 얼마나 움직였나, 금리마다 점 띠. --series "이름=경로;이름=경로" --flag <usrec.csv> [--from YYYY-MM]. 첫 인자 계열은 쓰지 않는다(-)
+            let mut rows: Vec<(String, Vec<(String, f64)>)> = Vec::new();
+            for x in o.get("series").ok_or("--series 이름=경로;… 가 필요")?.split(';').filter(|x| !x.is_empty()) {
+                let (name, p) = x.split_once('=').ok_or("--series 는 이름=경로")?;
+                rows.push((name.to_string(), phase_rows(p, o)?.iter().map(|r| (ibond::label(r.start), r.during())).collect()));
+            }
+            csv = format!("rate,recession_start,change\n{}", rows.iter().flat_map(|(n, ps)| ps.iter().map(move |(d, v)| format!("{n},{d},{v:.4}\n"))).collect::<String>());
+            viz::strips_with(&rows, " pt", None, o.get("up-word").map_or("fell in", |w| w), o.get("zero-word").map_or("no change", |w| w), &title).replace(">one case<", ">one recession<")
+        }
+        "waits" => {
+            // 기다림이라는 내기: 가로 폭 = 침체가 온 기다림과 안 온 기다림의 몫, 세로 = 그중 같은 집 상환액이 낮아진 몫. --price 새.csv[,옛.csv] --flag --wait 12 --wait-from YYYY-MM
+            let rate = ibond::monthly(&load_with(path, o)?);
+            let flag = ibond::monthly(&series::load(o.get("flag").ok_or("--flag <usrec.csv> 가 필요")?)?);
+            let p: Vec<&str> = o.get("price").ok_or("--price <집값.csv> 가 필요")?.split(',').collect();
+            let new = series::load(p[0])?;
+            let price = ibond::monthly(&match p.get(1) { Some(old) => series::splice(&new, &series::load(old)?), None => new });
+            let from = o.get("wait-from").and_then(|d| ibond::month(d)).unwrap_or(i32::MIN);
+            let (r, n) = phases::waits(&rate, &price, &flag, opt_f(o, "wait", 12.0) as i32, from, i32::MAX - 1200, &|x| monthly_payment(1.0, x, 30.0));
+            let tally = |v: &[f64]| (v.len(), v.iter().filter(|x| **x < 0.0).count());
+            let (r, n) = (tally(&r), tally(&n));
+            csv = format!("wait,cases,payment_lower\nno recession came,{},{}\na recession came,{},{}\n", n.0, n.1, r.0, r.1);
+            viz::mosaic(&[("No recession came".into(), n.0, n.1), ("A recession came".into(), r.0, r.1)], ("lower payment", "higher payment"), o.get("unit-name").map_or("waits", |u| u), &title)
+        }
+        "usual" => {
+            // 침체 동안의 변화(점)를, 침체가 끼지 않은 같은 길이 구간 열 개 중 여덟이 든 범위(띠)와 그 중앙값(눈금) 위에 놓는다
+            let rate = ibond::monthly(&load_with(path, o)?);
+            let flag = ibond::monthly(&series::load(o.get("flag").ok_or("--flag <usrec.csv> 가 필요")?)?);
+            let v: Vec<(String, f64, f64, f64, f64)> = phase_rows(path, o)?.iter().filter_map(|p| {
+                let u = phases::usual(&rate, &flag, p.end - p.start);
+                Some((phase_label(p), p.during(), need::quantile(&u, 0.1), stats::median(&u)?, need::quantile(&u, 0.9)))
+            }).collect();
+            csv = format!("recession,change,ordinary_p10,ordinary_median,ordinary_p90\n{}", v.iter().map(|r| format!("{},{:.4},{:.4},{:.4},{:.4}\n", r.0, r.1, r.2, r.3, r.4)).collect::<String>());
+            viz::usual(&v, &title)
+        }
+        "phases" => {
+            // 침체마다 금리 하락을 앞·중·뒤 세 칸 막대로. --since YYYY-MM: 그때부터의 몫을 맨 아래 줄에. --names "Before it began,During it,After it ended"
+            let rows = phase_rows(path, o)?;
+            let since = o.get("since").and_then(|d| ibond::month(d));
+            let recent: Vec<phases::Phase> = rows.iter().filter(|p| since.map_or(false, |s| p.start >= s)).cloned().collect();
+            let v: Vec<(String, f64, f64, f64)> = rows.iter().map(|p| (phase_label(p), p.before(), p.during(), p.after())).collect();
+            csv = format!("recession,start,end,before,during,after\n{}", rows.iter().zip(&v).map(|(p, r)| format!("{},{},{},{:.4},{:.4},{:.4}\n", r.0, ibond::label(p.start), ibond::label(p.end), r.1, r.2, r.3)).collect::<String>());
+            let names: Vec<String> = o.get("names").map(|n| n.split(',').map(String::from).collect()).unwrap_or_else(|| vec!["Before it began".into(), "During it".into(), "After it ended".into()]);
+            viz::phases(&v, [&names[0], &names[1], &names[2]], phases::shares(&recent), phases::time_shares(&recent), since.map(|m| m / 12), &title)
+        }
         "passon" => {
             // 사이클마다 연준이 내린 폭(회색) 안에 따라간 금리가 내린 폭(파랑), 올랐으면 0 왼쪽(주황). beta --spans와 같은 계산. --then 이어지는 정책 금리 csv, --names "연준,대출"
             let r = spans(&o.get("then").map_or(path.to_string(), |t| format!("{path},{t}")), o)?;
@@ -3540,6 +3697,10 @@ fn with_meta(j: String, cmd: &str, path: &str, o: &HashMap<String, String>) -> S
         "regain" => "For each start date, the value on that date (or the last observation before it), the lowest value after it, and the first date after that low when the series is back at or above the start value, counted in days from the start date; with --lows (one date per start), the start value is the highest value from the start date to that low and the return only counts after it; with --splice and --deflate, the same for a spliced or inflation-adjusted series.",
         "spells" => "Every stretch of consecutive observations at or above the threshold (or at or below it), with its first and last date, length and most extreme value; the last one may still be under way.",
         "lead" => "Signal episodes: consecutive days at or below the threshold (or at or above it), joined when the gap between them is the gap window or less and no event started in between; days inside an event do not count as signal; lead is the time from an episode's first day to the next start of the event series (a 0-to-1 step, e.g. NBER recession months). For each event start, the first day the signal was on from --before months before to --after months after (12 and 3 by default); none means missed.",
+        "during-rates" => "Each rate's monthly average in the last month of an NBER recession minus its monthly average in the business-cycle peak month, one dot per recession (quarterly series: the last value in the three months up to the start and the first in the three months from the end). The bar marks the median.",
+        "waits" => "Every wait of the given number of months since the start month: the payment on the same home (home price index times the payment per dollar borrowed at that month's rate) at the end against the start. Column width: share of waits with and without a recession month between the first and last month. Height: share in which the payment was lower.",
+        "usual" => "Each recession's change in the monthly average rate (first to last month) over the range that held eight in ten of the changes over the same number of months in stretches without a recession month; the tick is their median. Stretches overlap.",
+        "phases" => "Monthly averages of the rate around each NBER recession. 'Usual' compares the change with every stretch of the same number of months that contains no recession month (they overlap). 'Drop' counts, among months followed by no recession month within the horizon, those after which some month was lower by the given points. Drop_by_window: [months, starts with the drop, ordinary months, their share] for 6, 12, 18 and 24 months. Near_by_width: [months on each side, months near a recession, change, other months, change]. Pace: the average change per month over the 12 months before the starts, the recession months, and the 12 months after the ends. Start = the business-cycle peak month (the month before the first flagged month); end = the last flagged month. Before = the start value minus the highest month in the given months before the start (never earlier than the end of the previous recession); during = end minus start; after = the lowest month in the given months after the end (never later than the start of the next recession) minus the end value. Shares divide the summed falls of the recessions since the given month. Quarterly series use the last value in the three months up to the start and the first in the three months from the end. At the official date: the last reading published by that day. Payments: a 30-year fixed loan at the given rate moved by the same number of points. With --price, the payment on the same home bought in the start month and in the last month (home price index times the payment per dollar borrowed, same share down). In the figure, bars to the left are rises.",
         "recessions" => "Each run of months flagged 1 in the event series (NBER recession months), with its length; with --claims (weekly initial claims, 4-week average), the peak from the start to a year after the end and the first week after it when the average was back below the midpoint between its low of the year before the start and that peak, and the months from then until jobs were back; with a second series, its value the month before the start and its highest value from the start to the given months after the end (or to the next recession start, if sooner); with --recover, the first month after the end when that series is back at its highest level of the 12 months up to the start (payroll jobs back), counted in months from the end.",
         "together" => "Each signal is on in a month if any of its readings that month crossed its threshold. Episodes are runs of months with at least k signals on, starting outside the event (NBER recession) and outside the settle months after an event ends; for each, the months to the next event start. For each event start, whether at least k were on together in the window months before.",
         "cond" => "Both series averaged by month; for every month, the change in --x over the last n months (difference, in its own units) paired with the percent change in the main series over the same months. Months are grouped by whether --x fell or rose by at least --at; the latest month is reported separately and not counted. Correlation is Pearson's over the counted months.",
@@ -3619,6 +3780,7 @@ fn main() {
         ("sahm", Some(p), _) => sahm_cmd(p).map(|j| with_meta(j, cmd, p, &opt)),
         ("lead", Some(p), _) => lead_cmd(p, &opt).map(|j| with_meta(j, cmd, p, &opt)),
         ("recessions", Some(p), _) => recessions_cmd(p, &opt).map(|j| with_meta(j, cmd, p, &opt)),
+        ("phases", Some(p), _) => phases_cmd(p, &opt).map(|j| with_meta(j, cmd, p, &opt)),
         ("closer", Some(p), _) => closer_cmd(p, &opt).map(|j| with_meta(j, cmd, p, &opt)),
         ("revisions", Some(p), _) => revisions_cmd(p, &opt).map(|j| with_meta(j, cmd, p, &opt)),
         ("fit", Some(p), _) => fit_cmd(p, &opt).map(|j| with_meta(j, cmd, p, &opt)),
@@ -3755,6 +3917,30 @@ mod recessions_test {
         let o2: HashMap<String, String> = [("recover".to_string(), jobs.clone()), ("claims".to_string(), cl)].into_iter().collect();
         let j2 = super::recessions_cmd(&ev, &o2).unwrap();
         assert!(j2.contains("\"half_to_jobs_back\":1"), "{j2}");
+    }
+}
+
+#[cfg(test)]
+mod phases_cmd_test {
+    use std::collections::HashMap;
+    #[test]
+    fn payment_combines_the_rate_and_the_price() {
+        // 2000년 1~12월, 침체 표시 5~7월(정점 4월). 금리 8% → 6%, 집값 100 → 110
+        let dir = std::env::temp_dir().join("mkviz_phases_test");
+        std::fs::create_dir_all(&dir).unwrap();
+        let w = |name: &str, f: &dyn Fn(usize) -> f64| {
+            let p = dir.join(name);
+            std::fs::write(&p, format!("date,close,unit,source\n{}", (1..=12).map(|m| format!("2000-{m:02}-01,{},x,x\n", f(m))).collect::<String>())).unwrap();
+            p.to_str().unwrap().to_string()
+        };
+        let rate = w("rate.csv", &|m| if m < 5 { 8.0 } else if m < 8 { 6.0 } else { 5.0 });
+        let flag = w("rec.csv", &|m| if (5..=7).contains(&m) { 1.0 } else { 0.0 });
+        let price = w("price.csv", &|m| if m < 7 { 100.0 } else { 110.0 });
+        let o: HashMap<String, String> = [("flag", flag.as_str()), ("price", price.as_str()), ("now", "7"), ("official", "2000-06-15"), ("pace", "2")].iter().map(|(a, b)| (a.to_string(), b.to_string())).collect();
+        let j = super::phases_cmd(&rate, &o).unwrap();
+        let want = 1.1 * super::monthly_payment(1.0, 6.0, 30.0) / super::monthly_payment(1.0, 8.0, 30.0) - 1.0; // 상환액 −10.1%
+        assert!(j.contains("\"start\":\"2000-04\",\"end\":\"2000-07\"") && j.contains("\"price_pct\":0.1,") && j.contains(&format!("\"payment_pct\":{}", super::num(Some(want)))), "{j}");
+        assert!(j.contains("\"at_official\":6") && j.contains("\"from_starts\":[1]"), "{j}");
     }
 }
 

@@ -1,0 +1,1 @@
+{"frame":"phases","input":"data/series/fred_MORTGAGE30US.csv","params":{"flag":"data/series/fred_USREC.csv","since":"1990-01","title":"Points the 30-year mortgage rate fell before, during and after each recession since 1971"}}
